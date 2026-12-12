@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.meta-quest/metavr",
+  "title": "Meta VR CLI",
+  "description": "Meta's CLI and MCP server for Meta Quest and Horizon OS development (formerly hzdb).",
+  "repository": { "url": "https://github.com/meta-quest/agentic-tools", "source": "github" },
+  "websiteUrl": "https://developers.meta.com/vr/discover/ai-tools/",
+  "version": "1.12.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@meta-quest/metavr",
+      "version": "1.12.1",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" },
+        { "type": "positional", "value": "server" }
+      ]
+    }
+  ]
+}
