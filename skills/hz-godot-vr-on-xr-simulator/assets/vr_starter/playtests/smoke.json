@@ -1,0 +1,31 @@
+{
+  "name": "vr_starter smoke",
+  "steps": [
+    {
+      "do": "capture_canvas",
+      "name": "start"
+    },
+    {
+      "do": "select",
+      "device": "controller-right"
+    },
+    {
+      "do": "expect",
+      "log": "XRSIM_TEST input .*\"trigger_click\",\"pressed\":true",
+      "within": 3
+    },
+    {
+      "do": "set_transform",
+      "device": "headset",
+      "yaw_deg": 30
+    },
+    {
+      "do": "capture_canvas",
+      "name": "looking_left"
+    },
+    {
+      "do": "note",
+      "text": "Playtest: the game runs and the right trigger reaches it"
+    }
+  ]
+}

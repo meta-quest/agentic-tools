@@ -1,7 +1,6 @@
 # Consent API
 
 - **Unity Package**: `com.meta.xr.sdk.platform`
-- **Documentation**: https://developer.oculus.com/documentation/unity/ps-consent-management/
 - **Namespace**: `Oculus.Platform`
 
 ## Overview
@@ -66,25 +65,23 @@ public async Task<ConsentLaunchOutcome> EnsureConsent(string flowName, string ve
 
 #### Gate App Startup on Required Consent
 
-The most common pattern: show a required consent at app start and gate features based on the outcome.
+Keep telemetry off by default, including while Platform initializes. Show the required consent flow at startup, but don't hold the main menu for the status lookup. `NotRequired` means no dialog was shown; it can follow a prior dismissal, consent, or withdrawal. Only enable telemetry if `GetConsentStatus` confirms `Consented`.
 
 ```csharp
 async void Start()
 {
+    DisableTelemetry();
     var initMsg = await Core.AsyncInitialize(appId);
     if (initMsg.IsError) return;
 
-    var outcome = await EnsureConsent("data_sharing_v1");
-    if (outcome == ConsentLaunchOutcome.Approved || outcome == ConsentLaunchOutcome.NotRequired)
+    await EnsureConsent("data_sharing_v1");
+    LoadMainMenu();
+
+    var status = await GetStatus("data_sharing_v1");
+    if (status == ConsentStatus.Consented)
     {
         EnableTelemetry();
     }
-    else
-    {
-        DisableTelemetry();
-    }
-
-    LoadMainMenu();
 }
 ```
 
@@ -141,8 +138,7 @@ public class ConsentManager : MonoBehaviour
         {
             case ConsentLaunchOutcome.Approved:
             case ConsentLaunchOutcome.NotRequired:
-                // NotRequired could mean previously approved OR previously withdrawn --
-                // re-check status to be sure.
+                // NotRequired can follow dismissal, consent, or withdrawal.
                 await UpdateTelemetryFromStatus();
                 break;
             case ConsentLaunchOutcome.Denied:
@@ -180,8 +176,8 @@ public class ConsentManager : MonoBehaviour
 
 | Type | Key Fields |
 |------|------------|
-| `ConsentStatusResult` | `Status` (`ConsentStatus`), `Version`, `FlowName` |
-| `ConsentLaunchResult` | `Outcome` (`ConsentLaunchOutcome`), `Status` |
+| `ConsentStatusResult` | `Status` (`ConsentStatus`), `ConsentType` (`string`), `DecisionTime` (`long`), `Version` (`string`) |
+| `ConsentLaunchResult` | `Outcome` (`ConsentLaunchOutcome`) |
 
 ### Enums
 
@@ -203,7 +199,7 @@ public class ConsentManager : MonoBehaviour
 
 | Value | Meaning |
 |-------|---------|
-| `NotRequired` | Consent already complete (Approved or previously Withdrawn). No dialog shown. |
+| `NotRequired` | No dialog shown because the user previously dismissed, consented to, or withdrew from the flow. This is not a consent grant. |
 | `Approved` | User approved the consent in this dialog |
 | `Denied` | User declined |
 | `Dismissed` | User dismissed without choosing |
@@ -213,7 +209,7 @@ public class ConsentManager : MonoBehaviour
 
 | Mistake | Fix |
 |---------|-----|
-| Treating `NotRequired` as "Approved" | `NotRequired` only means the dialog wasn't shown. The user could have withdrawn previously. Re-check `GetConsentStatus` to be sure. |
+| Treating `NotRequired` as "Approved" | The user could have previously dismissed, consented to, or withdrawn from the flow. Check `GetConsentStatus` before enabling a consent-dependent feature. |
 | Calling `GetConsentStatus` instead of `LaunchConsentIfRequired` for the primary flow | Use `LaunchConsentIfRequired` -- it handles the show-or-skip decision internally. |
 | Showing a custom Unity dialog instead of the system one | The Consent API is designed to surface the system dialog with platform-correct branding and accessibility. Use it. |
 | Forgetting to bump `version` after terms change | Without a version bump, users who previously consented won't see the new terms. |
@@ -233,6 +229,5 @@ public class ConsentManager : MonoBehaviour
 
 ## Useful Links
 
-- [Meta VR Consent Documentation (Unity)](https://developer.oculus.com/documentation/unity/ps-consent-management/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)
-- [Platform SDK Overview](https://developers.meta.com/horizon/documentation/unity/ps-platform-intro/)
+- [Platform SDK Overview](https://developers.meta.com/vr/documentation/unity/ps-platform-intro/)

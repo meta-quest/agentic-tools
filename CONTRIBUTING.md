@@ -34,7 +34,7 @@ When writing or updating skills:
 
 - Every skill requires a `SKILL.md` file.
 - Supporting directories such as `references/`, `scripts/`, `assets/`, `examples/`, and `agents/` are optional. Do not assume `references/` is the only valid layout.
-- Prefer linking to [docs/hzdb.md](docs/hzdb.md) or existing `skills/metavr-cli/references/` content instead of duplicating common metavr command guidance.
+- Prefer linking to [docs/metavr-cli.md](docs/metavr-cli.md) or existing `skills/metavr-cli/references/` content instead of duplicating common metavr command guidance.
 - Keep guidance direct, practical, and action-oriented
 - Use clear GitHub Flavored Markdown (GFM) formatting
 - Prefer short sections and scannable checklists

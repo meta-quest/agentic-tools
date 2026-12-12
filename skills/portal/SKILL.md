@@ -1,7 +1,7 @@
 ---
 name: portal
 license: Apache-2.0
-description: Build and sideload Android apps for Meta Portal devices (Portal, Portal+, Portal Mini, Portal Go, Portal TV) using metavr. Use when targeting Portal hardware — covers ADB enablement, the no-GMS constraint, manifest/launcher intent-filter requirements, icon density quirks (PNG-only, mipmap-xxxhdpi), the Smart Camera SDK, and the gradle + `metavr adb` build/deploy/debug loop. Auto-load when the user mentions "Portal" device, targets `minSdkVersion` 28-29 for a tabletop/TV form factor, or works with the `com.facebook.portal` package.
+description: "Builds and sideloads Android apps for Meta Portal devices with metavr, the Meta VR and Horizon OS development CLI: ADB enablement, no-GMS constraints, launcher manifest, PNG mipmap icons, camera capture, and the Gradle deployment loop. Use when targeting Portal, Portal+, Mini, Go, or Portal TV, or the com.facebook.portal package."
 allowed-tools: Read, Bash(metavr:*), Bash(npx:*), Bash(android:*), Bash(./gradlew:*)
 ---
 
@@ -61,8 +61,8 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"   # macOS — Linux uses ~/Andro
 
 # 3) Install metavr (one-time, host machine — standalone binary, no Node.js needed)
 #    See resources/metavr.md for all install options (incl. npx without install) and MCP-into-your-editor setup.
-curl -fsSL https://developers.meta.com/horizon/install-cli/ | sh   # macOS/Linux
-# Windows (PowerShell): iwr -useb https://developers.meta.com/horizon/install-cli/windows/ | iex
+curl -fsSL https://developers.meta.com/vr/install-cli/ | sh   # macOS/Linux
+# Windows (PowerShell): iwr -useb https://developers.meta.com/vr/install-cli/windows/ | iex
 metavr --version
 # (or with Node.js 16+: npx -y metavr --version, no install required)
 
@@ -151,24 +151,23 @@ Without these, the app installs but is invisible. To support both families from 
 | Contacts (`READ_CONTACTS`) | **Not available.** Denied at runtime |
 | Device accounts (`AccountManager`) | **Not available.** Account provider returns nothing |
 
-## Smart Camera SDK (binary pending)
+## Camera capture
 
-Portal's camera is driven by a system Smart Camera service that owns face/body tracking, framing, and auto-pan-zoom to keep people in frame. Apps **do not** drive the camera directly with `Camera2` to get that behavior — they request a session from the Smart Camera service and pass a `ModeSpec` (auto-frame, desk framing, meeting framing, fixed crop, etc.).
-
-A standalone Smart Camera SDK is in development. Planned Gradle coordinate: `com.facebook.portal:smartcamera:1.1.+`. Until the binary ships, see `resources/smart-camera-sdk.md` for the API sketch — same shape, same `ModeSpec` modes, same `SmartCameraControlConnectionFactory` entry point.
-
-Raw video frames are still available via the standard `Camera2` API; the Smart Camera SDK is for controlling the *framing*, not the pixels.
+Use Android's standard `Camera2` API for video frames and photo capture. Verify the camera feed
+and system framing on the target Portal model. Add a vendor camera-control SDK only when its
+published dependency, documentation, and supported device versions have been verified.
 
 ## Debug loop
 
 ```bash
 metavr adb logcat                                  # full logcat
-metavr adb logcat *:E                              # errors only
-metavr adb logcat -s AndroidRuntime DEBUG libc     # crash signals
+metavr adb logcat -l E                             # errors only
+metavr adb logcat -F "AndroidRuntime:E DEBUG:V libc:V *:S"   # crash signals
+metavr adb logcat -b crash                         # the crash buffer
 metavr log -c                                      # clear the log buffer (NOT `metavr adb logcat -c` — that flag is rejected)
 metavr adb shell dumpsys activity activities       # what's running
-metavr app clear com.example.myapp                 # wipe app data (or: metavr adb shell pm clear <pkg>)
-metavr app uninstall com.example.myapp             # uninstall
+metavr app clear com.example.myapp                 # deletes app data: wait for the user's approval
+metavr app uninstall com.example.myapp             # deletes app data: wait for the user's approval
 metavr capture screenshot -o screen.png            # save a PNG of the screen
 ```
 
@@ -182,8 +181,7 @@ See `resources/debugging.md` for more patterns and common failure modes (icon mi
 - `resources/native-toolchain.md` — NDK / CMake / Ninja setup (use this when the project has native code; covers the deep-validation contract because `source.properties` alone isn't enough)
 - `resources/app-requirements.md` — manifest, icons, no-GMS, design checklist (deep)
 - `resources/porting-existing-apps.md` — playbook for taking an existing Android app and getting it onto Portal (no-GMS flavor, native code, common failures)
-- `resources/design-guidelines.md` — typography, spacing, color, accessibility, TV / D-pad, Smart Camera UX
+- `resources/design-guidelines.md` — typography, spacing, color, accessibility, TV / D-pad, camera UX
 - `resources/compose-theme.md` — copy-paste Jetpack Compose theme starter (dark-forced theme, Portal palette, bundled-Inter typography, hit targets) with the no-GMS font fix
-- `resources/smart-camera-sdk.md` — Smart Camera API surface (binary pending)
 - `resources/debugging.md` — `metavr adb` logcat / screenshot / dumpsys patterns
 - `resources/sample-prompts.md` — starter prompts to feed to Claude / Cursor / etc.

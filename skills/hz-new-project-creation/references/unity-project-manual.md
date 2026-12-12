@@ -156,4 +156,8 @@ FFR Level:                 High (or Dynamic for automatic adjustment)
 
 FFR reduces rendering resolution at the edges of the view where the user is unlikely to look, saving significant GPU time.
 
+### Project Setup Tool
+
+Run `OVRProjectSetup.FixAllAsync(BuildTargetGroup.Android)` (or **Meta > Tools > Project Setup Tool > Fix All**), repeating for each other target platform you use (e.g. `BuildTargetGroup.Standalone` for Windows/Mac). Fixes apply after the script returns, so re-list issues in a separate follow-up script (never `Task.Wait()`) and resolve any remaining **Required** ones before declaring setup complete. Its rules track the installed SDK version and override the Step 4 API levels. See `hz-unity-meta-core-sdk` for the API.
+
 ## After manual setup, see [unity-project.md](unity-project.md) for build, deploy, and testing steps (Step 6 onward).

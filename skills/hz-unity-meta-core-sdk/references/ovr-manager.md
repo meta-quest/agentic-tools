@@ -22,7 +22,7 @@ Controls which Meta VR devices the app targets. Target device selection automati
 
 | Setting | Description | Default |
 |---|---|---|
-| **Use Recommended MSAA Level** | Auto-select MSAA based on device (4x for Meta VR headsets). Built-in pipeline only. For URP, manually set MSAA to 4x. | true |
+| **Use Recommended MSAA Level** | Auto-select MSAA based on device (4x for Meta VR devices). Built-in pipeline only. For URP, manually set MSAA to 4x. | true |
 | **Monoscopic** | Both eyes render same image from center pose. Not recommended. | false |
 | **Enable Adaptive Resolution** | Scale resolution based on GPU utilization (85% target). Link PC-VR only. | false |
 | **Min/Max Dynamic Resolution Scale** | Bounds for adaptive resolution (default 1.0) | 1.0 |
@@ -103,5 +103,5 @@ To find current signatures for any of these, grep `OVRManager.cs` in the SDK pac
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-ovrcamerarig
-- API: https://developers.meta.com/horizon/reference/unity/latest/class_o_v_r_manager
+- https://developers.meta.com/vr/documentation/unity/unity-ovrcamerarig
+- API: https://developers.meta.com/vr/reference/unity/latest/class_o_v_r_manager

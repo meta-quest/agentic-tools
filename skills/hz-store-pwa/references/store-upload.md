@@ -1,14 +1,17 @@
 # Uploading to the Meta Horizon Store (ovr-platform-util)
 
-`hzdb` / `metavr` are device-only and cannot upload to the Store. Use Meta's
-`ovr-platform-util`. The same command works for 2D and WebXR builds.
+Use Meta's `ovr-platform-util`. The same command works for 2D and WebXR builds.
+`metavr store dist upload` can also push an APK to a release channel with your
+`metavr auth login` session, but it has no `--age-group` option.
 
 ## Get the tool
 
+The user downloads `ovr-platform-util` for their platform from Meta's developer site and
+confirms it runs. Don't fetch and run it on their behalf: it receives the app secret. Once
+it's in the project directory, check it:
+
 ```bash
-# macOS native binary:
-curl -L -o ovr-platform-util "https://www.oculus.com/download_app/?id=1462426033810370&access_token=OC%7C1462426033810370%7C"
-chmod +x ./ovr-platform-util && ./ovr-platform-util version
+./ovr-platform-util version
 ```
 
 ## Authentication

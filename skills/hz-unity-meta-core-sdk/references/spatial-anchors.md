@@ -89,6 +89,6 @@ Spatial data requires the app-specific runtime permission for spatial data.
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-spatial-anchors-overview
-- https://developers.meta.com/horizon/documentation/unity/unity-spatial-anchors-persist-content
-- https://developers.meta.com/horizon/documentation/unity/unity-shared-spatial-anchors
+- https://developers.meta.com/vr/documentation/unity/unity-spatial-anchors-overview
+- https://developers.meta.com/vr/documentation/unity/unity-spatial-anchors-persist-content
+- https://developers.meta.com/vr/documentation/unity/unity-shared-spatial-anchors

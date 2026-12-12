@@ -7,7 +7,7 @@ Every Meta VR app requires an `AndroidManifest.xml` file for store submission an
 **NEVER directly edit AndroidManifest.xml for features managed by OVRProjectConfig.** The correct workflow is:
 
 1. **Configure project settings** (OVRManager, OVRProjectConfig, Project Setup Tool)
-2. **Regenerate the manifest** against a live Editor (see "Running SDK code" in [SKILL.md](../SKILL.md)):
+2. **Regenerate the manifest** against a live Editor (see "Running SDK setup code" in [SKILL.md](../SKILL.md)):
 
    ```csharp
    public static class UpdateManifest
@@ -21,8 +21,8 @@ Every Meta VR app requires an `AndroidManifest.xml` file for store submission an
    ```
 
    ```bash
-   unity command run_script --project-path <proj> --file AgentScripts/UpdateManifest.cs \
-     --entry UpdateManifest.Run --format json
+   unity --proxy-disable --format json command --project-path "<proj>" "script run" --file /abs/path/UpdateManifest.cs \
+     --entry UpdateManifest.Run
    ```
 
    `silentMode: true` is required — otherwise the generator opens a modal dialog that blocks the
@@ -70,5 +70,5 @@ Security-related manifest entries (backups, NSC, custom security XML) are contro
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-android-manifest
-- https://developers.meta.com/horizon/documentation/unity/unity-project-configuration
+- https://developers.meta.com/vr/documentation/unity/unity-android-manifest
+- https://developers.meta.com/vr/documentation/unity/unity-project-configuration

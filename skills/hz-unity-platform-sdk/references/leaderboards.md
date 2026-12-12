@@ -1,7 +1,7 @@
 # Leaderboards API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-leaderboards/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-leaderboards/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -19,6 +19,7 @@
 
 1. **Create one or more leaderboards** in the Developer Dashboard under your app's "Platform Services > Leaderboards" section. Note the **API Name** (case-sensitive) -- this is what your code will reference, not the display name.
 2. **Pick a sort order** (`HIGH_IS_BEST` or `LOW_IS_BEST`) and a **score type** (e.g., `NUMERIC`, `TIME`, `MILLISECONDS`). The score type only affects display formatting -- `Score` is always a `long`.
+3. **Request User ID and User Profile in Data Use Checkup (DUC)** at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`. Leaderboards need no grant themselves, but the users in returned entries need User ID and User Profile: without them, IDs come back as `"0"` and names are empty or omitted. See [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/) for the review process.
 
 ## API Usage
 
@@ -294,11 +295,8 @@ public class LeaderboardManager : MonoBehaviour
     {
         try
         {
-#if UNITY_EDITOR
-            var msg = await Core.AsyncInitialize(appId, "standalone");
-#else
+            // Configure Standalone Platform in Window > Meta > Platform > Edit Settings for Editor tests.
             var msg = await Core.AsyncInitialize(appId);
-#endif
             if (msg.IsError)
             {
                 Debug.LogError($"Platform init failed: {msg.GetError().Message}");
@@ -384,10 +382,9 @@ public async Task SubmitAndShowFriends(string leaderboardName, long score, long 
 
 ## Important Notes
 
-- **Challenges integration**: Leaderboard-integrated apps automatically get Challenges. When `WriteEntry` returns, the response includes any Challenge IDs that were affected -- surface this in your UI.
+- **Challenges integration**: Leaderboard-integrated apps automatically get Challenges. `WriteEntry` returns only whether the leaderboard changed, not which challenges moved; re-query them with `Challenges.GetList`, then `Challenges.GetEntries` per challenge if you need standings.
 - **Score submission is best-effort by default**: `WriteEntry` only updates if the new score is better. Check `msg.Data` (the `didUpdate` flag) to know if the leaderboard changed.
 - **Extra data limit**: `extraData` attached to entries must be <= 2KB.
 - **Default to `CenteredOnViewerOrTop`** for "around me" views -- it gracefully handles unranked users.
 - **Use `LeaderboardFilterType.Friends`** for social leaderboards (bidirectional followers only).
-- **Sample tester**: `samples/unity/Baremetal/Assets/SamplesInternal/leaderboards/LeaderboardsTester.cs`
-- [Server-to-Server Leaderboard API](https://developers.meta.com/horizon/documentation/unity/ps-leaderboards-s2s/)
+- [Server-to-Server Leaderboard API](https://developers.meta.com/vr/documentation/unity/ps-leaderboards-s2s/)

@@ -34,7 +34,7 @@ metavr capture screenshot --method metacam
 ```
 
 - Uses Meta's camera service to capture the VR/MR view
-- Captures what the user sees inside the headset, including both eye views composited together
+- Captures what the user sees on the device, including both eye views composited together
 - Includes VR overlays, passthrough, and system UI if visible
 - Recommended for most debugging scenarios
 
@@ -61,9 +61,9 @@ metavr capture screenshot --width 1920 --height 1080
 metavr capture screenshot --width 512 --height 512
 ```
 
-## Pulling Headset-Recorded Files from the Device
+## Pulling Recorded Files from the Device
 
-Screenshots and videos recorded by the headset's built-in capture feature (not by `metavr`) are stored on the device filesystem. You can pull them to your local machine using `metavr files pull`:
+Screenshots and videos recorded by the device's built-in capture feature (not by `metavr`) are stored on the device filesystem. You can pull them to your local machine using `metavr files pull`:
 
 ```bash
 # Pull a specific screenshot
@@ -96,7 +96,7 @@ Captured media is stored in these locations on the Meta VR device:
 If you need to capture a specific moment, use a shell delay:
 
 ```bash
-# Wait 5 seconds, then capture -- gives you time to set up the scene in the headset
+# Wait 5 seconds, then capture -- gives you time to set up the scene on the device
 sleep 5 && metavr capture screenshot
 ```
 

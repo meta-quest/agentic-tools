@@ -3,9 +3,7 @@
 `metavr tools` installs, updates, and launches the companion development tools
 around the CLI — simulators, debuggers, and SDKs — from a curated registry, so
 a single command sets up everything a Meta VR workflow needs beyond the CLI
-itself. Tools install into metavr's managed tools directory (the Android SDK is
-the exception: it goes to the platform-standard SDK root so Android Studio
-shares it).
+itself. Tools install into metavr's managed tools directory.
 
 ## Commands Overview
 
@@ -31,21 +29,16 @@ currently includes:
 | `xrsim` | XR Simulator | Meta XR Simulator for spatial app development |
 | `renderdoc` | RenderDoc | Meta fork of the RenderDoc graphics debugger |
 | `platform-utils` (`ovr-platform-util`) | Platform Utils CLI | Submit app builds to the Meta Horizon Store |
-| `haptics-studio` | Meta Haptics Studio | Design and preview haptic effects for Quest controllers |
+| `haptics-studio` | Meta Haptics Studio | Design and preview haptic effects for Meta Quest controllers |
 | `spatial-editor` | Meta Spatial Editor | 3D scene editor for building spatial experiences |
 | `perfetto` | Perfetto Trace Processor | Trace analysis for Perfetto performance traces |
-| `casting` | Casting | Desktop client for streaming a Quest headset view |
+| `casting` | Casting | Desktop client for streaming the device view |
 | `unity-hub` | Unity Hub | Manage Unity Editor installations and projects |
-| `ovrmetric` (`ovr-metrics`) | OVR Monitor Metrics Service | On-device performance monitoring APK for Quest |
+| `ovrmetric` (`ovr-metrics`) | OVR Monitor Metrics Service | On-device performance monitoring APK for Meta VR devices |
 | `meta-perf-service` (`perf-service`, `quest-perf`) | Meta Perf Service | On-device performance streaming service and host CLI |
 | `xroperator` (`meta-xr-operator`) | Meta XR Operator MCP Proxy | MCP server for AI agents to inspect and interact with running XR apps |
 | `android-studio` | Android Studio | Google's official IDE for Android app development |
-| `jdk` (`java`, `openjdk`) | Eclipse Temurin JDK | OpenJDK build for Android development |
-| `android-sdk` (`android-cmdline-tools`, `sdkmanager`) | Android SDK Command-line Tools | Google's `sdkmanager` / `avdmanager` toolchain |
 | `vrc-local` | VRC Local Tools | Offline VRC perf + store-listing checks (no APK upload) |
-
-`jdk`, `android-sdk`, and `vrc-local` require server-side enablement for your
-account and stay dormant until then.
 
 ## Install Options
 
@@ -86,6 +79,7 @@ metavr tools uninstall xrsim
 - `metavr tools install <tool> --status` (plus `--json`) is the polling
   interface for long installs: `fetching` / `downloading` / `extracting`
   while in flight, `complete` on success, `error` with details on failure.
-- Never pass `--accept-android-sdk-licenses` on a human's behalf: license
-  acceptance is a human decision. The Android SDK auto-installer is not
-  exposed until it has a service-backed manifest and license UI.
+- To script taps in a running Spatial Simulator, use `metavr ui tap --id`,
+  `--text`, or `--content-desc`, or `--coords` read from `metavr ui dump`. A
+  raw `adb shell input tap` takes composited screen pixels (the `screencap`
+  space), not the window coordinates a plain `uiautomator dump` reports.

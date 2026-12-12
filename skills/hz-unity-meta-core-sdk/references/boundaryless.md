@@ -19,7 +19,7 @@ Disable the boundary for the entire experience. The app must NOT have any fully 
 Enable boundaryless via OVRManager/OVRProjectConfig settings. **After changing these settings, update the AndroidManifest** — see [android-manifest.md](android-manifest.md).
 
 ### Limitations
-- Only works when running standalone APK on headset
+- Only works when running standalone APK on the device
 - Does NOT work over PC/Link (AndroidManifest has no effect over Link)
 - Only supports 6DoF apps (3DoF apps will not be boundaryless)
 
@@ -65,5 +65,5 @@ Boundaryless (manifest-based) and Contextual Boundaryless (Boundary API) are mut
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-boundaryless
-- https://developers.meta.com/horizon/documentation/unity/unity-ovrboundary
+- https://developers.meta.com/vr/documentation/unity/unity-boundaryless
+- https://developers.meta.com/vr/documentation/unity/unity-ovrboundary

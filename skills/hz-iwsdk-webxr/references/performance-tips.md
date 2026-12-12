@@ -4,9 +4,9 @@ This reference covers performance optimization techniques for WebXR applications
 
 ## Frame Rate Targets
 
-Meta VR headsets require consistent frame delivery to maintain presence and comfort:
+Meta VR devices require consistent frame delivery to maintain presence and comfort:
 
-| Headset       | Supported Refresh Rates     | Frame Budget    |
+| Device        | Supported Refresh Rates     | Frame Budget    |
 | ------------- | --------------------------- | --------------- |
 | Quest 2       | 72Hz, 80Hz, 90Hz, 120Hz    | 13.9ms at 72Hz  |
 | Quest 3       | 72Hz, 80Hz, 90Hz, 120Hz    | 13.9ms at 72Hz  |
@@ -19,38 +19,50 @@ The frame budget is the total time available for both CPU and GPU work. At 72Hz,
 
 FFR reduces the resolution at the edges of each eye's view, where the user is less likely to look. This significantly reduces fragment shader workload.
 
+IWSDK 1.2.0's renderer defaults to `1.0` (maximum foveation) and applies
+it when the XR session starts. Leave the default for maximum foveation. If
+peripheral text needs more detail, try a lower value before or during XR and
+measure the performance cost on-device:
+
 ```typescript
-// Enable FFR at the start of the XR session
-const session = world.session;
-if (session && 'fixedFoveatedRendering' in session) {
-  session.fixedFoveatedRendering.level = 'high'; // 'none', 'low', 'medium', 'high'
-}
+// Less foveation than the default; 0 turns foveation off.
+world.renderer.xr.setFoveation(0.5);
 ```
 
-FFR levels:
-
-| Level    | Peripheral Resolution Reduction | Use Case                          |
-| -------- | ------------------------------- | --------------------------------- |
-| `none`   | 0%                              | Maximum visual quality            |
-| `low`    | ~15%                            | Slight performance gain           |
-| `medium` | ~25%                            | Balanced quality and performance  |
-| `high`   | ~40%                            | Maximum performance gain          |
-
-Recommendation: Start with `medium` and adjust based on visual quality needs.
+The renderer applies the value to the active projection or base layer's
+`fixedFoveation`. The browser maps values to available levels; they are not
+fixed resolution percentages.
 
 ## Application SpaceWarp
 
-WebXR Application SpaceWarp (ASW) allows you to render at half the target frame rate while the compositor reprojects frames to maintain visual smoothness. This effectively doubles the time budget per frame.
+WebXR Space Warp is an experimental addition to WebXR Layers. It uses
+app-provided motion vectors and depth to synthesize frames at a reduced
+application frame rate. It is not an IWSDK feature switch.
 
-```typescript
-// Enable Application SpaceWarp
-if (navigator.xr && 'enableSpaceWarp' in navigator.xr) {
-  navigator.xr.enableSpaceWarp(true);
-}
-```
+On Meta Quest, the public guide requires Browser 24.2 or later. Before testing
+this experimental feature, enable **WebXR Space Warp** in `chrome://flags` and
+relaunch the browser. That opt-in does not replace the renderer integration.
+
+A custom renderer integration must:
+
+- Request the `layers` and `space-warp` session features.
+- Create an `XRProjectionLayer` with `textureType: 'texture-array'`.
+- Enable `EXT_color_buffer_half_float` for the motion-vector texture.
+- Render motion vectors and depth into the `XRWebGLSubImage` textures each
+  frame, using their own viewport dimensions and the previous frame's matrices.
+- Update the projection layer's delta pose when the player moves in the world.
+
+The released IWSDK structured XR options do not provide this integration.
+Do not add `navigator.xr.enableSpaceWarp(...)` or assume that requesting layers
+alone supplies motion vectors. For a custom implementation, follow the
+[WebXR Space Warp guide and draft sample](https://developers.meta.com/horizon/documentation/web/webxr-space-warp/).
+Keep the normal IWSDK rendering path until that integration is implemented
+and validated on-device.
 
 Caveats:
 
+- Space Warp does not work with translucent scene objects. Separate WebXR
+  composition layers may handle transparency where the use case allows.
 - SpaceWarp adds latency and can produce artifacts on fast-moving objects
 - It works best for applications with relatively static scenes
 - UI text may shimmer -- consider using compositor layers for important UI
@@ -167,7 +179,7 @@ Best practices:
 
 Connect to the Quest Browser via `chrome://inspect` on your desktop Chrome:
 
-1. Connect the Quest via USB
+1. Connect the device via USB
 2. Open `chrome://inspect` in desktop Chrome
 3. Find the Quest Browser tab running your app
 4. Click "inspect" to open DevTools
@@ -193,54 +205,81 @@ metavr adb logcat --tag OVRMetrics
 Log renderer statistics each frame:
 
 ```typescript
-export const DebugStatsSystem = createSystem({
-  name: 'debugStats',
-  queries: [],
-  execute: (world) => {
-    if (world.time.frame % 300 === 0) { // Log every 300 frames
-      const info = world.renderer.info;
+import { createSystem } from '@iwsdk/core';
+
+export class DebugStatsSystem extends createSystem({}) {
+  private frames = 0;
+
+  update() {
+    if (++this.frames % 300 === 0) {
+      const info = this.renderer.info;
       console.log(`Draw calls: ${info.render.calls}`);
       console.log(`Triangles: ${info.render.triangles}`);
       console.log(`Textures: ${info.memory.textures}`);
       console.log(`Geometries: ${info.memory.geometries}`);
     }
-  },
-});
+  }
+}
+
+world.registerSystem(DebugStatsSystem);
 ```
 
 ## Media Layers
 
-For video playback or important UI elements, use WebXR Layers. These are composited by the VR runtime at the final stage, providing better visual quality (no aliasing, no double-sampling) and improved performance.
+Use IWSDK's `XRQuadLayer` for content rendered into a composition layer. Create
+the world with `xr.features.layers: true` so IWSDK registers `XRLayerSystem`.
+The system retains the projection layer, manages content-layer lifetimes, and
+provides a textured-plane fallback outside supported XR sessions.
 
 ```typescript
-// Request a quad layer for video playback
-const session = world.session;
-const layerFactory = new XRMediaBinding(session);
+import {
+  Mesh, MeshBasicMaterial, OrthographicCamera, PlaneGeometry, Scene,
+  SRGBColorSpace, VideoTexture, World, XRQuadLayer,
+} from '@iwsdk/core';
 
-const videoElement = document.createElement('video');
-videoElement.src = '/videos/intro.mp4';
-await videoElement.play();
+// Call from a user action so playback is permitted.
+async function addVideoLayer(world: World): Promise<() => void> {
+  const video = document.createElement('video');
+  video.src = '/videos/intro.mp4';
+  video.playsInline = true;
+  await video.play();
 
-const quadLayer = layerFactory.createQuadLayer(videoElement, {
-  space: xrReferenceSpace,
-  layout: 'mono',
-  width: 2.0,   // 2 meters wide
-  height: 1.125, // 16:9 aspect ratio
-  transform: new XRRigidTransform(
-    { x: 0, y: 1.5, z: -3, w: 1 },
-    { x: 0, y: 0, z: 0, w: 1 }
-  ),
-});
+  const texture = new VideoTexture(video);
+  texture.colorSpace = SRGBColorSpace;
+  const geometry = new PlaneGeometry(2, 1.125);
+  const material = new MeshBasicMaterial({ map: texture });
+  const videoScene = new Scene();
+  videoScene.add(new Mesh(geometry, material));
+  const videoCamera = new OrthographicCamera(-1, 1, 0.5625, -0.5625, 0.1, 10);
+  videoCamera.position.z = 1;
 
-session.updateRenderState({ layers: [quadLayer, session.renderState.baseLayer] });
+  const entity = world.createTransformEntity().addComponent(XRQuadLayer, {
+    width: 2,
+    height: 1.125,
+    pixelWidth: 1024,
+    pixelHeight: 576,
+    renderCallback: () => world.renderer.render(videoScene, videoCamera),
+  });
+  entity.object3D!.position.set(0, 1.5, -3);
+
+  return () => {
+    entity.removeComponent(XRQuadLayer);
+    entity.destroy();
+    video.pause();
+    texture.dispose();
+    geometry.dispose();
+    material.dispose();
+    video.removeAttribute('src');
+    video.load();
+  };
+}
 ```
 
-Benefits of compositor layers:
-
-- Video is sampled directly by the compositor at full resolution
-- No lens-correction double-sampling artifacts
-- GPU cost is lower than rendering video as a textured quad in the scene
-- Text on layers is crisper than text rendered in-scene
+This example renders a `VideoTexture` into the owned quad layer; it is not a
+direct `XRMediaBinding` video layer. Do not replace the IWSDK session's `layers`
+array or insert `session.renderState.baseLayer`: the supported-layers path
+uses an `XRProjectionLayer` instead. Validate actual compositor support,
+playback, and performance on-device.
 
 ## Three.js Tips
 
@@ -249,96 +288,129 @@ Benefits of compositor layers:
 Three.js does not automatically garbage-collect GPU resources. Dispose them explicitly:
 
 ```typescript
-function removeEntity(entity) {
-  const object3D = entity.getObject3D();
-  if (object3D) {
-    object3D.traverse((child) => {
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (Array.isArray(child.material)) {
-          child.material.forEach((m) => m.dispose());
-        } else {
-          child.material.dispose();
-        }
-      }
-    });
-  }
+import type { BufferGeometry, Entity, Material, Object3D } from '@iwsdk/core';
+
+type Drawable = Object3D & {
+  geometry?: BufferGeometry;
+  material?: Material | Material[];
+};
+
+// Only for resources exclusively owned by this entity, not shared pool assets.
+function removeOwnedEntity(entity: Entity) {
+  entity.object3D?.traverse((child) => {
+    const drawable = child as Drawable;
+    drawable.geometry?.dispose();
+    if (drawable.material) {
+      const materials = Array.isArray(drawable.material)
+        ? drawable.material : [drawable.material];
+      materials.forEach((material) => material.dispose());
+    }
+  });
   entity.destroy();
 }
 ```
+
+Dispose owned textures separately after their last user is removed. Do not
+free geometry, materials, or textures while pooled/shared entities still use them.
 
 ### Object Pooling
 
 Reuse objects instead of creating and destroying them:
 
 ```typescript
+import {
+  Entity, Mesh, SphereGeometry, MeshBasicMaterial, World,
+  createComponent,
+} from '@iwsdk/core';
+import { Velocity } from './components/velocity';
+
+export const Pooled = createComponent('Pooled', {});
+const bulletGeometry = new SphereGeometry(0.02);
+const bulletMaterial = new MeshBasicMaterial({ color: 0xffcc00 });
+
 class BulletPool {
   private pool: Entity[] = [];
 
   acquire(world: World): Entity {
-    if (this.pool.length > 0) {
-      const entity = this.pool.pop()!;
-      entity.getObject3D().visible = true;
-      return entity;
-    }
-    return this.createBullet(world);
+    const entity = this.pool.pop() ?? this.createBullet(world);
+    entity.removeComponent(Pooled);
+    entity.object3D!.visible = true;
+    return entity;
   }
 
   release(entity: Entity): void {
-    entity.getObject3D().visible = false;
-    entity.getMutable(Velocity).x = 0;
-    entity.getMutable(Velocity).y = 0;
-    entity.getMutable(Velocity).z = 0;
+    if (entity.hasComponent(Pooled)) return;
+    entity.addComponent(Pooled);
+    entity.object3D!.visible = false;
+    entity.setValue(Velocity, 'x', 0);
+    entity.setValue(Velocity, 'y', 0);
+    entity.setValue(Velocity, 'z', 0);
     this.pool.push(entity);
   }
 
   private createBullet(world: World): Entity {
-    const mesh = new THREE.Mesh(bulletGeometry, bulletMaterial);
-    return world
-      .createEntity()
-      .addComponent(Transform, { position: { x: 0, y: 0, z: 0 } })
-      .addComponent(Velocity, { x: 0, y: 0, z: 0 })
-      .addObject3D(mesh);
+    return world.createTransformEntity(new Mesh(bulletGeometry, bulletMaterial), {
+      persistent: true,
+    }).addComponent(Velocity, { x: 0, y: 0, z: 0 });
   }
 }
 ```
+
+Use the scalar `Velocity` component from `SKILL.md`. Every movement, collision,
+or lifetime query that processes bullets must include `excluded: [Pooled]`;
+visibility alone does not stop ECS updates. Register `Pooled` before acquiring
+bullets. This pool spans level changes, so its entities are persistent. The
+owning feature must release active bullets on level changes and destroy all
+pool entities before disposing their shared geometry and material at shutdown.
 
 ### Avoid Allocations in the Render Loop
 
 Pre-allocate temporary vectors and quaternions:
 
 ```typescript
-// Bad: creates new Vector3 every frame
-execute: (world, queries) => {
-  for (const entity of queries.get(movingEntities)) {
-    const direction = new THREE.Vector3(1, 0, 0); // Allocation every frame
-  }
-};
+import { Vector3, createSystem } from '@iwsdk/core';
+import { Velocity } from './components/velocity';
+import { Pooled } from './bullet-pool';
 
-// Good: reuse pre-allocated vector
-const _tempVec3 = new THREE.Vector3();
+export class MovementSystem extends createSystem({
+  moving: { required: [Velocity], excluded: [Pooled] },
+}) {
+  private direction = new Vector3();
 
-execute: (world, queries) => {
-  for (const entity of queries.get(movingEntities)) {
-    _tempVec3.set(1, 0, 0); // Reuse, no allocation
+  update(delta: number) {
+    for (const entity of this.queries.moving.entities) {
+      this.direction.set(
+        Velocity.data.x[entity.index],
+        Velocity.data.y[entity.index],
+        Velocity.data.z[entity.index],
+      );
+      entity.object3D?.position.addScaledVector(this.direction, delta);
+    }
   }
-};
+}
 ```
 
 ## Multiview Rendering
 
-Multiview rendering draws both eyes in a single pass, significantly reducing draw call overhead. Enable it via the WebGL extension:
+Multiview draws both eyes in a shared pass when the renderer and runtime
+support it. IWSDK 1.2.0 constructs its renderer with `multiviewStereo: true`.
+The renderer still checks `OCULUS_multiview` and projection-layer support;
+assigning a new `renderer.xr.useMultiview` property does not configure it.
+
+Inspect the actual runtime state after entering XR:
 
 ```typescript
-const gl = renderer.getContext();
-const ext = gl.getExtension('OCULUS_multiview');
-if (ext) {
-  console.log('Multiview rendering supported');
-  renderer.xr.useMultiview = true;
+const xr = world.renderer.xr;
+if (xr.isPresenting && 'isMultiview' in xr) {
+  console.log('Multiview active:', xr.isMultiview === true);
 }
 ```
 
-Multiview effectively halves the draw call count for stereo rendering. It is supported on all Quest headsets and should be enabled whenever possible.
+The guard also works with upstream Three.js typings that do not declare the
+super-three runtime flag. For a custom renderer, use the selected release's
+constructor and texture-array projection integration. Do not infer active
+multiview from extension availability alone or promise an exact reduction in
+the entire application's draw-call count.
 
 ## Performance Checklist
 
@@ -348,9 +420,9 @@ Use this checklist when optimizing a WebXR application for Meta VR:
 - [ ] Triangle count under 750K per eye
 - [ ] Textures compressed (KTX2/Basis)
 - [ ] No textures larger than 2048x2048
-- [ ] FFR enabled at medium or high
-- [ ] Multiview rendering enabled
-- [ ] No allocations in the render loop (no `new` in `execute`)
+- [ ] Numeric FFR value tuned and checked for visual quality
+- [ ] Active multiview state checked after entering XR
+- [ ] No per-frame allocations in `update(...)`
 - [ ] Unused geometries and materials disposed
 - [ ] Object pooling for frequently created/destroyed entities
 - [ ] Asset loading with progress UI

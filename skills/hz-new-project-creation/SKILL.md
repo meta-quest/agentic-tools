@@ -1,8 +1,8 @@
 ---
 name: hz-new-project-creation
 license: Apache-2.0
-description: "Scaffolds new Meta VR and Horizon OS projects after the build path is selected — Standard Android, Meta Spatial SDK, Unity, Unreal, or WebXR. Use when creating a new Meta VR app from scratch. Build paths: all; use hz-quest-verify-first to choose the path."
-allowed-tools: Bash(metavr:*), Bash(hzdb:*), Bash(npx:*), mcp__metavr__metavr_unity_setup
+description: "Scaffolds new Meta VR and Horizon OS apps from scratch for Standard Android, Meta Spatial SDK, Unity, Unreal, or WebXR. Use once a build path is chosen; to choose, use hz-quest-verify-first."
+allowed-tools: Bash(metavr:*), Bash(npx:*), mcp__metavr__metavr_unity_setup
 ---
 
 # New Project Creation Skill
@@ -24,9 +24,9 @@ Use this skill when you need to:
 
 Before creating any Meta VR project, complete these steps regardless of platform:
 
-1. **Create a Meta developer account** -- Sign up at [developer.meta.com](https://developer.meta.com) and create an organization.
-2. **Set up your Meta VR device for development** -- Enable developer mode in the Meta Horizon app on your phone under your headset's settings.
-3. **Enable USB debugging** -- Connect your Meta VR device via USB-C, put on the headset, and accept the "Allow USB debugging" prompt.
+1. **Create a Meta developer account** -- Sign up at [developers.meta.com/vr/manage](https://developers.meta.com/vr/manage/) and create an organization.
+2. **Set up your Meta VR device for development** -- Enable developer mode in the Meta Horizon app on your phone under your device's settings.
+3. **Enable USB debugging** -- Connect your Meta VR device via USB-C, put it on, and accept the "Allow USB debugging" prompt on the device.
 4. **Install metavr** -- Install the standalone `metavr` CLI binary on your PATH (see the `metavr-cli` skill), or invoke it on demand via `npx` with no install:
    ```bash
    metavr --version
@@ -47,7 +47,7 @@ features, but they have different project structures and runtime models.
 
 | Build path | Choose it when | Setup reference or skill |
 |---|---|---|
-| Standard Android | The app is primarily 2D UI in one resizable Horizon OS panel, implemented with Jetpack Compose, Android Views, React Native, or Expo. This is the default for a new 2D app; Spatial SDK is not required. | [Standard Android project](references/android-project.md); use `hz-react-native-expo` for React Native or Expo |
+| Standard Android | The app is primarily 2D UI in one resizable Horizon OS panel, optionally with multi-layer windows beside it, implemented with Jetpack Compose, Android Views, React Native, or Expo. This is the default for a new 2D app; Spatial SDK is not required. | [Standard Android project](references/android-project.md); use `hz-react-native-expo` for React Native or Expo |
 | Meta Spatial SDK | The app needs an immersive scene, 3D entities, environment control, or hybrid 2D-and-3D content. | [Spatial SDK project](references/spatial-sdk-project.md) |
 | Unity | The app is an immersive game or experience built in C#. | [Unity project](references/unity-project.md) |
 | Unreal Engine | The app is an immersive project built with C++ or Blueprints. | [Unreal project](references/unreal-project.md) |
@@ -59,7 +59,7 @@ Once the user has selected a platform, refer to the corresponding reference guid
 
 - **Unity (Meta VR)** -- **MUST** use the `metavr_unity_setup` MCP tool to create the project. Do NOT run Unity CLI directly. Do NOT walk the user through manual Package Manager / XR Plug-in Management steps. See [Unity Project Setup](references/unity-project.md). Manual fallback at [unity-project-manual.md](references/unity-project-manual.md) only when the MCP tool is unavailable. (Note: this guidance applies to **Meta VR** Unity projects only — for non-VR Unity projects use Unity Hub as normal.)
 - **Unreal Engine** -- [Unreal Project Setup](references/unreal-project.md)
-- **Standard Android** -- [Standard Android Project Setup](references/android-project.md); use `hz-react-native-expo` when the UI is implemented with React Native or Expo
+- **Standard Android** -- [Standard Android Project Setup](references/android-project.md); use `hz-react-native-expo` when the UI is implemented with React Native or Expo, `hz-metavrx-ui-set` for Meta VR UI Set SDK components, and `hz-metavrx-layout-sdk` to add multi-layer windows with the Meta VR Layout SDK
 - **Meta Spatial SDK** -- [Spatial SDK Project Setup](references/spatial-sdk-project.md)
 - **Web / IWSDK / WebXR** -- [Web Project Setup](references/web-project.md)
 
@@ -80,9 +80,9 @@ These are common pitfalls when setting up new Meta VR projects.
 - **Gradle version compatibility** -- Meta's Android and Spatial SDK samples often pin compatible Gradle, Android Gradle Plugin, Kotlin, and KSP versions. Copy the complete version set from a current official template or sample; upgrading one independently can cause obscure build failures.
 - **Unity version matters** -- Not every Unity version is compatible with the latest Meta XR SDK. Check the Meta XR SDK release notes for the supported Unity version range. Using an unsupported Unity version causes cryptic C# compilation errors or missing XR subsystem errors at runtime.
 - **Vulkan vs. OpenGL ES** -- Quest 3 supports Vulkan and it is recommended for best performance. Quest 2 also supports Vulkan but some older Meta XR SDK features had Vulkan-only bugs. If you see rendering artifacts on Quest 2 with Vulkan, try OpenGL ES 3.0 as a fallback and file a bug.
-- **Missing Android manifest permissions** -- Meta VR-specific features (hand tracking, passthrough, scene understanding, eye tracking) require explicit manifest permissions. The app will silently fail to access these features without the correct permissions. They are not added automatically by the SDK.
+- **Missing Android manifest declarations** -- Feature permissions and `<uses-feature>` entries depend on the build path. In Standard Android and Meta Spatial SDK projects, declare the entries your app needs in its Android manifest. In Unreal, enable **Package for Meta Quest Devices** and configure the Meta XR features so the plugin generates their entries. For a level that uses an eye-tracking component, apply the eye-tracking rule in the Meta XR Project Setup Tool rather than editing the read-only setting. Verify the packaged manifest; obtain runtime grants where the feature requires them. Do not assume every SDK leaves these entries for manual insertion.
 - **Forgetting to set the package name before first build** -- Changing the package name after the first install on a device can cause data loss or install failures. Set the correct `com.company.appname` package name before your first build and deploy.
-- **Unreal Engine: OpenXR vs. OVRPlugin** -- Unreal supports both the OpenXR backend and the legacy OVRPlugin backend for Quest. New projects should use OpenXR. Mixing plugins in the same project causes undefined behavior.
+- **Unreal Engine: OpenXR vs. OVRPlugin** -- Unreal supports both the OpenXR backend and the legacy OVRPlugin backend. New projects should use OpenXR. Mixing plugins in the same project causes undefined behavior.
 
 ## Common Post-Setup Tasks
 
@@ -90,7 +90,7 @@ After the project is created and configured on any platform, these tasks are typ
 
 ### Register the App on the Developer Dashboard
 
-Create an application entry at [developer.meta.com](https://developer.meta.com) to obtain an App ID. This is required for platform features like entitlement checks, multiplayer, achievements, and store submission.
+Create an application entry at [developers.meta.com/vr/manage](https://developers.meta.com/vr/manage/) to obtain an App ID. This is required for platform features like entitlement checks, multiplayer, achievements, and store submission.
 
 ### Set Up Version Control
 

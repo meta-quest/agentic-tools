@@ -1,6 +1,6 @@
 # Portal app design guidelines
 
-A distillation of the design system that shipped on Portal devices: typography, spacing, color, accessibility, and form-factor-specific layout rules. Apply on top of the general [Horizon Android app design requirements](https://developers.meta.com/horizon/documentation/android-apps/design-requirements) — this file fills in Portal-specific values where the Horizon page is silent.
+A distillation of the design system that shipped on Portal devices: typography, spacing, color, accessibility, and form-factor-specific layout rules. Apply on top of the general [Horizon Android app design requirements](https://developers.meta.com/vr/documentation/android-apps/design-requirements) — this file fills in Portal-specific values where the Horizon page is silent.
 
 > Building with **Jetpack Compose**? `compose-theme.md` turns the rules below into a copy-paste `Color.kt` / `Theme.kt` / `Type.kt` (dark-forced theme, `dynamicColor = false`, Portal palette, bundled-Inter typography, hit targets). This file is the *why*; that file is the *how*.
 
@@ -175,29 +175,16 @@ Portal TV is **D-pad only**. No touch. Different rules:
 
 Jetpack Compose for TV / D-pad was unsupported when Portal shipped. Use the View system for TV-targeted UI on Portal.
 
-## Smart Camera UX — which mode for which app
+## Camera UX
 
-The Smart Camera SDK (see `smart-camera-sdk.md`) has five `ModeSpec` modes. No official "when to use" guide ships with Portal; these are recommendations based on the form factor:
-
-| App type | Recommended mode | Why |
-|---|---|---|
-| Video calling, 1:1 | `DefaultAuto` | Auto-frame; standard call experience |
-| Group video calling | `Meeting` | Wide framing, includes the whole room |
-| Photo booth, portrait | `BasicSpotlight` | Locks to one person's face |
-| Storytime, reading-to-kids | `Desk` | Frames a single seated person, tight on the upper body |
-| Workout, dance, full-body | `Meeting` or `Fixed` (wide) | Pulls back to keep the whole body in frame |
-| Cooking show, instructional | `Fixed` with a custom crop | Frames the work surface, not the person |
-| Security / monitoring | `Fixed` | Locked crop on a doorway or area |
-| Presentation | Toggle `BasicSpotlight` ↔ `Fixed` | Speaker mode vs. whiteboard mode |
-
-Defaults to honor:
-- **Don't take camera control without user intent.** The Smart Camera is a system-wide resource — only one app holds the session at a time. Acquire when the user starts your camera flow; release as soon as you stop using it.
-- **Restore on backgrounding.** When your app loses focus, release the Smart Camera session so the next app (or system default) can take over.
-- **Communicate framing changes.** If you change modes mid-session, show a brief visual hint ("Now framing for one person") so the user understands why the view shifted.
+- Start camera capture when the user enters a camera flow and release it on backgrounding.
+- Show a preview so the user can confirm what is in frame before taking a photo or joining a call.
+- Verify framing on the target device instead of assuming that an app can control system tracking.
+- Explain visible framing changes and provide a way to stop capture.
 
 ## Voice
 
-Portal has a far-field mic array. Voice works at room distance. App-level integration is limited (no system-level voice intent dispatch for sideloaded apps), but you can:
+Sideloaded apps can use the standard single-channel microphone path; validate pickup distance on the target device. App-level integration is limited (no system-level voice intent dispatch for sideloaded apps), but you can:
 
 - **Use `RECORD_AUDIO` + your own keyword/wakeword stack** for voice commands inside your app.
 - **Don't try to compete with system "Hey Portal" / Alexa wake words.** Those are reserved.
@@ -217,6 +204,6 @@ Portal has a far-field mic array. Voice works at room distance. App-level integr
 
 ## Reference
 
-- General Horizon Android app design requirements: <https://developers.meta.com/horizon/documentation/android-apps/design-requirements>
+- General Horizon Android app design requirements: <https://developers.meta.com/vr/documentation/android-apps/design-requirements>
 - WCAG 2.1 contrast checker: <https://webaim.org/resources/contrastchecker/>
 - Material Design large-screen guidelines (closest external analog for the form factor): <https://m3.material.io/foundations/layout/applying-layout/large>

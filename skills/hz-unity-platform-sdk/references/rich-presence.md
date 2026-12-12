@@ -1,7 +1,7 @@
 # Rich Presence API (Deprecated)
 
 - **Unity Package**: `com.meta.xr.sdk.platform`
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-group-presence-overview/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-group-presence-overview/
 - **Namespace**: `Oculus.Platform`
 
 > **DEPRECATED** -- Rich Presence is deprecated in favor of **Group Presence**. For all new code, use the Group Presence API (`references/group-presence.md`).
@@ -32,53 +32,18 @@ Group Presence supersedes it because:
 | Invite panel | Not supported | `LaunchInvitePanel` |
 | Join intent callback | Not supported | `SetJoinIntentReceivedNotificationCallback` |
 | Multiplayer error dialog | Not supported | `LaunchMultiplayerErrorDialog` |
-| Rejoin dialog | Not supported | `LaunchRejoinDialog` |
-
-## Legacy API Usage
-
-#### Set Rich Presence
-
-```csharp
-public async Task SetRichPresence(string destinationApiName)
-{
-    if (!Core.IsInitialized()) return;
-
-    var opts = new RichPresenceOptions();
-    opts.SetDestinationApiName(destinationApiName);
-
-    var msg = await RichPresence.Set(opts);
-    if (msg.IsError)
-    {
-        Debug.LogError($"RichPresence.Set: {msg.GetError().Message}");
-    }
-}
-```
-
-#### Clear Rich Presence
-
-```csharp
-await RichPresence.Clear();
-```
-
-#### List Destinations
-
-```csharp
-var msg = await RichPresence.GetDestinations();
-if (!msg.IsError)
-{
-    foreach (var dest in msg.Data) Debug.Log($"{dest.ApiName}: {dest.DisplayName}");
-}
-```
 
 ## Migration to Group Presence
 
 The migration is mostly a rename + builder swap. The semantic meaning of "destination" is preserved.
 
-### Before (Rich Presence)
+### Before (Rich Presence compatibility shim)
+
+This example uses the public compatibility shim's `RichPresenceOptions.SetApiName`. For a legacy-only SDK package, inspect its installed options declaration before copying this call; the setter surface differs.
 
 ```csharp
 var opts = new RichPresenceOptions();
-opts.SetDestinationApiName("main_lobby");
+opts.SetApiName("main_lobby");
 await RichPresence.Set(opts);
 ```
 
@@ -96,7 +61,7 @@ await GroupPresence.Set(opts);
 ### Step-by-Step Migration
 
 1. Find all uses of `RichPresence.Set` / `Clear` / `GetDestinations` in your codebase
-2. Replace `RichPresenceOptions` with `GroupPresenceOptions`
+2. Replace `RichPresenceOptions` with `GroupPresenceOptions`; rename `SetApiName(...)` on the options to `SetDestinationApiName(...)`
 3. Replace `RichPresence.X(...)` with `GroupPresence.X(...)`
 4. Add explicit `SetIsJoinable(...)` and (if you have multiplayer) `SetLobbySessionId(...)`
 5. Subscribe to `GroupPresence.SetJoinIntentReceivedNotificationCallback` to handle accepted invites -- this didn't exist on Rich Presence
@@ -179,6 +144,6 @@ public class PresenceManager : MonoBehaviour
 
 ## Useful Links
 
-- [Group Presence Documentation (recommended replacement)](https://developers.meta.com/horizon/documentation/unity/ps-group-presence-overview/)
+- [Group Presence Documentation (recommended replacement)](https://developers.meta.com/vr/documentation/unity/ps-group-presence-overview/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)
-- [Platform SDK Overview](https://developers.meta.com/horizon/documentation/unity/ps-platform-intro/)
+- [Platform SDK Overview](https://developers.meta.com/vr/documentation/unity/ps-platform-intro/)

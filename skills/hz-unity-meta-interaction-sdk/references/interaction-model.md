@@ -1,10 +1,10 @@
 # The ISDK interaction model
 
 Official background:
-[Interaction Model Overview](https://developers.meta.com/horizon/documentation/unity/unity-isdk-interaction-model-overview)
-· [Interactors](https://developers.meta.com/horizon/documentation/unity/unity-isdk-interactor)
-· [Input Data Overview](https://developers.meta.com/horizon/documentation/unity/unity-isdk-input-processing)
-· [The Interaction Rig](https://developers.meta.com/horizon/documentation/unity/unity-isdk-cameraless-rig)
+[Interaction Model Overview](https://developers.meta.com/vr/documentation/unity/unity-isdk-interaction-model-overview)
+· [Interactors](https://developers.meta.com/vr/documentation/unity/unity-isdk-interactor)
+· [Input Data Overview](https://developers.meta.com/vr/documentation/unity/unity-isdk-input-processing)
+· [The Interaction Rig](https://developers.meta.com/vr/documentation/unity/unity-isdk-cameraless-rig)
 
 Understanding these four roles explains most "why isn't my interaction firing" questions.
 
@@ -53,7 +53,10 @@ interactable, so a single call supports hand tracking and controllers:
 - `HandGrabInteractable` / `DistanceHandGrabInteractable` — hands
 - `GrabInteractable` / `DistanceGrabInteractable` — controllers
 
-`GrabTypeFlags` (default `All`) controls which hand grab types count — pinch and palm.
+`GrabTypeFlags` controls which hand grab types count. The near `HandGrabInteractable`
+component defaults to `All` (pinch and palm). The distance `DistanceHandGrabInteractor`
+and `DistanceHandGrabInteractable` components default to `Pinch`. Prefabs and Quick
+Actions can override these defaults; inspect the configured pair before troubleshooting.
 
 ## Rig anatomy
 
@@ -75,7 +78,7 @@ and exposes `LeftHand` / `RightHand` / `LeftController` / `RightController` to t
 
 ### The rig is modular: Data Sources → Interactions → Visuals
 
-Per [Comprehensive Interaction Rig](https://developers.meta.com/horizon/documentation/unity/unity-isdk-cameraless-rig),
+Per [Comprehensive Interaction Rig](https://developers.meta.com/vr/documentation/unity/unity-isdk-cameraless-rig),
 each stage can be swapped without touching the others — swapping OVR data sources for UnityXR
 ones leaves the Interactions intact. Practical consequences:
 
@@ -105,7 +108,7 @@ interactable objects:
 
 - **`FloorLevel`** — origin at the floor. A comfortable standing reach is roughly
   `y = 1.0`, `z = 0.3–0.5`.
-- **`EyeLevel`** — origin at the headset. Objects near `y = 0` sit at eye height.
+- **`EyeLevel`** — origin at eye level. Objects near `y = 0` sit at eye height.
 
 Place objects from **real bounds**, not assumed numbers, when they relate to each other:
 
@@ -118,9 +121,11 @@ sphere.transform.position = new Vector3(
 
 ## Parenting an interactable under another interactable
 
-Making object B a child of grabbable object A puts B's collider into A's `Rigidbody` as part of
-a **compound collider**, changing A's grab volume. If you want B to travel with A, do it through
-the interaction model rather than plain parenting — otherwise keep them siblings.
+Making object B a child of grabbable object A couples their transforms. B's collider also joins
+A's **compound collider** if B has no separate Rigidbody, changing A's grab volume; a nested
+Rigidbody changes that case.
+For independently grabbable objects, keep them siblings unless a deliberate interaction/grouping
+model should make them travel together.
 
 ## Physics
 

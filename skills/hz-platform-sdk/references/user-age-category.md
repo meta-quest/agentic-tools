@@ -3,18 +3,19 @@
 | Field | Value |
 |-------|-------|
 | **Kotlin Package** | `horizon.platform.useragecategory` |
-| **Documentation** | https://developers.meta.com/horizon/documentation/android-apps/ps-get-age-category-api |
-| **Minimum OS** | HzOS v81 (`get()`), HzOS v85 (`report()`) |
-| **Maven Artifact** | `horizon-platform-sdk-user-age-category-kotlin` |
+| **Documentation** | https://developers.meta.com/vr/documentation/android-apps/ps-get-age-category-api |
+| **Minimum OS** | HzOS v81 |
+| **Maven Coordinate** | `com.meta.horizon.platform.sdk:user-age-category-kotlin` |
 
 > For setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
 ## Overview
 
-The User Age Category API provides two operations for Meta VR Android applications:
+The User Age Category API provides one operation for Meta VR Android applications:
 
-1. **`get()`** -- Retrieve the current user's age category from their Meta account
-2. **`report()`** -- Report the app's own determination of the user's age category back to Meta
+- **`get()`** -- Retrieve the current user's age category from their Meta account
+
+`UserAgeCategory` has no public `report()`; do not call it.
 
 ## API Usage
 
@@ -56,33 +57,6 @@ try {
 
 **Available since**: SDK v0.1.3 (HzOS v81)
 
-### Report the User's Age Category to Meta
-
-Use this when your app independently verifies or determines a user's age group.
-
-```kotlin
-import horizon.platform.useragecategory.UserAgeCategory
-import horizon.platform.useragecategory.UserAgeCategoryException
-import horizon.platform.useragecategory.enums.AppAgeCategory
-
-val userAgeCategory = UserAgeCategory()
-
-try {
-    // Report user as a child (ages 10-12)
-    userAgeCategory.report(AppAgeCategory.Ch)
-
-    // OR report user as non-child (ages 13+)
-    userAgeCategory.report(AppAgeCategory.Nch)
-} catch (e: UserAgeCategoryException) {
-    // Handle error -- see Error Handling section
-}
-```
-
-**Parameter**: `ageCategory: AppAgeCategory`
-**Returns**: `Unit` -- success is indicated by no exception being thrown
-
-**Available since**: SDK v0.2.1 (HzOS v85)
-
 ## Data Types
 
 ### `AccountAgeCategory` Enum (returned by `get()`)
@@ -96,18 +70,6 @@ Three-tier classification from Meta's account data:
 | `Tn` | 2 | 13-17 | Teenager (or applicable age in user's region) |
 | `Ad` | 3 | 18+ | Adult (or applicable age in user's region) |
 
-### `AppAgeCategory` Enum (parameter for `report()`)
-
-Simplified two-tier classification for app reporting:
-
-| Value | Code | Age Range | Description |
-|-------|------|-----------|-------------|
-| `Unknown` | 0 | N/A | Unknown |
-| `Ch` | 1 | 10-12 | Child (or applicable age in user's region) |
-| `Nch` | 2 | 13+ | Non-child (or applicable age in user's region) |
-
-**Key distinction**: `AccountAgeCategory` (from `get()`) has three groups (Child/Teen/Adult), while `AppAgeCategory` (for `report()`) has two groups (Child/Non-Child). The asymmetry is intentional -- apps only need to report whether a user is a child or not.
-
 ### `UserAccountAgeCategory` Model
 
 Immutable model returned by `get()`:
@@ -118,9 +80,9 @@ Immutable model returned by `get()`:
 
 ## Error Handling
 
-Both `get()` and `report()` throw `UserAgeCategoryException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
+`get()` throws `UserAgeCategoryException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
 
-This package does not define any package-specific status codes beyond the common set. See [common-setup.md](common-setup.md) for the full common status codes table.
+SDK 0.2.2's `UserAgeCategoryStatusCode` holds only the common codes ([common-setup.md](common-setup.md)). Without the User Age Group approval in Data Use Checkup, `get()` fails. The status code is not specific to the missing approval and varies by OS build (2001 on HzOS v203 and later, raw Graph code 10 on v200 through v202, and 1005 (`ProviderGraphApiError`) on v85 and earlier), so don't branch on it; check the app's Data Use Checkup approvals instead.
 
 ## Examples
 
@@ -152,7 +114,6 @@ Wrap the API in a repository for clean architecture.
 ```kotlin
 import horizon.platform.useragecategory.UserAgeCategory
 import horizon.platform.useragecategory.enums.AccountAgeCategory
-import horizon.platform.useragecategory.enums.AppAgeCategory
 
 sealed class AgeCategoryResult {
     data class Success(val data: String) : AgeCategoryResult()
@@ -172,24 +133,6 @@ class UserAgeCategoryRepository {
                 AccountAgeCategory.Unknown -> "Unknown"
             }
             AgeCategoryResult.Success(label)
-        } catch (e: Exception) {
-            AgeCategoryResult.Error(e.message ?: "Unknown error")
-        }
-    }
-
-    suspend fun reportChild(): AgeCategoryResult {
-        return try {
-            client.report(AppAgeCategory.Ch)
-            AgeCategoryResult.Success("Reported as child")
-        } catch (e: Exception) {
-            AgeCategoryResult.Error(e.message ?: "Unknown error")
-        }
-    }
-
-    suspend fun reportNonChild(): AgeCategoryResult {
-        return try {
-            client.report(AppAgeCategory.Nch)
-            AgeCategoryResult.Success("Reported as non-child")
         } catch (e: Exception) {
             AgeCategoryResult.Error(e.message ?: "Unknown error")
         }
@@ -237,66 +180,6 @@ class AgeCategoryViewModel(
             }
         }
     }
-
-    fun reportChild() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            when (val result = repository.reportChild()) {
-                is AgeCategoryResult.Success -> {
-                    _uiState.value = _uiState.value.copy(isLoading = false)
-                }
-                is AgeCategoryResult.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = result.message,
-                    )
-                }
-            }
-        }
-    }
-
-    fun reportNonChild() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            when (val result = repository.reportNonChild()) {
-                is AgeCategoryResult.Success -> {
-                    _uiState.value = _uiState.value.copy(isLoading = false)
-                }
-                is AgeCategoryResult.Error -> {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        error = result.message,
-                    )
-                }
-            }
-        }
-    }
-}
-```
-
-### Example 4: Handling OS Version Compatibility
-
-Gracefully handle the case where `report()` is not available on older devices.
-
-```kotlin
-import horizon.platform.useragecategory.UserAgeCategory
-import horizon.platform.useragecategory.UserAgeCategoryException
-import horizon.platform.useragecategory.enums.AppAgeCategory
-
-suspend fun safeReport(ageCategory: AppAgeCategory): Boolean {
-    val client = UserAgeCategory()
-    return try {
-        client.report(ageCategory)
-        true
-    } catch (e: UserAgeCategoryException) {
-        if (e.message?.contains("1003") == true) {
-            // ProviderOperationNotSupported -- OS version too old for report()
-            // Log and continue without reporting
-            false
-        } else {
-            throw e
-        }
-    }
 }
 ```
 
@@ -306,8 +189,6 @@ suspend fun safeReport(ageCategory: AppAgeCategory): Boolean {
 
 2. **Handle `Unknown` conservatively** -- if `get()` returns `AccountAgeCategory.Unknown`, apply the most restrictive content policy appropriate for your app.
 
-3. **`report()` requires HzOS v85+** -- on older OS versions, it returns status code 1003 (`ProviderOperationNotSupported`). The `get()` method is available since HzOS v81. You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+3. **No pagination, events, or sessions** -- this is a simple request/response API. Each call is independent and stateless.
 
-4. **No pagination, events, or sessions** -- this is a simple request/response API. Each call is independent and stateless.
-
-5. **Two enum types serve different purposes** -- `AccountAgeCategory` (3 groups: CH/TN/AD) is what Meta tells the app; `AppAgeCategory` (2 groups: CH/NCH) is what the app tells Meta. Do not confuse them.
+4. **Data Use Checkup (DUC)** -- `get()` throws `UserAgeCategoryException` without the User Age Group grant (codes under Error Handling). Request it at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`. See [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/) for the review process.

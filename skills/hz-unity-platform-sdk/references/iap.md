@@ -1,7 +1,7 @@
 # In-App Purchases (IAP) API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-iap/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-iap/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -18,6 +18,7 @@
 
 1. **Create IAP products** in the Developer Dashboard under your app's "In-App Purchases" section.
 2. **Note your product SKUs** (case-sensitive) -- these are used in code to reference products.
+3. **Request the In-app purchases / DLC grant in Data Use Checkup (DUC)** at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`. Without it, `IAP.GetProductsBySKU` and `IAP.ConsumePurchase` fail. See [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/) for the review process.
 
 ## API Usage
 

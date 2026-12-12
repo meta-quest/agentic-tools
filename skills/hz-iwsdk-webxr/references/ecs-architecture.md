@@ -189,10 +189,13 @@ export class MovementSystem extends createSystem({
 ```typescript
 import { PanelDocument, PanelUI, createSystem, eq } from '@iwsdk/core';
 
+// Match the URL used as PanelUI.config when the panel was created.
+const welcomeUiUrl = `${import.meta.env.BASE_URL}ui/welcome.uikitml`;
+
 export class PanelSystem extends createSystem({
   welcomePanel: {
     required: [PanelUI, PanelDocument],
-    where: [eq(PanelUI, 'config', './ui/welcome.json')],
+    where: [eq(PanelUI, 'config', welcomeUiUrl)],
   },
 }) {}
 ```

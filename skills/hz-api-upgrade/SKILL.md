@@ -1,8 +1,8 @@
 ---
 name: hz-api-upgrade
 license: Apache-2.0
-description: "Upgrades Meta VR apps to newer Horizon OS SDK versions — migration guides, deprecated API replacements, changelog. Use when updating SDK versions or fixing deprecated API warnings. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear."
-allowed-tools: Bash(metavr:*), Bash(hzdb:*)
+description: "Upgrades Meta VR apps to newer Horizon OS SDK versions on any build path: migration guides, deprecated API replacements, and changelogs. Use when bumping SDK versions or fixing deprecation warnings. For Unity Meta XR SDK upgrades, use hz-unity-sdk-upgrade."
+allowed-tools: Bash(metavr:*)
 ---
 
 # Horizon API Upgrade Skill
@@ -33,7 +33,7 @@ Determine what version the project currently targets:
 - **Unity**: Check `Packages/manifest.json` or the Package Manager UI for `com.meta.xr.*` package versions
 - **Unreal**: Check the Meta XR Plugin version in `.uplugin` files or the Plugins browser
 - **Spatial SDK / Android**: Check `build.gradle` or `build.gradle.kts` for `com.meta.spatial:*` dependency versions
-- **Web / IWSDK**: Check `package.json` for `@meta-spatial-sdk/*` or `@iwsdk/*` package versions
+- **Web / IWSDK**: Check `package.json` for the installed `@iwsdk/*` runtime and tooling versions
 
 ### 2. Check the API Changelog
 
@@ -132,13 +132,14 @@ Newer SDK versions may require updated `<meta-data>` entries in `AndroidManifest
 
 ## Android SDK Targeting Requirement
 
-New binary uploads for Meta Horizon apps must set `targetSdkVersion` within the supported range.
+New binary uploads for Meta Horizon apps must set `targetSdkVersion` as follows.
 
 ### What's required
 
-- Set `targetSdkVersion` to **API level 32-34** for immersive apps (or 32-36 for 2D panel apps)
-- `minSdkVersion` can remain at API level 32
-- Applies to all new binary uploads for both new and existing apps
+- Set `targetSdkVersion` to **API level 34** ([full table](https://developers.meta.com/vr/resources/publish-mobile-manifest/#specs))
+- 2D-only apps can target 34 to 37
+- If you created your app before Jan 15, 2027, you can also target 32 or 33
+- Set `minSdkVersion` to API level 29-34
 - Existing published apps continue to work without changes
 
 ### How to update
@@ -151,7 +152,7 @@ New binary uploads for Meta Horizon apps must set `targetSdkVersion` within the 
 ```groovy
 android {
     defaultConfig {
-        targetSdkVersion 34  // 32-34 for immersive, 32-36 for 2D panel apps
+        targetSdkVersion 34  // required for apps created on or after Jan 15, 2027 (34-37 for 2D-only apps)
         minSdkVersion 32
     }
 }

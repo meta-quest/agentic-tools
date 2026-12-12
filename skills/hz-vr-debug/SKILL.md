@@ -1,8 +1,8 @@
 ---
 name: hz-vr-debug
 license: Apache-2.0
-description: "Debugs Meta VR and Horizon OS VR, MR, and Android applications using the metavr CLI — view logs, capture screenshots, and diagnose common issues. Use when troubleshooting crashes, errors, or unexpected behavior on Meta VR devices. Build paths: All; use hz-quest-verify-first if the path is unclear."
-allowed-tools: Bash(metavr:*), Bash(hzdb:*), Bash(npx:*)
+description: "Debugs Meta VR and Horizon OS apps with the metavr CLI: logs and screenshots. Use when troubleshooting crashes, errors, or unexpected behavior on a device, or when a device is not found, unauthorized, or offline."
+allowed-tools: Bash(metavr:*), Bash(npx:*)
 ---
 
 # VR Debug Skill
@@ -23,7 +23,7 @@ Use this skill when you need to:
 - Investigate tracking, controller, audio, or permission issues
 - Pull diagnostic files from the device for offline analysis
 
-This skill is relevant for Meta VR Glasses and Meta Quest headsets (Quest 2, Quest 3, Quest 3S, Quest Pro) running Horizon OS.
+This skill covers Meta VR devices running Horizon OS: Meta Quest (Quest 2, Quest 3, Quest 3S, Quest Pro) and Meta VR Glasses.
 
 ## Prerequisites
 
@@ -35,8 +35,8 @@ Before using this skill, ensure the following are in place:
    ```
    metavr wraps ADB and adds Meta VR-specific device management, log viewing, screenshot capture, and file management. Examples below use the bare `metavr` command. If `metavr` is not on PATH, invoke the same CLI via `npx -y metavr <args>` (published as the npm package `metavr`).
 2. **Meta VR device connected via USB** -- Use a USB-C cable that supports data transfer (not charge-only).
-3. **Developer mode enabled** -- Developer mode must be turned on in the Meta Horizon app on your phone, under your headset's settings.
-4. **ADB authorization accepted** -- The first time you connect, you must put on the headset and accept the "Allow USB debugging" prompt.
+3. **Developer mode enabled** -- Turn on Developer Mode in the Meta Horizon app on your phone, in your device's settings. It is turned on from the mobile app, not the device.
+4. **ADB authorization accepted** -- The first time you connect, you must put on the device and accept the "Allow USB debugging" prompt.
 
 ## Quick Start Workflow
 
@@ -45,18 +45,30 @@ The fastest way to begin debugging a Meta VR application:
 ```bash
 # 1. Verify the device is connected and recognized
 metavr device list
-
-# 2. List applications currently installed
-metavr app list
-
-# 3. View live logs (most recent 100 lines)
-metavr log
-
-# 4. Capture a screenshot of the current VR view
-metavr capture screenshot
 ```
 
-If `metavr device list` returns no devices, check the USB cable, developer mode, and ADB authorization.
+If `metavr device list` does not show the device in the `device` state:
+
+- **`No devices connected`** -- ask the user to wake the device, use a data-capable cable, and confirm Developer Mode.
+- **`unauthorized`** -- ask the user to put on the device and choose **Always allow from this computer**.
+- **`offline`** -- ask the user to unplug and replug the USB cable.
+
+Check once, then wait for the user before running `metavr device list` again. Do not retry log, shell, or device commands against a missing device. For Linux USB permissions, dropped connections, USB transport and adb server errors, multiple devices, Wi-Fi, and missing adb, see [Device Connection](https://github.com/meta-quest/agentic-tools/blob/main/skills/metavr-cli/references/device-connection.md) in the `metavr-cli` skill.
+
+Continue only when the selected device is in the `device` state. Replace
+`<serial>` with its serial from the list; if different devices are listed,
+ask the user which one to use.
+
+```bash
+# 2. List applications currently installed
+metavr app list -d <serial>
+
+# 3. View logs (most recent 100 lines)
+metavr log -d <serial>
+
+# 4. Capture a screenshot of the current VR view
+metavr capture screenshot -d <serial>
+```
 
 ## Key Debugging Commands
 
@@ -93,6 +105,9 @@ If `metavr device list` returns no devices, check the USB cable, developer mode,
 | `metavr app clear <package>`       | Clear application data and cache               |
 | `metavr app install <apk>`         | Install an APK to the device                   |
 | `metavr app uninstall <package>`   | Uninstall an application                       |
+
+`metavr app clear` and `metavr app uninstall` delete the app's data:
+wait for the user's approval before running either.
 
 ### Capture Commands
 
@@ -139,7 +154,7 @@ Find the package name for the application you want to debug. Package names typic
 metavr adb logcat --follow
 ```
 
-Put on the headset and reproduce the issue. The logs stream in real time to your terminal. Press Ctrl+C to stop.
+Put on the device and reproduce the issue. The logs stream in real time to your terminal. Press Ctrl+C to stop.
 
 ### 4. Capture Visual State
 
@@ -198,11 +213,11 @@ App crashes on launch
 │   │   └── Engine bug or incompatible SDK version. Check Meta XR SDK release notes
 │   │       for known issues with your engine version.
 │   └── Check if the crash is in your own native code
-│       └── Debug with `metavr adb logcat --buffer crash` for the tombstone, then use
+│       └── Debug with `metavr adb logcat -n 0 --buffer crash` for the tombstone, then use
 │           `addr2line` or `ndk-stack` on the crash address.
 └── No crash visible in logs?
     └── Check if the app is being killed by the system.
-        Run: `metavr adb logcat --tag ActivityManager --level W`
+        Run: `metavr adb logcat -n 0 --tag ActivityManager --level W`
         Look for "Force stopping" or "Process died" messages. Common cause: OOM killer
         triggered by excessive memory usage on launch.
 ```
@@ -217,29 +232,31 @@ App freezes or ANR dialog appears
 │   │       - Synchronous network calls on the main thread
 │   │       - Large file I/O on the main thread
 │   │       - Deadlocks between threads
-│   │       Run: `metavr adb shell kill -3 <pid>` to dump thread stacks, then
-│   │       `metavr files pull /data/anr/traces.txt ./` to retrieve the ANR trace.
+│   │       Run: `metavr adb logcat -n 0 --tag ActivityManager --level E` for the
+│   │       ANR summary. For thread stacks, capture a bugreport: `metavr adb bugreport`
+│   │       (metavr 1.10 and later) or `adb bugreport` with a standalone adb.
+│   │       Do not use `kill -3` or pull `/data/anr`.
 │   └── YES, with "Reason: executing service"
 │       └── A background service is taking too long. Check the service implementation.
 └── No ANR, but app appears frozen?
     ├── Is the render loop still running? (Check VrApi logs for frame submission)
     │   ├── YES → The app is rendering but not processing input. Check input system.
     │   └── NO → The render thread is blocked or crashed silently.
-    │       Check: `metavr adb logcat --tag VrApi` for "FPS" lines stopping.
+    │       Check: `metavr adb logcat -n 0 --tag VrApi` for "FPS" lines stopping.
     └── Is the device overheating?
         Run: `metavr device battery` — if battery temperature > 40°C, thermal
         throttling may have halted the app. Let device cool down and retry.
 ```
 
-### Black Screen in Headset
+### Black Screen on the Device
 
 ```
 Black screen after app launch
 ├── Is the app actually running?
 │   Run: `metavr adb shell pidof <package>` — if empty, app crashed silently.
-│   └── Check crash logs: `metavr adb logcat --buffer crash`
+│   └── Check crash logs: `metavr adb logcat -n 0 --buffer crash`
 ├── Is VrApi initialized?
-│   Check: `metavr adb logcat --tag VrApi | grep "VrApi" | head -20`
+│   Check: `metavr adb logcat -n 0 --tag VrApi | grep "VrApi" | head -20`
 │   ├── No VrApi output → XR session never started. Check OpenXR/OVR initialization code.
 │   └── VrApi output exists → Frames are being submitted but may be empty.
 │       └── Check: rendering pipeline, camera setup, shader compilation errors.
@@ -247,8 +264,8 @@ Black screen after app launch
 │   └── Shader warmup can cause a black screen for several seconds on first launch.
 │       Use shader prewarming/variant preloading to avoid this.
 └── Is the correct rendering API being used?
-    Check: `metavr adb logcat --tag Unity --level E` for Vulkan/GLES errors.
-    Quest requires OpenGL ES 3.0 minimum. Vulkan is preferred on Quest 3.
+    Check: `metavr adb logcat -n 0 --tag Unity --level E` for Vulkan/GLES errors.
+    Horizon OS requires OpenGL ES 3.0 minimum. Vulkan is preferred on Quest 3.
 ```
 
 ### Frame Drops / Stuttering
@@ -256,15 +273,19 @@ Black screen after app launch
 ```
 App stutters or drops frames
 ├── Check current FPS:
-│   `metavr adb logcat --tag VrApi | grep FPS`
+│   `metavr adb logcat -n 0 --tag VrApi | grep FPS | tail -20`
 │   ├── FPS consistently below 72 → GPU or CPU bottleneck.
 │   │   ├── Check GPU: use Perfetto or OVR Metrics Tool. Look for GPU completion
 │   │   │   time > 13.8ms (72Hz) or > 11.1ms (90Hz).
 │   │   └── Check CPU: look for game thread or render thread exceeding frame budget.
 │   └── FPS mostly stable but periodic drops
-│       ├── Check for GC pauses: `metavr adb logcat --tag dalvikvm --level D`
-│       │   or `metavr adb logcat --regex "GC_|clamp"` → reduce allocations per frame.
-│       ├── Check for thermal throttling: `metavr adb logcat --tag ThermalService --level W`
+│       ├── Check Java/ART GC pauses: `metavr adb logcat -n 0 --regex freed --pid <pid>`
+│       │   Get current PIDs with `metavr adb shell pidof <package>` immediately
+│       │   before filtering; query again after a reinstall or relaunch. If empty,
+│       │   report that the app is not running. For multiple PIDs, run the filter
+│       │   once per numeric PID; `--pid` accepts only one.
+│       │   Unity's managed GC needs the Unity Profiler; ART logs do not cover it.
+│       ├── Check for thermal throttling: `metavr adb logcat -n 0 --tag ThermalService --level W`
 │       │   → sustained heavy load causes CPU/GPU frequency reduction.
 │       └── Check for asset loading on main thread: large textures or models loaded
 │           synchronously will cause frame spikes. Use async loading.
@@ -297,8 +318,8 @@ Controllers or hands not tracking correctly
 
 ```
 No audio or wrong audio output
-├── Is audio playing through the headset speakers?
-│   └── Check: Settings > Sound — ensure headset speakers are selected, not Bluetooth.
+├── Is audio playing through the device speakers?
+│   └── Check: Settings > Sound — ensure the device speakers are selected, not Bluetooth.
 ├── Does the app use spatial audio?
 │   ├── Check for FMOD/Wwise initialization errors in logcat.
 │   └── Check that audio sources have correct 3D settings and are not muted.
@@ -315,7 +336,7 @@ No audio or wrong audio output
 These are common debugging pitfalls specific to Meta VR development.
 
 - **Logcat buffer overflow** -- On Meta VR devices, the logcat ring buffer fills quickly because the OS and other apps generate constant output. If you do not start logging before reproducing the issue, the crash logs may already be evicted. Start `metavr adb logcat --follow` before reproducing.
-- **USB cable quality matters** -- Many USB-C cables are charge-only and do not carry data. If `metavr device list` shows nothing, try a different cable before troubleshooting software. The cable that came with the Quest works for data.
+- **USB cable quality matters** -- Many USB-C cables are charge-only and do not carry data. If `metavr device list` shows nothing, try a different cable before troubleshooting software. The cable that came with the device works for data.
 - **WiFi debugging disconnects** -- WiFi ADB connections (`metavr device connect <ip>`) drop after the device sleeps. You must reconnect after waking the device. USB is more reliable for sustained debugging sessions.
 - **Release builds strip logs** -- If your app uses `android:debuggable="false"` (release builds), some log output is suppressed. Debug with a debug build when investigating issues. Do not ship debuggable builds to the store.
 - **Multiple logcat tags for the same component** -- Unity uses tags `Unity`, `il2cpp`, and `mono` depending on the scripting backend. Unreal uses `UE`, `LogVR`, and `LogOnline`. Filter broadly at first, then narrow down.
@@ -346,13 +367,13 @@ Use advanced filters with `metavr adb logcat`:
 
 ```bash
 # Complex filter expressions
-metavr adb logcat --filter "Unity:W ActivityManager:I"
+metavr adb logcat -n 0 --filter "Unity:W ActivityManager:I *:S"
 
-# Regex pattern matching
-metavr adb logcat --regex "error|exception"
+# Regex pattern matching (one term; no `|`, spaces, or other shell metacharacters)
+metavr adb logcat -n 0 --regex Exception
 
 # Specific log buffer
-metavr adb logcat --buffer crash
+metavr adb logcat -n 0 --buffer crash
 ```
 
 See [logcat-filtering.md](references/logcat-filtering.md) for a full guide on log filtering techniques.
@@ -385,10 +406,10 @@ If the application stutters or drops frames:
 metavr device battery
 
 # Watch for thermal throttling messages in logs
-metavr adb logcat --tag ThermalService --level W
+metavr adb logcat -n 0 --tag ThermalService --level W
 
 # Check VrApi frame timing
-metavr adb logcat --tag VrApi | grep FPS
+metavr adb logcat -n 0 --tag VrApi | grep FPS | tail -20
 ```
 
 See [common-issues.md](references/common-issues.md) for a catalog of known issues and their solutions.

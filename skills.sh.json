@@ -19,12 +19,17 @@
         "hz-unity-fbx-import",
         "hz-unity-tmp-resources",
         "hz-unity-project-analyzer",
+        "hz-unity-build-deploy",
         "hz-unity-device-readiness",
         "hz-unity-face-tracking",
         "hz-unity-meta-interaction-sdk",
         "hz-unity-meta-mixed-reality-utility-kit",
         "hz-unity-meta-movement-sdk-retargeting",
-        "hz-unity-passthrough-camera-access"
+        "hz-unity-passthrough-camera-access",
+        "hz-unity-vr-game-design",
+        "hz-unity-vr-game-build",
+        "hz-unity-vr-game-test",
+        "hz-unity-vr-game-bug-report"
       ]
     },
     {
@@ -40,7 +45,7 @@
     {
       "title": "Performance & Debugging",
       "description": "Profiling, tracing, and debugging Meta VR apps.",
-      "skills": ["hz-perfetto-debug", "hz-simpleperf-debug", "hz-vr-debug", "hz-xr-simulator-control", "hz-xr-simulator-install-and-configure"]
+      "skills": ["hz-perfetto-debug", "hz-simpleperf-debug", "hz-vr-debug", "hz-xr-simulator-install-and-configure", "hz-xr-simulator-control", "hz-xr-simulator-linux-vm", "hz-godot-vr-on-xr-simulator"]
     },
     {
       "title": "Design",
@@ -49,8 +54,8 @@
     },
     {
       "title": "Ship",
-      "description": "Store submission and SDK upgrades.",
-      "skills": ["hz-store-submit", "hz-store-pwa", "hz-api-upgrade", "hz-unity-sdk-upgrade"]
+      "description": "Sharing builds with testers, Store submission and SDK upgrades.",
+      "skills": ["hz-store-submit", "hz-store-share", "hz-store-pwa", "hz-api-upgrade", "hz-unity-sdk-upgrade"]
     },
     {
       "title": "Other Devices",

@@ -22,7 +22,8 @@ Controls stereo rendering and head tracking. Maintains anchor Transforms for eye
 - **Disable Eye Anchor Cameras**: Disable eye anchor cameras, use main camera for VR rendering
 
 **Key Properties:**
-- `OVRCameraRig.Instance` - Static singleton reference
+- Use a scene query or retained component reference to find the rig. `OVRCameraRig.Instance`
+  is **internal** in v205, not a public singleton API for user scripts.
 - `UpdatedAnchors` - Event fired when eye pose anchors are set (subscribe for post-tracking-update logic)
 
 **Key Methods:**
@@ -35,17 +36,28 @@ The main VR hardware interface singleton. See [ovr-manager.md](ovr-manager.md) f
 
 ## Setting Up OVRCameraRig
 
-1. Delete the existing **Main Camera** from the scene
-2. Search for `OVRCameraRig` in the Project tab (filter: All or In Packages)
-3. Drag the prefab into the scene Hierarchy
-4. Configure OVRManager settings in the Inspector
+1. Inspect loaded/bootstrapped rigs and reuse the intended rig; remove only a default camera
+   being replaced, not unrelated cameras.
+2. For Core-only setup, load `Packages/com.meta.xr.sdk.core/Prefabs/OVRCameraRig.prefab` through
+   `AssetDatabase` as a **`GameObject`**, then instantiate it. `Prefab` is not a Unity asset type:
+
+   ```csharp
+   var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(
+       "Packages/com.meta.xr.sdk.core/Prefabs/OVRCameraRig.prefab");
+   if (prefab == null) throw new System.InvalidOperationException("OVRCameraRig prefab not found");
+   var rig = UnityEditor.PrefabUtility.InstantiatePrefab(prefab) as UnityEngine.GameObject;
+   if (rig == null) throw new System.InvalidOperationException("Rig instantiation failed");
+   ```
+
+3. Configure serialized OVRManager settings, then save the intended scene with an explicit
+   non-empty path and check the save result. Save assets and verify persistence separately.
 
 ## Extended Rig Variants
 
-The Meta XR Interaction SDK includes extended rig prefabs:
-
-- **OVRCameraRigInteraction**: Extends OVRCameraRig with controller and hand tracking for interactions
-- **OVRCameraRigInteractionComprehensive**: Adds controller and hand tracking support to existing rigs
+For interaction, use `OVRQuickActionsAPI.AddOVRInteractionRig()` from the ISDK skill rather than
+assuming a prefab named after a legacy rig variant. The OVR package's comprehensive prefab is
+`Runtime/Prefabs/OVRComprehensiveInteractionRig.prefab` in v205; list the installed OVR
+package's `Runtime/Prefabs/` to find the rig variants, and inspect their actual paths and wiring.
 
 ## Camera Configuration for MR/Passthrough
 
@@ -59,5 +71,5 @@ For character-following setups, make the OVRCameraRig a child of the player obje
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-ovrcamerarig
-- API: https://developers.meta.com/horizon/reference/unity/latest/class_o_v_r_camera_rig
+- https://developers.meta.com/vr/documentation/unity/unity-ovrcamerarig
+- API: https://developers.meta.com/vr/reference/unity/latest/class_o_v_r_camera_rig

@@ -1,8 +1,8 @@
 ---
 name: hz-android-2d-porting
 license: Apache-2.0
-description: "Guides porting existing Android 2D apps to Meta VR and Horizon OS — input adaptation, panel layout, and design requirements. Use when adapting a mobile Android app for Meta VR. For UI design decisions, use hz-panel-designer if available. Build path: Standard Android; use hz-quest-verify-first if the build path is unclear."
-allowed-tools: Bash(metavr:*), Bash(hzdb:*)
+description: "Ports existing Android 2D phone or tablet apps to Meta VR and Horizon OS: input adaptation (including Look and Pinch), panel layout, and store design requirements."
+allowed-tools: Bash(metavr:*)
 ---
 
 # Android 2D App Porting to Horizon OS
@@ -11,8 +11,9 @@ allowed-tools: Bash(metavr:*), Bash(hzdb:*)
 
 Use this skill when:
 
-- Porting an existing Android 2D app to run on Meta VR headsets
+- Porting an existing Android 2D app to run on Meta VR devices
 - Adapting a mobile Android app for Horizon OS panels
+- Preparing an Android app for Meta VR Glasses, where Look and Pinch is the default input
 - Troubleshooting input, layout, or compatibility issues with a 2D app on Meta VR devices
 - Preparing an Android app for Horizon Store submission
 - Evaluating whether an existing Android app is compatible with Horizon OS
@@ -21,7 +22,7 @@ Use this skill when:
 
 Horizon OS is built on Android (AOSP) and can run standard Android applications inside **panels** -- floating 2D windows positioned in 3D space. Most well-built Android apps work on Meta VR devices with minimal changes, but several areas require attention:
 
-1. **Input**: There is no touchscreen. Users interact via controller pointer (ray-casting), hand tracking, or connected peripherals.
+1. **Input**: There is no touchscreen. Users interact via controller pointer (ray-casting), hand tracking, or connected peripherals, and on Meta VR Glasses by looking at a target and pinching (Look and Pinch).
 2. **Layout**: Apps run in resizable panels, not full-screen on a fixed display.
 3. **Compatibility**: Dependencies and permissions must work without Google Play Services or unavailable hardware.
 4. **Design and performance**: Apps must meet Horizon Store requirements on mobile hardware.
@@ -41,9 +42,11 @@ adb shell am start -n com.example.yourapp/.MainActivity
 
 Prefer `metavr app install <apk>` and `metavr app launch <package>` over raw adb here, then stream `metavr adb logcat --follow` during this first run. Note any immediate crashes, black screens, input problems, or layout breakage.
 
+Test the phone or tablet build. An Android TV (Leanback) build renders on Horizon OS but ignores every click, because Horizon OS sends pointer events, not D-pad focus navigation.
+
 ### Step 2: Compatibility Audit
 
-Check whether the app depends on Google Play Services, unsupported hardware, or prohibited permissions before changing its UI. Make unsupported features optional or replace them with Horizon OS alternatives. See [Compatibility Requirements](references/compatibility-requirements.md).
+Check whether the app depends on Google Play Services, unsupported hardware, or prohibited permissions before changing its UI. Make unsupported features optional or replace them with Horizon OS alternatives. See [Compatibility Requirements](references/compatibility-requirements.md), and match symptoms against [Common Port Failures](references/common-port-failures.md).
 
 ### Step 3: Input Adaptation
 
@@ -53,6 +56,7 @@ The most common porting issue is input. Touch events are translated from the con
 - **Scrolling** uses the thumbstick, not swipe gestures
 - **Multi-touch** gestures (pinch-to-zoom) do not translate directly
 - **Tap targets** must be large enough for pointer accuracy (48dp minimum)
+- **Hover-only UI** fails under Look and Pinch, where the app receives no hover events
 
 See [Input Adaptation Reference](references/input-adaptation.md) for detailed guidance.
 
@@ -64,6 +68,8 @@ Panels are resizable and can have various aspect ratios. Your app must handle:
 - Landscape and portrait orientations
 - Different effective DPI values
 
+Panels open at 1024x640dp for an app that declares a landscape orientation and 400x640dp otherwise (on Meta VR Glasses, an app that declares 1024x640dp opens at 800x500dp, the recommended size there; 1024x640dp is the largest recommended size), and users resize them between 320 and 1600dp wide and 500 and 960dp tall. Keep `android:resizeableActivity="true"`; with `false`, resizing zooms the panel instead of reflowing the layout.
+
 Use responsive Android layouts and window-size breakpoints. See [Panel Layout Reference](references/panel-layout.md).
 
 ### Step 5: Gradle and Manifest Updates
@@ -74,8 +80,8 @@ Update your build configuration to target Horizon OS:
 // build.gradle.kts
 android {
     defaultConfig {
-        minSdk = 29       // Android 10 minimum
-        targetSdk = 34    // API 34 or higher required for all new 2D panel apps
+        minSdk = 29       // the docs ask for 29-34
+        targetSdk = 34    // minimum for apps created on or after Jan 15, 2027
     }
 }
 ```
@@ -88,6 +94,7 @@ Test with all supported input methods:
 
 - **Controller**: point-and-click, thumbstick scroll, trigger tap
 - **Hand tracking**: pinch-to-select, hand scroll
+- **Look and Pinch**: in Meta Spatial Simulator's Look and Pinch mode, look at a target and pinch; every flow must work without controllers. Test Look and Pinch in Meta Spatial Simulator's Look and Pinch mode, and on a Meta VR Glasses device if you have one
 - **Keyboard/mouse**: Bluetooth peripherals, system keyboard for text fields
 
 Use the Meta Spatial Simulator for rapid desktop iteration, then validate on-device with the Meta Horizon OS Android Studio plugin or normal ADB tooling. Keep `metavr adb logcat --follow` running during each input pass — it catches input errors that don't visibly crash.
@@ -97,7 +104,7 @@ Use the Meta Spatial Simulator for rapid desktop iteration, then validate on-dev
 Before submitting to the Horizon Store:
 
 - Verify all [Compatibility Requirements](references/compatibility-requirements.md)
-- Test on at least Quest 3, Quest 3S, and Quest 2 (if targeting them), plus Meta VR Glasses
+- Test on at least Quest 3, Quest 3S, and Quest 2 (if targeting them), and test Look and Pinch in Meta Spatial Simulator for Meta VR Glasses
 - Confirm the app works in both passthrough and immersive home environments
 - Review Meta's content policies and technical requirements
 
@@ -108,8 +115,8 @@ Before submitting to the Horizon Store:
 | Feature | Status | Notes |
 |---|---|---|
 | Standard Android Views | Supported | TextView, RecyclerView, etc. |
-| Jetpack Compose | Supported | Full Compose UI toolkit |
-| React Native | Supported | Uses the standard Android application path |
+| Jetpack Compose | Supported | Full Compose UI toolkit; 1.10.0+ for Look and Pinch |
+| React Native | Supported | Uses the standard Android application path; 0.85+ for Look and Pinch |
 | WebView | Supported | Chromium-based |
 | Media playback (ExoPlayer) | Supported | Video and audio |
 | Networking (HTTP, WebSocket) | Supported | Wi-Fi connectivity |
@@ -118,6 +125,7 @@ Before submitting to the Horizon Store:
 | Notifications | Supported | Horizon OS notification panel |
 | Bluetooth (peripherals) | Supported | Keyboard, mouse, gamepad |
 | Android Accessibility APIs | Supported | TalkBack equivalent available |
+| Multiple panels | Supported | Meta VR Layout SDK (`hz-metavrx-layout-sdk`) to anchor and place windows, or launch activities with `FLAG_ACTIVITY_LAUNCH_ADJACENT`, `FLAG_ACTIVITY_NEW_TASK`, and `FLAG_ACTIVITY_MULTIPLE_TASK` ([panel-layout.md](references/panel-layout.md)) |
 
 ### Restricted or Unavailable
 
@@ -126,23 +134,30 @@ Before submitting to the Horizon Store:
 | Telephony / SMS | Not available | No cellular radio |
 | NFC | Not available | No NFC hardware |
 | GPS / Fine location | Limited | Wi-Fi-based location only |
-| Fingerprint / BiometricPrompt | Not available | Use Meta account auth instead |
-| Multiple app-owned panels | Limited | Use the current public multi-panel guidance when available |
+| Fingerprint / BiometricPrompt | Not available | Use another sign-in method, such as passkey or device code |
 | Google Play Services | Not available | Use Meta equivalents or alternatives |
 | ARCore | Not available | Use Meta Spatial SDK for spatial features |
 | Multi-touch gestures | Limited | Single pointer from controller |
+| Google Cast | Not available | Hide Cast controls |
+| Android TV (Leanback) UI | No input | Ship the phone or tablet UI |
+| Dolby AC-4 audio | Not supported | Use AC-3, E-AC-3, or Dolby Atmos |
 
 ### Common Issues and Fixes
 
 | Issue | Cause | Fix |
 |---|---|---|
 | App crashes on launch | Missing Google Play Services dependency | Remove or make GMS optional |
+| UI renders but ignores clicks | Android TV (Leanback) build | Ship the phone or tablet build |
+| Panel zooms instead of reflowing on resize | `android:resizeableActivity="false"` | Set it to `true` |
+| Thumbstick doesn't scroll a list | Custom scroller or D-pad key listener | Handle `ACTION_SCROLL` in `onGenericMotionEvent()` |
 | Buttons too small to tap | Touch targets under 48dp | Increase minimum tap target size |
 | Keyboard doesn't appear | Custom input field not using `InputConnection` | Use standard `EditText` or `TextField` |
 | Layout broken | Fixed-size layout assumptions | Use responsive Views or Compose layouts |
 | App requests unavailable permissions | Telephony, NFC, or other absent hardware | Guard with `hasSystemFeature()` checks |
-| APK rejected for prohibited permissions | Library or plugin silently added a prohibited permission | Run `aapt dump permissions your-app.apk`, then check [prohibited list](https://developers.meta.com/horizon/resources/permissions-prohibited/) |
+| APK rejected for prohibited permissions | Library or plugin silently added a prohibited permission | Run `aapt dump permissions your-app.apk`, then check [prohibited list](https://developers.meta.com/vr/resources/permissions-prohibited/) |
 | APK rejected for invalid signature | Signed with v1-only scheme | v2 signing is default in AGP 7.0+; for older AGP, add `v2SigningEnabled = true` to your signing config |
+
+More symptoms and fixes: [Common Port Failures](references/common-port-failures.md).
 
 ## Testing Tools
 
@@ -164,6 +179,7 @@ Meta VR devices have mobile-class hardware with strict thermal limits:
 ## References
 
 - [Compatibility Requirements](references/compatibility-requirements.md) -- store requirements and API compatibility
-- [Input Adaptation](references/input-adaptation.md) -- adapting touch to controller and hand input
+- [Input Adaptation](references/input-adaptation.md) -- adapting touch to controller, hand, and Look and Pinch input
 - [Panel Layout](references/panel-layout.md) -- responsive layout for Horizon OS panels
 - [Gradle Setup](references/gradle-setup.md) -- build configuration and manifest entries
+- [Common Port Failures](references/common-port-failures.md) -- symptoms, causes, and fixes seen in real ports

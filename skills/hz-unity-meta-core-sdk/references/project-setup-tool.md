@@ -1,5 +1,14 @@
 # Project Setup Tool (OVRProjectSetup) Reference
 
+## Contents
+
+- [AndroidManifest updates](#critical-androidmanifest-updates)
+- [Programmatic access](#programmatic-access)
+- [Editor UI reference](#editor-ui-reference)
+- [Custom configuration tasks](#implementing-custom-configuration-tasks)
+- [Generated report](#generated-report)
+- [Analyze feature changes](#analyzing-ovrprojectsetup-for-feature-changes)
+
 The Unity Project Setup Tool (UPST) helps configure projects for Meta VR development using a registry of **Configuration Tasks** that are checked and fixed automatically.
 
 ## CRITICAL: AndroidManifest Updates
@@ -8,10 +17,10 @@ The Unity Project Setup Tool (UPST) helps configure projects for Meta VR develop
 
 ## Programmatic Access
 
-**Prefer this over the UI.** Drive UPST against a live Editor with `unity-cli` — see "Running SDK code" in [SKILL.md](../SKILL.md) for the `run_script` invocation, and
+**Prefer this over the UI.** Drive UPST against a live Editor with `unity-cli` — see "Running SDK setup code" in [SKILL.md](../SKILL.md) for the `script run` invocation, and
 [unity-mcp-fallback.md](unity-mcp-fallback.md) if you are stuck on a Unity MCP server instead.
 
-Under `run_script`, `OVRProjectSetup` and `OVRManifestPreprocessor` compile directly and full
+Under `script run`, `OVRProjectSetup` and `OVRManifestPreprocessor` compile directly and full
 `System.Reflection` / `BindingFlags` work. Reflection is still needed for the pieces that are
 genuinely non-public: `_principalRegistry`, `_tasks`, and `GetTasks(BuildTargetGroup)`.
 
@@ -158,7 +167,7 @@ If you enumerate `_tasks` directly instead of calling `GetTasks`, you must filte
 OVRProjectSetup.FixAllAsync(BuildTargetGroup.Android);
 ```
 
-**CRITICAL:** `FixAllAsync` processes asynchronously via `EditorApplication.update`. Fixes apply **after** the script returns control to Unity. Verify results in a **separate** follow-up `run_script`. Do NOT call `Task.Wait()` in the same script — it deadlocks the main thread.
+**CRITICAL:** `FixAllAsync` processes asynchronously via `EditorApplication.update`. Fixes apply **after** the script returns control to Unity. Verify results in a **separate** follow-up `script run`. Do NOT call `Task.Wait()` in the same script — it deadlocks the main thread.
 
 #### Option 2: Direct FixAction Invocation
 
@@ -174,7 +183,8 @@ Executes synchronously — can verify in the same command, but bypasses the `Pro
 ### Supported Platforms
 
 - `BuildTargetGroup.Android` — Meta VR devices
-- `BuildTargetGroup.Standalone` — PC VR (Link/Air Link)
+- `BuildTargetGroup.Standalone` — Editor/XR Simulator and PC VR (Link/Air Link); loader and
+  initialization settings are separate from Android.
 
 ## Editor UI Reference
 
@@ -234,8 +244,8 @@ To understand how any feature setting works programmatically:
 1. **Find the source file**: Search for `OVRProjectSetup` in the package source
 2. **Locate AddTask calls**: Each call defines one configuration task with its isDone check and fix action
 3. **Understand the fix delegate**: This shows exactly what Unity settings or manifest entries are changed
-4. **Replicate programmatically**: Use the same APIs the fix delegate uses, run through `unity command run_script` (see "Running SDK code" in [SKILL.md](../SKILL.md))
+4. **Replicate programmatically**: Use the same APIs the fix delegate uses, run through `unity command "script run"` (see "Running SDK setup code" in [SKILL.md](../SKILL.md))
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-upst-overview
+- https://developers.meta.com/vr/documentation/unity/unity-upst-overview

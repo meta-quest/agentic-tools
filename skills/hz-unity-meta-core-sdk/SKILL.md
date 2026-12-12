@@ -1,7 +1,7 @@
 ---
 name: hz-unity-meta-core-sdk
 license: Apache-2.0
-description: Meta XR Core SDK (com.meta.xr.sdk.core) for Unity XR development. Use when setting up VR/MR projects, configuring OVRManager, adding OVRCameraRig, enabling passthrough, hand tracking, spatial anchors, boundaryless mode, controller input, Scene API, or any Meta VR feature. Covers OVRProjectSetup, AndroidManifest generation, and project configuration for Meta VR devices, driven against a live Editor with unity-cli.
+description: "Sets up and uses the Meta XR Core SDK (com.meta.xr.sdk.core) in Unity projects for Meta VR and Horizon OS via unity-cli: OVRManager, OVRCameraRig, passthrough, hand tracking, anchors, controller input, Scene API, and manifest generation."
 ---
 
 # Meta XR Core SDK (com.meta.xr.sdk.core)
@@ -10,37 +10,71 @@ The Meta XR Core SDK is the foundational Unity package for developing VR and MR 
 
 Package: `com.meta.xr.sdk.core`
 
-## Running SDK code — drive a live Editor with `unity-cli`
+## Running SDK setup code — drive a live Editor with the `unity` CLI
 
-Everything here is **Editor-only** C#. Run it against an open Editor instead of hand-editing scene, manifest, or settings files. Connecting, `--project-path`, and Safe Mode recovery are in the **`unity-cli`** skill.
+The **authoring and project-configuration snippets** here run in the Editor. Runtime APIs
+such as `OVRInput` and `OVRSpatialAnchor` belong in runtime scripts instead. Drive an open
+Editor rather than hand-editing scene YAML; connection and Safe Mode recovery are covered by the
+`unity-cli` skill (if installed) and by `unity --help`.
+These examples use the grouped command names in `com.unity.pipeline` 0.9.0-exp.1 and later;
+earlier packages have different names, so inspect the connected Editor's catalog first.
 
 ```bash
-unity status --format json          # look for state "ready"
-unity command run_script --project-path <proj> --file AgentScripts/Setup.cs --entry Setup.Run --format json
+unity --proxy-disable --format json command --project-path "<proj>" "editor status"
+unity --proxy-disable --format json command --project-path "<proj>" "script run" --file /abs/path/Setup.cs --entry Setup.Run
 ```
 
-Prefer `run_script` over `eval` — put the `.cs` outside `Assets/` (path resolves against the project root) so writing it triggers no import or domain reload, and shell quoting can't mangle C# literals.
+Use the quoted grouped name `"script run"`. Keep one-shot `.cs` files **outside `Assets/`
+and `Packages/`** to avoid imports/domain reloads. Global flags such as `--format` and
+`--proxy-disable` precede `command`; its `--project-path` option follows `command`. Run
+`unity --proxy-disable --format json list --project-path "<proj>"` for the Editor catalog;
+`unity command --help` describes CLI flags, not that catalog. Inspect the selected command's
+parameters before invoking it. The examples pass `--proxy-disable` so the connection to the local
+Editor bridge skips any configured proxy.
 
 SDK-specific gotchas:
 
-- **No type-discovery reflection needed.** `run_script` references every loaded assembly, so `OVRProjectSetup`, `OVRManifestPreprocessor` etc. compile directly; `using System.Reflection;` and `BindingFlags` work for the internal bits (`_principalRegistry`, `GetTasks`).
-- **Pass `silentMode: true`** to anything that may open an `EditorUtility.DisplayDialog` — a modal blocks the request until it times out.
-- **Async work lands after the script returns** (`FixAllAsync`, `Client.Add`) — verify in a separate follow-up `run_script`; never `Task.Wait()` on the main thread.
-- Scene edits: `MarkSceneDirty` + `SaveScene` (+ `AssetDatabase.SaveAssets()`), then read the value back.
-- Driving Unity **MCP** instead of the CLI? Its constraints break the above: [references/unity-mcp-fallback.md](references/unity-mcp-fallback.md).
+- The script compiler can reference loaded SDK assemblies; public SDK APIs can be called directly.
+  That does **not** make internal members public: inspect visibility before using them. The
+  UPST registry internals (`_principalRegistry`, `_tasks`, `GetTasks`) are reached through
+  `System.Reflection` / `BindingFlags.NonPublic` after inspecting the installed source; see
+  [project-setup-tool.md](references/project-setup-tool.md).
+- **Pass `silentMode: true`** to APIs that may open `EditorUtility.DisplayDialog`.
+- Package/UPST work is asynchronous. Return control to Unity, then verify in a separate command;
+  never block the Editor thread with `Task.Wait()`, `.Result`, or `Thread.Sleep()` polling.
+- Do not create transient `Assets/Editor/` scripts or automatic initialization hooks merely to run
+  setup. A compile error can prevent the bridge from loading. Inspect Editor logs before retrying
+  a timed-out write; it may already have changed the project.
+- Save scene edits with an explicit path and check `SaveScene`'s result. Save assets, then verify
+  persistence from a reopened scene or a fresh Editor, not only the in-memory component.
+- Driving Unity **MCP** instead of the CLI? See [unity-mcp-fallback.md](references/unity-mcp-fallback.md).
 
 ## Finding the SDK Source
 
-The package `com.meta.xr.sdk.core` may be located in different places depending on the project setup:
-- `Library/PackageCache/com.meta.xr.sdk.core@<hash>/` (cached from registry)
-- `Packages/com.meta.xr.sdk.core/` (local package reference)
-- A custom on-disk path (embedded or local folder)
+Resolve the installed package rather than assuming a cache filename. In an Editor script:
 
-**Before searching for SDK source, first locate the package root** by searching for a known file by filename pattern:
+```csharp
+var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(
+    "Packages/com.meta.xr.sdk.core/Scripts/OVRManager.cs");
+if (package == null) throw new System.InvalidOperationException("Core SDK is not resolved");
+UnityEngine.Debug.Log($"{package.name} {package.version}: {package.resolvedPath}");
 ```
-**/com.meta.xr.sdk.core*/Scripts/OVRManager.cs
-```
-Then use the resolved parent path for all subsequent search operations.
+
+`resolvedPath` is the **filesystem root** for source reads; `Packages/com.meta.xr.sdk.core/...`
+is an **AssetDatabase path**, not necessarily a physical folder. This handles registry caches,
+embedded packages, and local folders whose names do not contain the package ID. Before the
+Editor resolves packages, inspect `Packages/manifest.json` and `packages-lock.json`; a manifest
+entry alone is not proof the package imported or compiled.
+
+With no Editor reachable, take the package's source from `packages-lock.json`:
+
+- `Library/PackageCache/com.meta.xr.sdk.core@<version-or-hash>/` (cached from registry)
+- `Packages/<dir>/` (embedded package)
+- the `file:` path (local folder or tarball reference)
+
+Then search only within that root, e.g. the filename pattern
+`**/com.meta.xr.sdk.core*/Scripts/OVRManager.cs` when the folder carries the package ID, and use
+the resolved parent path for all subsequent source lookups.
 
 ## CRITICAL: After Any OVRProjectConfig or OVRManager Feature Change
 
@@ -76,12 +110,15 @@ The OVRCameraRig hierarchy includes eye anchors, hand/controller anchors, and mu
 
 When working with a scene that needs XR support:
 
-1. **Check if OVRCameraRig exists** in the current scene
-2. If NOT found, the agent should:
-   - **Option A**: Ask the user which scene contains the OVRCameraRig (it is part of the OVRCameraRig prefab instance)
-   - **Option B**: Open a scene where the agent knows the OVRCameraRig exists
-   - **Option C**: Ask the user if they want to add the OVRCameraRig prefab to the current scene
-3. When adding OVRCameraRig, follow the setup steps in [references/ovr-camera-rig.md](references/ovr-camera-rig.md).
+1. Inspect the loaded scene set and project bootstrap/additive-scene setup for an existing rig.
+2. Reuse it when appropriate; do not add a second rig or delete unrelated cameras.
+3. If the rig lives in another project scene the task targets, open that scene instead of
+   adding one. If the target scene is ambiguous and the task does not determine it, report that
+   as a blocker rather than guessing. If the requested XR setup needs a rig and none exists,
+   add it to the intended scene.
+   For ISDK use `OVRQuickActionsAPI.AddOVRInteractionRig()`; it creates a camera rig when needed.
+4. For Core-only setup, load the camera prefab as a **`GameObject`**, never a nonexistent
+   `Prefab` type, instantiate, configure, and save. See [ovr-camera-rig.md](references/ovr-camera-rig.md).
 
 ## OVRManager: Feature Configuration
 
@@ -114,14 +151,19 @@ var so = new SerializedObject(component);
 so.FindProperty("_SERIALIZED_FIELD_NAME").boolValue = true;   // typed accessor: boolValue/floatValue/intValue/...
 so.ApplyModifiedProperties();                                 // records the prefab-instance override + marks dirty
 
-var scene = EditorSceneManager.GetActiveScene();
+var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+if (string.IsNullOrEmpty(scene.path))
+    throw new System.InvalidOperationException("Choose an Assets/... .unity path for this unsaved scene first");
 EditorSceneManager.MarkSceneDirty(scene);
-EditorSceneManager.SaveScene(scene);
+if (!EditorSceneManager.SaveScene(scene, scene.path))
+    throw new System.InvalidOperationException("Scene save failed: " + scene.path);
 AssetDatabase.SaveAssets();
-
-// verify before declaring success
-var check = new SerializedObject(component).FindProperty("_SERIALIZED_FIELD_NAME").boolValue;
 ```
+
+For an untitled scene, save to a deliberate, non-conflicting `Assets/... .unity` path first.
+After saving, reopen the scene (once other dirty scenes are preserved) or use a fresh Editor
+and read the serialized field again. Reading the same component immediately after `SaveScene`
+only checks memory; it does not prove the prefab override persisted.
 
 ## OVRProjectSetup (UPST): Listing and Fixing Project Issues
 
@@ -132,11 +174,16 @@ The **Unity Project Setup Tool (UPST)** (`OVRProjectSetup`) is a Unity Editor ex
 - **List issues** — Query all tasks, filter by platform/validity, and report those where `IsDone` is false. Each issue has a level (Required, Recommended, Optional), a group (Compatibility, Rendering, Features, etc.), and a fix type (Auto-fix or Manual).
 - **Fix issues** — Use `FixAllAsync(BuildTargetGroup)` to auto-fix all fixable issues, or invoke individual `FixAction` delegates directly.
 
-**Drive UPST programmatically against a live Editor with `unity-cli`** (see [references/project-setup-tool.md](references/project-setup-tool.md) for the full API, task registry access, property reading, and fix invocation patterns).
+**Drive UPST programmatically against a live Editor with the `unity` CLI** (see [references/project-setup-tool.md](references/project-setup-tool.md) for the full API, task registry access, property reading, and fix invocation patterns).
 
 Access via UI: **Meta > Tools > Project Setup Tool**.
 
-After UPST is green, prove it on hardware: build an APK, `metavr app install <apk>`, and confirm the expected features initialized in a `metavr log --tag Unity` snapshot.
+After UPST checks, verify the intended runtime separately. **Standalone OpenXR is required for
+Editor/XR Simulator testing; Android OpenXR settings alone do not cover it.** Installing the
+package or adding a rig does not assign or initialize the loader. See the setup workflow's
+programmatic example and verify the runtime `activeLoader`, XR display and input before claiming
+an XR pass. Device testing remains a separate check: build an APK, `metavr app install <apk>`, and confirm
+the expected features initialized in a `metavr log --tag Unity` snapshot. Say when it did not run.
 
 ### CRITICAL: AndroidManifest Update
 
@@ -146,7 +193,7 @@ After UPST is green, prove it on hardware: build an APK, `metavr app install <ap
 
 ### Passthrough (Mixed Reality)
 
-Passthrough provides real-time visualization of the physical world inside the headset, enabling mixed reality experiences. See [references/passthrough.md](references/passthrough.md) for setup steps and configuration.
+Passthrough provides real-time visualization of the physical world on the device, enabling mixed reality experiences. See [references/passthrough.md](references/passthrough.md) for setup steps and configuration.
 
 ### Hand Tracking
 
@@ -184,23 +231,23 @@ For controller input details, see [references/controller-input.md](references/co
 
 ## Project Setup Workflow
 
-For the full project setup workflow (install SDK, set build platform, configure XR provider, add OVRCameraRig, configure OVRManager, generate AndroidManifest), see [references/project-setup-workflow.md](references/project-setup-workflow.md).
+For the full new-project setup workflow (Unity Hub modules and project creation, Hub registration, SDK installation, build platform, XR provider, OVRCameraRig, OVRManager, AndroidManifest, quality settings, building and device validation), see [references/project-setup-workflow.md](references/project-setup-workflow.md). Existing projects reuse their configuration and apply only missing steps.
 
 ## Documentation Links
 
 All documentation references point to the official Meta developer docs at developers.meta.com:
 
-- [Meta XR Core SDK Overview](https://developers.meta.com/horizon/documentation/unity/book-unity-dg)
-- [OVRCameraRig Configuration](https://developers.meta.com/horizon/documentation/unity/unity-ovrcamerarig)
-- [Project Setup Tool](https://developers.meta.com/horizon/documentation/unity/unity-upst-overview)
-- [Android Manifest Generation](https://developers.meta.com/horizon/documentation/unity/unity-android-manifest)
-- [Passthrough API](https://developers.meta.com/horizon/documentation/unity/unity-passthrough)
-- [Hand Tracking Overview](https://developers.meta.com/horizon/documentation/unity/unity-handtracking-overview)
-- [Spatial Anchors Overview](https://developers.meta.com/horizon/documentation/unity/unity-spatial-anchors-overview)
-- [Scene Overview](https://developers.meta.com/horizon/documentation/unity/unity-scene-overview)
-- [Compositor Layers (OVROverlay)](https://developers.meta.com/horizon/documentation/unity/unity-ovroverlay)
-- [Controller Input](https://developers.meta.com/horizon/documentation/unity/unity-ovrinput)
-- [Project Configuration](https://developers.meta.com/horizon/documentation/unity/unity-project-configuration)
+- [Meta XR Core SDK Overview](https://developers.meta.com/vr/documentation/unity/book-unity-dg)
+- [OVRCameraRig Configuration](https://developers.meta.com/vr/documentation/unity/unity-ovrcamerarig)
+- [Project Setup Tool](https://developers.meta.com/vr/documentation/unity/unity-upst-overview)
+- [Android Manifest Generation](https://developers.meta.com/vr/documentation/unity/unity-android-manifest)
+- [Passthrough API](https://developers.meta.com/vr/documentation/unity/unity-passthrough)
+- [Hand Tracking Overview](https://developers.meta.com/vr/documentation/unity/unity-handtracking-overview)
+- [Spatial Anchors Overview](https://developers.meta.com/vr/documentation/unity/unity-spatial-anchors-overview)
+- [Scene Overview](https://developers.meta.com/vr/documentation/unity/unity-scene-overview)
+- [Compositor Layers (OVROverlay)](https://developers.meta.com/vr/documentation/unity/unity-ovroverlay)
+- [Controller Input](https://developers.meta.com/vr/documentation/unity/unity-ovrinput)
+- [Project Configuration](https://developers.meta.com/vr/documentation/unity/unity-project-configuration)
 
 ## Using metavr Tools for Latest Docs
 
@@ -208,6 +255,6 @@ If the `metavr` MCP server is available, use the `mcp__metavr__vr_docs_search` a
 
 ## Related skills
 
-- **`unity-cli`** — drive a live Editor, install editors, build/test
+- **`unity-cli`** (if installed) — drive a live Editor, install editors, build/test
 - **`hz-unity-meta-interaction-sdk`** — interaction layer (grab, poke, teleport, interaction rig)
 - **`hz-xr-simulator-install-and-configure`** / **`hz-vr-debug`** — run and debug beyond Play mode

@@ -23,20 +23,18 @@ shows whose turn it is. Use tabletop-friendly sizing (96dp hit targets,
 24sp+ fonts). When you're done, build and install on my Portal.
 ```
 
-## Smart Camera app (when the SDK ships)
+## Photo booth
 
 ```
-Build a photo-booth app for my Portal that uses the Smart Camera SDK to lock
-framing on one face. When the user taps a button, the SmartCamera goes to
-BasicSpotlight mode and follows the chosen person. Use Camera2 for the actual
-frames. Show a preview, a capture button, and a list of saved photos.
+Build a photo-booth app for my Portal using Android Camera2. Show a preview,
+a capture button, and a list of saved photos. Verify framing on the device.
 ```
 
 ## Video calling
 
 ```
-Build a Zoom-like video chat client for my Portal that uses the Smart Camera
-in Meeting mode (wide framing) so the whole room is in frame. Use my custom
+Build a Zoom-like video chat client for my Portal that uses Android Camera2
+and verifies that the whole room is visible in the device preview. Use my custom
 signaling server at https://my-server/api. No Google sign-in — use a 6-digit
 PIN entry instead.
 ```
@@ -79,4 +77,4 @@ If the top UI tucks under the system overlay, see resources/app-requirements.md
 
 ## Tip: feeding context to the AI tool
 
-If the AI doesn't seem to know about Portal constraints (no GMS, mipmap-xxxhdpi-only icons, etc.), make sure this `portal-development` skill is loaded into the tool. In Claude Code it auto-loads on Portal-related work. In Cursor / other IDEs, you may need to manually point the tool at this directory or the bundled `SKILL.md`.
+If the AI doesn't seem to know about Portal constraints (no GMS, mipmap-xxxhdpi-only icons, etc.), make sure this `portal` skill is loaded into the tool. In Claude Code it auto-loads on Portal-related work. In Cursor / other IDEs, you may need to manually point the tool at this directory or the bundled `SKILL.md`.

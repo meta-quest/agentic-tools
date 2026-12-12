@@ -1,7 +1,7 @@
 ---
 name: hz-immersive-designer
 license: Apache-2.0
-description: "Guides design of comfortable, intuitive VR/MR experiences for Meta VR and Horizon OS — comfort guidelines, interaction patterns, spatial layout, accessibility. Use during UX design review or when evaluating comfort and accessibility. Build paths: Meta Spatial SDK, Unity, Unreal, native OpenXR, and WebXR; for 2D panel apps use hz-panel-designer if available. Use hz-quest-verify-first if the build path is unclear."
+description: "Reviews immersive VR/MR designs for Meta VR and Horizon OS: comfort, interaction patterns, spatial layout, and accessibility. Use during UX design or comfort review of Spatial SDK, Unity, Unreal, OpenXR, or WebXR apps. For 2D panel apps, use hz-android-2d-porting."
 ---
 
 # Immersive Designer
@@ -114,7 +114,7 @@ Use this checklist when reviewing any VR or MR experience design. Each item incl
 
 These are common design mistakes that cause comfort issues or poor reviews.
 
-- **Text is too small** -- This is the single most common design failure in VR apps. Developers test on desktop monitors where everything is readable, then deploy to a Meta VR headset where the effective resolution per degree is much lower. Always validate text readability on device, not in editor.
+- **Text is too small** -- This is the single most common design failure in VR apps. Developers test on desktop monitors where everything is readable, then deploy to a Meta VR device where the effective resolution per degree is much lower. Always validate text readability on device, not in editor.
 - **UI placed at arm's length (0.3-0.5 m)** -- New VR developers instinctively place UI panels within arm's reach, like a tablet. This causes severe eye strain because it falls in the vergence-accommodation conflict zone. Push primary UI panels to 1.0-1.5 m distance.
 - **Smooth locomotion with no comfort options** -- Shipping smooth locomotion without a teleportation fallback or vignette will cause motion sickness for 30-40% of users. Always provide snap turn and teleportation as alternatives and make them the default.
 - **Ignoring seated users** -- If all interactive elements require standing and reaching above head height, seated users (including wheelchair users) cannot use the app. Design all core interactions within a 0.6 m radius at chest-to-head height.

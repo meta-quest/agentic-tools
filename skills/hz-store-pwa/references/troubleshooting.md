@@ -21,13 +21,16 @@ for a WebXR session that never starts.
 **Fix:** Set `horizonOSAppMode` to `"immersive"`, and confirm the auto-enter code is
 present and gated on `getDigitalGoodsService` (see the build step in `SKILL.md`).
 Validate on the
-headset — `getDigitalGoodsService` is absent in desktop browsers/emulators.
+device — `getDigitalGoodsService` is absent in desktop browsers/emulators.
 
 ## Packaging / launch failures
 
-### TWA "will not launch"
+### Immersive launch blocked / 2D app shows custom-tab UI
 
-**Cause:** Digital Asset Links verification failed.
+**Possible cause:** Digital Asset Links verification failed. An unverified
+immersive PWA does not launch; a 2D PWA can open with custom-tab UI instead.
+Check the actual `horizonOSAppMode` before diagnosing a mode mismatch. Asset-link
+verification remains required on every trusted origin.
 
 **Fix:** Confirm `/.well-known/assetlinks.json` is live on `<DOMAIN>` (and every
 `additional_trusted_origins` host), that `package_name` matches `packageId`, and

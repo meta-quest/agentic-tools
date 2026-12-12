@@ -7,8 +7,8 @@ Immersive Web SDK (IWSDK) toolchain for Meta VR.
 
 - **Node.js**: 20.19.0 or newer
 - **npm**: 9+ (bundled with Node.js)
-- **A modern browser**: Quest Browser for device validation, plus a desktop
-  browser for quick iteration
+- **A modern browser**: the browser on a Meta VR device for device validation,
+  plus a desktop browser for quick iteration
 - **HTTPS**: required for WebXR API access
 - **metavr CLI**: optional, for preview/open/test workflows and device-side
   debugging
@@ -18,8 +18,8 @@ Immersive Web SDK (IWSDK) toolchain for Meta VR.
 ### Option A: Use The Official IWSDK Create Tool
 
 ```bash
-npm create @iwsdk@latest my-quest-app
-cd my-quest-app
+npm create @iwsdk@latest my-vr-app
+cd my-vr-app
 ```
 
 The official `create-iwsdk` flow can also install dependencies, initialize git,
@@ -30,31 +30,38 @@ and scaffold XR feature choices for you.
 Create the project directory and initialize it:
 
 ```bash
-mkdir my-quest-app
-cd my-quest-app
+mkdir my-vr-app
+cd my-vr-app
 npm init -y
 ```
 
 Install dependencies:
 
 ```bash
-# Core dependencies
-npm install @iwsdk/core three
+# Core dependencies (IWSDK 1.2.0 example; keep one Three.js module graph)
+npm install --save-exact @iwsdk/core@1.2.0 'three@npm:super-three@0.185.0'
+npm pkg set 'overrides.three=npm:super-three@0.185.0'
 
-# Development dependencies
+# Development dependencies (match the IWSDK 1.2.0 release and starter)
+npm install --save-dev --save-exact @iwsdk/vite-plugin-dev@1.2.0
 npm install --save-dev \
-  @iwsdk/vite-plugin-dev \
   vite-plugin-mkcert \
-  vite \
+  'vite@^7.1.4' \
   typescript \
-  @types/three
+  @types/three@0.185.0
 ```
+
+For another release, use its official starter's complete compatible package
+set and retain its Three.js alias/overrides. The direct dependency and override
+must use the same literal alias spec; `--save-exact` avoids npm adding a caret
+that would conflict with the exact override. Construct meshes with the runtime
+classes re-exported by `@iwsdk/core`, or import `three` only when it resolves
+to that same module graph.
 
 Optional plugins you will often add next:
 
 ```bash
 npm install --save-dev \
-  @iwsdk/vite-plugin-uikitml \
   @iwsdk/vite-plugin-metaspatial
 ```
 
@@ -98,6 +105,9 @@ export default defineConfig({
       verbose: true,
     }),
   ],
+  resolve: {
+    dedupe: ['three', '@pmndrs/uikit', '@pmndrs/uikit-horizon', '@pmndrs/uikit-lucide'],
+  },
   server: {
     host: '0.0.0.0',
     port: 8081,
@@ -116,25 +126,19 @@ export default defineConfig({
 });
 ```
 
-If the project uses UIKitML, add the compiler plugin too:
+UIKitML source needs no compiler plugin. Put `.uikitml` files under
+`public/ui/`; Vite copies them unchanged and IWSDK parses them at runtime.
+Register them as `AssetType.UIKitML` assets, or use a raw-source URL in the
+supported `PanelUI` compatibility path.
 
-```typescript
-import { compileUIKit } from '@iwsdk/vite-plugin-uikitml';
-
-export default defineConfig({
-  plugins: [
-    compileUIKit({ sourceDir: 'ui', outputDir: 'public/ui', verbose: true }),
-  ],
-});
-```
-
-Why HTTPS matters: Quest Browser requires a secure context for WebXR. Local TLS
-is not optional if you want headset sessions to launch reliably.
+Why HTTPS matters: the browser on a Meta VR device requires a secure context for
+WebXR. Local TLS is not optional if you want immersive sessions to launch
+reliably on the device.
 
 ## Step 4: Organize The Project
 
 ```text
-my-quest-app/
+my-vr-app/
   src/
     index.ts                  # Entry point: World.create, scene setup, XR controls
     systems/                  # Optional ECS systems
@@ -143,9 +147,8 @@ my-quest-app/
     models/                   # GLTF / GLB models
     textures/                 # Texture files
     audio/                    # Audio files
-    ui/                       # Compiled UIKitML JSON output
-  ui/
-    welcome.uikitml           # Source UIKitML files
+    ui/                       # UIKitML source copied unchanged to the build
+      welcome.uikitml
   index.html                  # HTML entry point
   vite.config.ts
   tsconfig.json
@@ -162,7 +165,7 @@ my-quest-app/
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>My Quest App</title>
+  <title>My VR App</title>
   <style>
     html, body {
       margin: 0;
@@ -211,8 +214,8 @@ my-quest-app/
 <body>
   <div id="scene-container"></div>
   <div id="status">
-    <strong>My Quest App</strong><br />
-    Open this URL in Quest Browser and tap Enter XR.
+    <strong>My VR App</strong><br />
+    Open this URL in the browser on your Meta VR device and tap Enter XR.
   </div>
   <button id="enter-xr">Enter XR</button>
   <script type="module" src="/src/index.ts"></script>
@@ -291,8 +294,8 @@ async function main() {
     if (status) {
       status.innerHTML =
         state === VisibilityState.NonImmersive
-          ? '<strong>My Quest App</strong><br />Open this URL in Quest Browser and tap Enter XR.'
-          : '<strong>XR Session Active</strong><br />Use the headset to validate scene layout, input, and comfort.';
+          ? '<strong>My VR App</strong><br />Open this URL in the browser on your Meta VR device and tap Enter XR.'
+          : '<strong>XR Session Active</strong><br />Use the device to validate scene layout, input, and comfort.';
     }
   };
 
@@ -350,13 +353,13 @@ The default IWSDK Vite setup typically serves on `https://localhost:8081`.
 path. Use it for fast iteration, but do not treat it as a substitute for Meta VR
 hardware validation.
 
-### Quest Browser Via Network
+### On-Device Browser Via Network
 
 To test on an actual Meta VR device:
 
 1. Ensure your Meta VR device and development machine are on the same network.
 2. Find your machine's local IP address, for example `192.168.1.100`.
-3. Open Quest Browser on the headset.
+3. Open the browser on the device.
 4. Navigate to `https://192.168.1.100:8081`.
 5. Trust or accept the local certificate flow.
 6. Click `Enter XR` to start the immersive session.
@@ -364,16 +367,16 @@ To test on an actual Meta VR device:
 ### Testing Checklist
 
 - [ ] `npm run build` succeeds
-- [ ] the dev server is reachable from Quest Browser
+- [ ] the dev server is reachable from the browser on the device
 - [ ] the XR button launches a session
-- [ ] the headset shows the scene at the intended scale
+- [ ] the device shows the scene at the intended scale
 - [ ] controllers and/or hands work as expected
 - [ ] logs and screenshots stay clean during a basic interaction pass
 
 ## Practical Notes
 
-- Keep HTTPS enabled. Quest Browser will not grant WebXR from an insecure local
-  page.
+- Keep HTTPS enabled. The browser on the device will not grant WebXR from an
+  insecure local page.
 - Prefer the public `@iwsdk/*` packages over any old `@meta-quest/iwsdk`
   references.
 - Treat `npm create @iwsdk@latest` as the canonical starting point unless you

@@ -32,8 +32,8 @@ using UnityEngine;
 ///      Optionally set ReferenceFrame = your head transform (CenterEyeAnchor works).
 ///   2. Add this component to the same GameObject as the head SkinnedMeshRenderer.
 ///   3. Wire leftEye, rightEye, and (optionally) referenceFrame in the inspector.
-///   4. Add QuestFacePermissionsRequester to the startup scene — eye tracking won't
-///      stream data without the runtime EYE_TRACKING permission request.
+///   4. On OVRManager in the startup scene, select Eye Tracking under Permission
+///      Requests On Startup. OVREyeGaze waits until the user grants permission.
 /// </summary>
 [RequireComponent(typeof(SkinnedMeshRenderer))]
 public class ARKitEyeGazeBlendshapeDriver : MonoBehaviour

@@ -84,8 +84,8 @@ Under `unity-cli` this is two read commands instead of a script — but `get_com
 addresses one named component rather than enumerating them, so assert the type directly:
 
 ```bash
-unity command get_component_properties --target MenuUI --type PointableCanvas --format json
-unity command find_gameobjects --name "Pointable Canvas Module" --format json
+unity --format json command get_component_properties --target MenuUI --type PointableCanvas
+unity --format json command find_gameobjects --name "Pointable Canvas Module"
 ```
 
 ## Checking TMP resources
@@ -103,9 +103,9 @@ internal class CommandScript : IRunCommand
         if (font != null)
             result.Log("TMP Essential Resources: IMPORTED. Default font present.");
         else
-            result.LogError("TMP Essential Resources: NOT IMPORTED. Use tmp-resources skill first.");
+            result.LogError("TMP Essential Resources: NOT IMPORTED. Use hz-unity-tmp-resources skill first.");
     }
 }
 ```
 
-CLI equivalent: `unity command find_assets --name "LiberationSans SDF" --format json`.
+CLI equivalent: `unity --format json command find_assets --name "LiberationSans SDF"`.

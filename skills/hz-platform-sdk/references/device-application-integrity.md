@@ -3,9 +3,9 @@
 | Field | Value |
 |-------|-------|
 | **Kotlin Package** | `horizon.platform.deviceapplicationintegrity` |
-| **Documentation** | https://developers.meta.com/horizon/documentation/android-apps/ps-sdk-sample-deviceintegrity |
+| **Documentation** | https://developers.meta.com/vr/documentation/android-apps/ps-sdk-sample-deviceintegrity |
 | **Minimum OS** | HzOS v85 |
-| **Maven Artifact** | `horizon-platform-sdk-device-application-integrity-kotlin` |
+| **Maven Coordinate** | `com.meta.horizon.platform.sdk:device-application-integrity-kotlin` |
 
 > For initial setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
@@ -24,6 +24,7 @@ The returned JWT contains a header, claims, and signature encoded in base64. The
 ```kotlin
 import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrity
 import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrityException
+import java.util.UUID
 
 val deviceAppIntegrity = DeviceApplicationIntegrity()
 
@@ -64,11 +65,11 @@ The returned token is a standard JWT with three base64-encoded segments separate
 
 ## Error Handling
 
-`getIntegrityToken()` throws `DeviceApplicationIntegrityException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
+`getIntegrityToken()` throws `DeviceApplicationIntegrityException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch. Read the status code from `e.code` and compare it with `DeviceApplicationIntegrityStatusCode.<Name>.value`, or with the number for a code SDK 0.2.2 has no constant for.
 
 ### Status Codes (`DeviceApplicationIntegrityStatusCode`)
 
-This package does not define any package-specific status codes beyond the common ones. For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+This package does not define any package-specific status codes beyond the common ones; those include 1008 (`ProviderServiceUnavailable`, HzOS v209 and later), which SDK 0.2.2 has no constant for. For common status codes, see [common-setup.md](common-setup.md).
 
 ## Examples
 
@@ -77,6 +78,7 @@ This package does not define any package-specific status codes beyond the common
 Obtain an attestation token and send it to your backend.
 
 ```kotlin
+import android.util.Log
 import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrity
 import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrityException
 import java.util.UUID
@@ -132,38 +134,39 @@ Handle transient errors with automatic retries.
 ```kotlin
 import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrity
 import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrityException
+import horizon.platform.deviceapplicationintegrity.enums.DeviceApplicationIntegrityStatusCode
 import kotlinx.coroutines.delay
 import java.util.UUID
+
+// Worth retrying; getIntegrityToken never fails with NetworkUnavailable (6) or ProviderGraphApiError (1005)
+private val retryableCodes = setOf(
+    DeviceApplicationIntegrityStatusCode.ProviderUnknownError.value, // provider catch-all: a failed attestation call, possibly permanent
+    DeviceApplicationIntegrityStatusCode.RateLimitExceeded.value, // the platform service's rate limit
+    DeviceApplicationIntegrityStatusCode.InternalError.value, // lost connection or provider crash
+    1008, // provider starting (HzOS v209+) or stopping (v210+); SDK 0.2.2 has no constant for it
+)
 
 suspend fun getIntegrityTokenWithRetry(
     maxRetries: Int = 3,
     initialDelayMs: Long = 1000L,
 ): String {
     val client = DeviceApplicationIntegrity()
-    var lastException: DeviceApplicationIntegrityException? = null
 
-    repeat(maxRetries) { attempt ->
+    repeat(maxRetries - 1) { attempt ->
         try {
             val nonce = UUID.randomUUID().toString()
             return client.getIntegrityToken(nonce)
         } catch (e: DeviceApplicationIntegrityException) {
-            lastException = e
-            // Only retry on transient errors
-            val isRetryable = e.message?.let { msg ->
-                msg.contains("1") || // InternalError
-                msg.contains("4") || // RateLimitExceeded
-                msg.contains("6") || // NetworkUnavailable
-                msg.contains("1005") // ProviderGraphApiError
-            } ?: false
+            val isRetryable = e.code in retryableCodes
 
             if (!isRetryable) throw e
 
-            val delayMs = initialDelayMs * (1L shl attempt)
-            delay(delayMs)
+            delay(initialDelayMs * (1L shl attempt))
         }
     }
 
-    throw lastException ?: IllegalStateException("Retry exhausted")
+    // Final attempt: its failure propagates without another delay
+    return client.getIntegrityToken(UUID.randomUUID().toString())
 }
 ```
 
@@ -172,6 +175,8 @@ suspend fun getIntegrityTokenWithRetry(
 ```kotlin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrity
+import horizon.platform.deviceapplicationintegrity.DeviceApplicationIntegrityException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -254,9 +259,9 @@ class SecureActionExecutor(
 
 3. **No custom data types** -- this is a simple string-in, string-out API. The input is a nonce string and the output is a JWT string. There are no custom models, enums, or options to manage.
 
-4. **No package-specific status codes** -- this API uses only the common Platform SDK status codes (0-6, 190, 1001-1005). All error handling follows the standard pattern.
+4. **No package-specific status codes** -- this API uses only common Platform SDK status codes, including 1008 (`ProviderServiceUnavailable`) on HzOS v209 and later, which SDK 0.2.2 has no constant for. All error handling follows the standard pattern.
 
-5. **Requires HzOS v85+** -- `getIntegrityToken()` requires HzOS v85 or later. On older OS versions, it returns status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+5. **Requires HzOS v85+** -- `getIntegrityToken()` requires HzOS v85 or later, and older builds do not return 1003 (`ProviderOperationNotSupported`): v81 and earlier have no provider for it and return 1 (`InternalError`), v82 can't load its provider and also returns 1, and v83 through v204 can return 1002 (`ProviderFeatureNotEnabled`). Require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on either code to detect an old OS, and on v85 through v204, which pass that check, still treat 1002 as the feature being unavailable on that device, not as an error to retry.
 
 6. **Rate limiting** -- avoid calling `getIntegrityToken()` excessively. Use it at critical checkpoints (e.g., app launch, before purchases, before accessing sensitive content) rather than on every API call. If rate limited, you receive status code 4 (`RateLimitExceeded`).
 

@@ -5,16 +5,17 @@ Quick-reference checklist for Meta Horizon Store submission. Complete all items 
 ## Build
 
 - [ ] APK is release-signed (not debug-signed)
-- [ ] Target SDK version >= 32, min SDK version >= 29
+- [ ] Target SDK version 34 (34-37 for a 2D-only app; an app created before Jan 15, 2027 can also target 32 or 33); min SDK version 29-34
 - [ ] Architecture: ARM64 only
 - [ ] Version code is higher than any previously uploaded build
-- [ ] `com.oculus.intent.category.VR` intent category declared in manifest
+- [ ] `com.oculus.intent.category.VR` intent category declared in manifest (immersive applications)
 - [ ] All required permissions declared and no disallowed permissions present
 - [ ] App launches successfully on Meta VR Glasses, Quest 3, and Quest 3S
 
 ## Performance
 
-- [ ] Maintains 72 Hz frame rate (90 Hz on Quest 3) during normal use
+- [ ] Immersive apps maintain at least 60 rendered fps, subject to the [VRC.Quest.Performance.1 exceptions](https://developers.meta.com/vr/resources/vrc-quest-performance-1/#exceptions). Higher rendering rates are quality targets.
+- [ ] Immersive apps must use an [allowed display refresh rate](https://developers.meta.com/vr/resources/vrc-quest-performance-1/#criteria). The listed interactive rates apply to interactive apps; media apps may use 60 Hz on devices that support it.
 - [ ] No thermal throttling within 5 minutes of normal use
 - [ ] Load time under 15 seconds from launch to interactive content
 - [ ] No crash or ANR during 15-minute play session
@@ -31,7 +32,7 @@ Quick-reference checklist for Meta Horizon Store submission. Complete all items 
 
 - [ ] App icon: 1024 x 1024 px, PNG/JPEG
 - [ ] Hero art: 2560 x 1440 px, text within inner 80% safe area
-- [ ] Minimum 3 screenshots: 2560 x 1440 px, captured from actual app
+- [ ] Exactly five unique, unedited screenshots for immersive Quest apps: 2560 x 1440 px, captured from the actual app; other app types follow the Dashboard's screenshot requirements
 - [ ] Trailer video (recommended): 30-60 seconds, 1080p or 1440p
 
 ## Metadata
@@ -45,21 +46,14 @@ Quick-reference checklist for Meta Horizon Store submission. Complete all items 
 - [ ] Support URL or email provided
 - [ ] Pricing configured (free or paid with MSRP)
 
-## Data Use Checkup — two one-way doors
+## Data Use Checkup
 
-- [ ] **Finish development and testing BEFORE submitting.** Submitting for review
-      revokes the app's provisional access to platform features. It returns only
-      after a favorable Data Use Checkup evaluation, so a submitted app can stop
-      working mid-development.
-- [ ] **Recertify before submitting** if the app added a platform feature since its
-      last checkup. An already-approved app gets no provisional access for a newly
-      added feature — it must recertify and wait.
-- [ ] **Know the release-channel door.** Requesting a channel above 200
-      non-developer users ends on-the-spot checkup approval for the app; later
-      checkups go to manual review.
-- [ ] Confirm which grants the app actually needs — several platform features are
-      not gated at all. See [the DUC grant map](https://github.com/meta-quest/agentic-tools/blob/main/skills/hz-psdk-integration/references/data-use-checkup.md)
-      and [Complete data use checkup](https://developers.meta.com/horizon/resources/publish-data-use/).
+- [ ] Request every Data Use Checkup approval the app needs on its DUC page at
+      `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`.
+- [ ] Update the checkup before submitting if the app added a platform feature since
+      its last checkup.
+- [ ] Follow the current requirements in
+      [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/).
 
 ## Final Verification
 

@@ -22,7 +22,7 @@ metavr adb logcat
 
 ## Filtering by Tag
 
-Use the `--tag` (or `-t`) flag to show only log entries with a specific tag. Tags identify the component or subsystem that produced the log entry.
+Use the `--tag` flag to show only log entries with a specific tag. Tags identify the component or subsystem that produced the log entry.
 
 ```bash
 # Show only VrApi-related messages
@@ -92,13 +92,13 @@ The `metavr adb logcat` command supports complex filter expressions using the `-
 
 ```bash
 # Filter with tag:priority format
-metavr adb logcat --filter "Unity:W ActivityManager:I"
+metavr adb logcat -n 0 --filter "Unity:W ActivityManager:I *:S"
 
 # Multiple filter expressions
-metavr adb logcat --filter "VrApi:D" --filter "Compositor:E"
+metavr adb logcat -n 0 --filter "VrApi:D" --filter "Compositor:E" --filter "*:S"
 ```
 
-Filter expressions use the format `tag:priority` where priority is one of V, D, I, W, E, F, or S (silent/suppress).
+Filter expressions use the format `tag:priority` where priority is one of V, D, I, W, E, F, or S (silent/suppress). `--filter` does not add `*:S` for you, so end the list with `*:S` to suppress every tag you did not name.
 
 ## Additional Options
 
@@ -118,7 +118,7 @@ Select which log buffer to read with `--buffer` (or `-b`):
 
 ```bash
 # Available buffers: main, system, crash, radio, events, all, default
-metavr adb logcat --buffer crash
+metavr adb logcat -n 0 --buffer crash
 metavr adb logcat --buffer system
 metavr adb logcat --buffer all
 ```
@@ -134,8 +134,14 @@ metavr adb logcat --pid 12345
 Filter log messages using regex with `--regex` (or `-e`):
 
 ```bash
-metavr adb logcat --regex "error|exception"
+metavr adb logcat -n 0 --regex Exception
 ```
+
+metavr passes the pattern to the device shell unquoted, so use a single term with no `|`, spaces, or other shell metacharacters.
+
+`-n` defaults to 100 and caps the buffer before any client-side filtering:
+`--regex`, `--tag` / `--level`, and `--filter`. Pass `-n 0` when searching the
+whole buffer, and filter tightly when you do, since a whole-buffer dump is large.
 
 ### Clear Log Buffer
 
@@ -219,7 +225,7 @@ The application failed the platform entitlement check. This often happens during
 VrApi: vrapi_LeaveVrMode
 ```
 
-The application lost VR focus. This can happen when the Guardian boundary is triggered, a system dialog appears, or the user removes the headset.
+The application lost VR focus. This can happen when the Guardian boundary is triggered, a system dialog appears, or the user takes off the device.
 
 ### Frame Drops
 
@@ -237,7 +243,7 @@ XrRuntime: Tracking lost
 Guardian: Tracking state changed to NOT_TRACKING
 ```
 
-The headset lost positional tracking. Usually caused by poor lighting, covered sensors, or rapid movement.
+The device lost positional tracking. Usually caused by poor lighting, covered sensors, or rapid movement.
 
 ## Example: Debugging a Unity App Crash
 
@@ -248,7 +254,7 @@ A complete example of filtering logs to find the root cause of a crash in a Unit
 metavr adb logcat --clear
 metavr adb logcat --tag Unity --level W --follow
 
-# Step 2: Reproduce the crash in the headset
+# Step 2: Reproduce the crash on the device
 
 # Step 3: After the crash, look for the exception in the output
 # Look for lines containing "FATAL EXCEPTION" or "Exception"
@@ -290,7 +296,7 @@ metavr adb logcat [OPTIONS]
 
 Options:
   -n, --lines <N>       Number of recent lines to show (default: 100, 0 for all)
-  -t, --tag <TAG>       Filter by tag
+      --tag <TAG>       Filter by tag
   -l, --level <LVL>     Minimum log level (V, D, I, W, E, F)
   -F, --filter <EXPR>   Filter expressions (tag:priority format)
       --out-format <FMT> Output format (brief, long, process, raw, tag, thread, threadtime, time)

@@ -1,7 +1,7 @@
 # Achievements API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-achievements/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-achievements/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -326,4 +326,3 @@ public async Task DisplayAllAchievements()
 - **Cache definitions at startup**: Call `GetAllDefinitions` once and cache so you can look up `BitfieldLength` and `Target` without re-querying.
 - **Batch count increments**: Don't call `AddCount` every frame. Accumulate deltas client-side and submit periodically.
 - **Bitfield string must match length**: The string passed to `AddFields` must be exactly `BitfieldLength` characters.
-- **Sample tester**: `samples/unity/Baremetal/Assets/SamplesInternal/achievements/AchievementsTester.cs`

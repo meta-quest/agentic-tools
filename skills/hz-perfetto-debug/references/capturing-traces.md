@@ -14,7 +14,9 @@ Capture a trace from the currently running VR app on a connected Meta VR device:
 metavr perf capture
 ```
 
-This auto-detects the foreground VR app, captures a 5-second trace with CPU scheduling and GPU metrics enabled, then pulls the `.pftrace` file to your local machine.
+Standard mode auto-detects the foreground VR app and captures five seconds of
+CPU scheduling, GPU metrics, and XR runtime tracing. metavr pulls the
+`.pftrace` file to your local machine.
 
 ### Specifying Duration and App
 
@@ -28,18 +30,23 @@ metavr perf capture --duration 2000
 
 ### Enabling Additional Trace Categories
 
-By default, `metavr perf capture` enables CPU scheduling (`--cpu-scheduling`) and GPU metrics (`--gpu-metrics`). You can enable additional categories:
+Standard mode enables CPU scheduling, GPU metrics, and XR runtime tracing, but not GPU render stages. Presets override the individual category flags. On the CLI, custom mode always records CPU scheduling and GPU metrics; there are no flags to turn them off. Use `--mode custom` to choose which other categories to add.
 
 ```bash
-# Enable GPU render stage tracing (detailed per-pass timing)
-metavr perf capture --gpu-render-stage
+# GPU render stages and XR runtime tracing together
+metavr perf capture --mode vr
 
-# Enable XR runtime metrics (OpenXR frame timing)
-metavr perf capture --xr-runtime
+# Enable these two categories explicitly in custom mode
+metavr perf capture --mode custom --gpu-render-stage --xr-runtime
 
-# Enable everything for a comprehensive trace
-metavr perf capture --gpu-render-stage --xr-runtime
+# Use the full preset, including Vulkan and extended scheduling events
+metavr perf capture --mode full
 ```
+
+GPU render-stage tracing can inflate App-GPU frame times. Use `vr`, `full`, or
+custom captures with `--gpu-render-stage` to diagnose individual render passes.
+Use `--mode standard` for baseline App-GPU frame timing; it doesn't trace
+render stages, but its GPU counters can still affect CPU render-thread timing.
 
 ### Custom Output Name
 
@@ -51,15 +58,16 @@ The trace is saved locally and appears in `metavr perf traces` output.
 
 ### Capture Options Reference
 
-| Option | Default | Description |
-|--------|---------|-------------|
+| Option | Default / scope | Description |
+|--------|-----------------|-------------|
+| `--mode <mode>` | `standard` | `standard`, `gpu`, `cpu`, `memory`, `lightweight`, `full`, `vr` (alias `xr`), or `custom` |
 | `--duration <ms>` | 5000 | Capture duration in milliseconds |
 | `--app <package>` | Auto-detect | Target app package name |
 | `-o, --output <name>` | Auto-generated | Output filename (without extension) |
-| `--gpu-render-stage` | Off | Enable GPU render stage tracing |
-| `--gpu-metrics` | On | Enable GPU metrics tracing |
-| `--cpu-scheduling` | On | Enable CPU scheduling tracing |
-| `--xr-runtime` | Off | Enable XR runtime metrics |
+| `--gpu-render-stage` | Custom only | Enable GPU render stage tracing |
+| `--gpu-metrics` | Always on in CLI custom mode | Presets control whether GPU metrics tracing is enabled |
+| `--cpu-scheduling` | Always on in CLI custom mode | Presets control whether CPU scheduling tracing is enabled |
+| `--xr-runtime` | Custom only | Enable XR runtime metrics |
 
 ## Programmatic Capture
 
@@ -79,14 +87,14 @@ For automated testing pipelines and CI environments, use the Perfetto SDK to tri
 
 ## Trace Categories
 
-These are the data sources captured by metavr, controllable via capture flags:
+Presets choose the data sources below. The listed category flags apply only in custom mode:
 
 | Category | Captured By | What It Records |
 |----------|------------|-----------------|
 | CPU scheduling | `--cpu-scheduling` (default on) | Thread states, context switches, sched events |
 | GPU metrics | `--gpu-metrics` (default on) | GPU hardware counters (ALU, texture fetch, vertex) |
 | GPU render stages | `--gpu-render-stage` | Per-pass GPU timing, surface workloads |
-| XR runtime | `--xr-runtime` | OpenXR frame timing, compositor metrics |
+| XR runtime | `--xr-runtime` (on in Standard) | OpenXR frame timing, compositor metrics |
 | App trace events | Always on | App-instrumented trace markers (atrace) |
 | Process stats | Always on | Process-level CPU/memory stats |
 
@@ -126,7 +134,7 @@ A good trace should have:
 |---------|-------|----------|
 | No device found | Device not connected or not authorized | Run `metavr device list` to check connection. Ensure USB debugging is enabled and authorized. |
 | Empty or very small trace | Perfetto daemon not running on device | Check device logs. May need to restart the device. |
-| Missing GPU data | GPU trace events not enabled | Use `--gpu-render-stage` and `--gpu-metrics` flags |
+| Missing GPU data | GPU trace events not enabled | Use `--mode vr` for GPU render stages and counters, or add `--gpu-render-stage` to a custom capture (GPU metrics are already on) |
 | Missing app slices | App not using atrace/Trace API | Ensure app has tracing instrumentation enabled |
 | App not auto-detected | No VR app in foreground | Specify the app explicitly with `--app <package>` |
-| Very large trace (>500 MB) | Too many categories or too long | Reduce `--duration` or disable categories you don't need |
+| Very large trace (>500 MB) | Too many categories or too long | Reduce `--duration`. Use `--mode cpu` for thread scheduling without GPU data, or `--mode lightweight` if app markers and process stats are enough. |

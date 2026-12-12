@@ -90,35 +90,46 @@ The DataModel is the central data store of the ECS. All entities and their compo
 Key DataModel operations:
 
 ```kotlin
-// Access the DataModel from a system
-val dataModel = getDataModel()
+// Access the active context, or inject the DataModel into your system explicitly.
+val dataModel = checkNotNull(EntityContext.getDataModel())
 
-// Query all entities with a specific component
+// Query all entities with a specific component.
 val allMeshEntities = Query.where { has(Mesh.id) }.eval()
 
-// Listen for component changes
-dataModel.addOnComponentChangedListener(Transform.id) { entity, component ->
-  // React to transform changes
-}
+// In execute(), query component changes instead of inventing a listener callback.
+val changedTransforms = Query.where { changed(Transform.id) }.eval()
 ```
+
+`SystemBase` has no inherited `getDataModel()` helper. Use the active
+`EntityContext` only while the context is initialized, or inject the DataModel.
+For listener-based processing, verify `registerAttributeListener` or
+`registerComponentListener` and their full callback types in the selected SDK;
+a component-change callback is not a two-argument `(entity, component)` lambda.
 
 ## Custom Components
 
-Custom components are defined via XML attribute files in the `res/values/` directory. The Spatial SDK Gradle plugin generates Kotlin data classes from these definitions at build time.
+The Spatial SDK Gradle plugin generates Kotlin components from component schema
+XML, not Android resource XML. In `scenes/config.json`, entries in
+`spatial.editor.customComponentXmlsPath` can be XML files or directories relative
+to `scenes/`. If those entries resolve to any files, the plugin uses only those
+files. Otherwise it uses `spatial.components.xmlDirectory`, which defaults to
+`src/main/components/` in the module.
 
 ### Defining a custom component
 
-Create an XML file (e.g., `res/values/spinner_attributes.xml`):
+Create `Spinner.xml` where the plugin will read it (for example,
+`app/src/main/components/` with the default configuration). `packageName`
+selects the generated component's Kotlin package:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <declare-component name="Spinner">
-    <attr name="speed" format="float" default="1.0" />
-    <attr name="axis" format="string" default="y" />
-    <attr name="active" format="boolean" default="true" />
-  </declare-component>
-</resources>
+<ComponentSchema packageName="com.example.myspatialapp">
+  <Component name="Spinner">
+    <FloatAttribute name="speed" defaultValue="1.0f" />
+    <StringAttribute name="axis" defaultValue="y" />
+    <BooleanAttribute name="active" defaultValue="true" />
+  </Component>
+</ComponentSchema>
 ```
 
 After building, the Gradle plugin generates a `Spinner` Kotlin class:
@@ -132,18 +143,22 @@ val s = entity.getComponent<Spinner>()
 println("Speed: ${s.speed}, Axis: ${s.axis}")
 ```
 
-### Supported attribute types
+### Common attribute types
 
-| Type        | XML `format`   | Kotlin type      |
-| ----------- | -------------- | ---------------- |
-| Float       | `float`        | `Float`          |
-| Integer     | `integer`      | `Int`            |
-| Boolean     | `boolean`      | `Boolean`        |
-| String      | `string`       | `String`         |
-| Vector3     | `vector3`      | `Vector3`        |
-| Quaternion  | `quaternion`   | `Quaternion`     |
-| Entity ref  | `reference`    | `Entity`         |
-| Enum        | `enum`         | Generated enum   |
+| Type        | XML element          | Kotlin type      |
+| ----------- | -------------------- | ---------------- |
+| Float       | `FloatAttribute`     | `Float`          |
+| Integer     | `IntAttribute`       | `Int`            |
+| Boolean     | `BooleanAttribute`   | `Boolean`        |
+| String      | `StringAttribute`    | `String`         |
+| Vector3     | `Vector3Attribute`   | `Vector3`        |
+| Pose        | `PoseAttribute`      | `Pose`           |
+| Entity ref  | `EntityAttribute`    | `Entity`         |
+| Enum        | `EnumAttribute`      | Generated enum   |
+
+Check the target plugin's schema for other attribute types. `EntityAttribute`
+does not accept `defaultValue`. `EnumAttribute` requires a qualified
+`defaultValue`; declare the enum and its values with `Enum` and `EnumValue`.
 
 ## Custom Systems
 
@@ -162,21 +177,20 @@ class HealthSystem : SystemBase() {
     }
   }
 
-  override fun onStart() {
-    // Called once when the system starts
-  }
-
-  override fun onStop() {
-    // Called once when the system stops
+  override fun destroy() {
+    super.destroy()
   }
 }
 ```
 
 ### System lifecycle
 
-- `onStart()` -- called once when the system is first activated
-- `execute()` -- called once per frame while the system is active
-- `onStop()` -- called once when the system is deactivated or the activity is destroyed
+- `execute()` -- processes the system's work when scheduled by the runtime
+- `delete(entity)` -- per-entity cleanup when an entity is deleted
+- `destroy()` -- releases system resources; call `super.destroy()` in overrides
+
+Own initialization in construction/registration or the activity lifecycle.
+Android activity `onStart` / `onStop` callbacks are not `SystemBase` overrides.
 
 ### Frame delta time
 
@@ -194,10 +208,8 @@ Queries filter entities from the DataModel based on component presence and attri
 val query = Query.where { has(Transform.id, Mesh.id) }
 
 // Query with attribute filter
-val fastSpinners = Query.where {
-  has(Spinner.id, Transform.id)
-  attribute(Spinner.speed) greaterThan 5.0f
-}
+val fastSpinners = Query.where { has(Spinner.id, Transform.id) }
+  .filter { by(Spinner.speedData).greaterThan(5.0f) }
 
 // Evaluate the query (returns an iterable of entities)
 for (entity in query.eval()) {
@@ -210,10 +222,13 @@ val count = query.eval().count()
 
 ### Query operators
 
-- `has(componentId)` -- entity must have this component
-- `attribute(attr) equalTo value` -- attribute value comparison
-- `attribute(attr) greaterThan value` -- numeric comparison
-- `attribute(attr) lessThan value` -- numeric comparison
+- `has(componentId)` in `Query.where` -- requires the component
+- `.filter { by(Component.attributeData).isEqualTo(value) }` -- uses generated
+  metadata to select the attribute and compares each entity's stored value
+  with `value`
+- Float attributes support `.greaterThan(value)` / `.lessThan(value)`
+- Verify comparison operator spelling against the selected metadata type and SDK
+  version; do not infer it from another type's example
 
 ## SpatialFeatures
 
@@ -235,7 +250,7 @@ When you enable a feature, its systems are automatically registered and its comp
 
 `AppSystemActivity` extends Android `Activity` and integrates the ECS lifecycle with the Android activity lifecycle.
 
-For overall app structure, most Quest-native Spatial SDK apps should keep a
+For overall app structure, most Spatial SDK apps should keep a
 single spatial root activity. Tool-style apps usually work best with one
 `AppSystemActivity` subclass that owns the scene, registered panels, and ECS
 systems, while UI states change inside that shell.
@@ -332,25 +347,32 @@ override fun onSceneReady() {
 }
 ```
 
-The Spatial Editor in Android Studio provides a visual interface for placing panels and 3D objects, adjusting transforms, and configuring components without writing code.
+Meta Spatial Editor is a separate visual editor for placing panels and 3D objects, adjusting transforms, and configuring components. Author `.metaspatial` compositions there; the Spatial SDK Gradle plugin invokes the external editor tooling to export runtime `.glxf` scenes.
 
 ## Event System
 
 Systems can communicate with each other and with the activity using custom events.
 
 ```kotlin
-// Define a custom event
-data class ScoreEvent(val points: Int, val source: Entity) : SpatialEvent()
-
-// Send an event from a system
-sendEvent(ScoreEvent(points = 10, source = targetEntity))
-
-// Receive events in another system
-override fun execute() {
-  for (event in getEvents<ScoreEvent>()) {
-    totalScore += event.points
+class ScoreEvent(val points: Int, dm: DataModel) : EventArgs(EVENT_NAME, dm) {
+  companion object {
+    const val EVENT_NAME = "score"
   }
+}
+
+// Register once on the receiving entity; onScore is application-owned behavior.
+fun registerScoreListener(target: Entity, onScore: (Int) -> Unit) {
+  target.registerEventListener<ScoreEvent>(ScoreEvent.EVENT_NAME) { _, event ->
+    onScore(event.points)
+  }
+}
+
+fun awardScore(target: Entity, dm: DataModel) {
+  dm.sendEvent(target, ScoreEvent.EVENT_NAME, ScoreEvent(points = 10, dm = dm))
 }
 ```
 
-Events are processed in the same frame they are sent, after all systems have executed their main `execute()` pass.
+Custom events are named `EventArgs` tied to an entity and a DataModel.
+`sendEvent` invokes registered listeners during the call; it does not universally
+queue them until every system has executed. If the app needs deferred handling,
+use an application-owned queue.

@@ -150,22 +150,29 @@ Address any dependency resolution errors. Ensure your Kotlin and AGP versions ar
 Common issues after upgrading:
 
 - **Component API changes**: Check if component constructors or properties changed
-- **System lifecycle changes**: Verify `onUpdate`, `onInit` signatures
+- **System lifecycle changes**: Verify `SystemBase.execute`, `delete(entity)`, and `destroy` against the selected release; activity `onStart` / `onStop` are a separate lifecycle
 - **ECS query API changes**: Update any modified query builder patterns
 - **New required overrides**: Implement any new abstract methods
 
 ### Step 4: Update XML Component Definitions
 
-If the XML schema for scene descriptions changed:
+Review the schemas the target plugin reads. If `spatial.editor.customComponentXmlsPath`
+in `scenes/config.json` resolves to any files, use only those schemas. Its entries
+may name XML files or directories relative to `scenes/`. Otherwise review
+`spatial.components.xmlDirectory` (default: the module's `src/main/components/`).
+`ComponentSchema` uses typed attribute elements, not Android resource or
+scene-entity XML:
 
 ```xml
-<!-- Check that component XML attributes match the new schema -->
-<Entity>
-  <Mesh source="mesh://mymodel.glb" />
-  <Transform position="0.0 1.0 -2.0" />
-  <!-- Verify attribute names and value formats -->
-</Entity>
+<ComponentSchema packageName="com.example.myspatialapp">
+  <Component name="Spinner">
+    <FloatAttribute name="speed" defaultValue="1.0f" />
+  </Component>
+</ComponentSchema>
 ```
+
+Rebuild to regenerate the Kotlin components. Component schema XML is distinct
+from Spatial Editor `.metaspatial` compositions and exported runtime `.glxf` scenes.
 
 ### Step 5: Build and Test
 
@@ -179,13 +186,21 @@ metavr app launch com.yourcompany.yourapp
 
 ### Step 1: Update npm Packages
 
-```bash
-# Update all IWSDK packages
-npm update @meta-spatial-sdk/core @meta-spatial-sdk/components @meta-spatial-sdk/interaction
+Read the installed `@iwsdk/*` packages in `package.json` and choose a compatible
+released runtime/tooling set. For example, an official starter migrating to
+IWSDK 1.2.0 updates these packages:
 
-# Or set specific versions in package.json and reinstall
-npm install
+```bash
+npm install --save-exact @iwsdk/core@1.2.0
+npm install --save-dev --save-exact @iwsdk/cli@1.2.0 @iwsdk/reference@1.2.0 @iwsdk/vite-plugin-dev@1.2.0
 ```
+
+Update additional installed `@iwsdk/*` packages only as required by the selected
+release. Preserve the matching starter's `three` alias, overrides, and Vite
+UI-module dedupe settings; core 1.2.0 uses `npm:super-three@0.185.0`. Do not
+replace that graph with a second plain Three.js installation. The
+`@meta-spatial-sdk/core/components/interaction` names are not the IWSDK runtime
+or tooling packages.
 
 ### Step 2: Fix TypeScript Errors
 

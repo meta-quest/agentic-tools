@@ -1,13 +1,13 @@
 # Dev Loop: Bundle URLs, Fast Refresh, and Troubleshooting
 
-How to get a JS bundle onto the headset and iterate with live reload — for both
+How to get a JS bundle onto the device and iterate with live reload — for both
 Expo Go and a development build.
 
 ## Contents
 
 - [The bundle URL](#the-bundle-url)
 - [LAN vs tunnel](#lan-vs-tunnel)
-- [Opening the URL on the headset](#opening-the-url-on-the-headset)
+- [Opening the URL on the device](#opening-the-url-on-the-device)
 - [Fast Refresh and reloads](#fast-refresh-and-reloads)
 - [Expo Go SDK matching](#expo-go-sdk-matching)
 - [Expo Go vs development build capabilities](#expo-go-vs-development-build-capabilities)
@@ -29,14 +29,14 @@ form is the raw Metro endpoint (manifest at `/`, bundle at `/index.bundle?...`).
 
 ## LAN vs tunnel
 
-- **Same Wi-Fi (fastest):** `npx expo start` → `exp://<LAN-IP>:8081`. The headset
+- **Same Wi-Fi (fastest):** `npx expo start` → `exp://<LAN-IP>:8081`. The device
   and dev machine must be on the same reachable network.
 - **Different network / corporate Wi-Fi / client isolation:** `npx expo start
   --tunnel` proxies through Expo's tunnel (ngrok) and prints an
   `exp://<id>.exp.direct` URL that works from anywhere. Slightly higher latency.
 - Force a mode with `--host lan|tunnel|localhost`.
 
-## Opening the URL on the headset
+## Opening the URL on the device
 
 Easiest first:
 
@@ -61,7 +61,7 @@ Easiest first:
 ## Fast Refresh and reloads
 
 - **Fast Refresh** — save a `.js`/`.ts`/`.tsx` file and Metro pushes the change;
-  the headset repaints while keeping component state. This is the live loop.
+  the app on the device repaints while keeping component state. This is the live loop.
 - **Full reload** — press `r` in the Metro terminal, or open the on-device dev menu
   (shake gesture / long-press, or `metavr adb shell input keyevent 82` for the menu)
   and choose Reload.
@@ -96,7 +96,7 @@ change. Pure-JS changes never need a rebuild.
 
 ## Troubleshooting
 
-- **Headset can't reach Metro** — LAN blocked or different network. Use
+- **Device can't reach Metro** — LAN blocked or different network. Use
   `npx expo start --tunnel`.
 - **Bundle loads but Fast Refresh doesn't land** — the HMR WebSocket (`/hot`) isn't
   connecting even though the bundle downloaded. Confirm you opened the printed
@@ -104,9 +104,9 @@ change. Pure-JS changes never need a rebuild.
   tunnels) that the scheme is intact. Bundle loading ≠ Fast Refresh working.
 - **`Cannot find module 'babel-preset-expo'`** — add it as an explicit dev
   dependency on newer SDKs: `npx expo install babel-preset-expo`.
-- **App opens the wrong flavor** — `mobileDebug` won't behave as a Quest panel;
+- **App opens the wrong flavor** — `mobileDebug` won't behave as a Horizon OS panel;
   install `questDebug`.
 - **Screenshot is black** — VR compositors return black to `adb screencap`; use
-  `metavr capture screenshot` or an in-headset recording for panels that composite.
+  `metavr capture screenshot` or an on-device recording for panels that composite.
 - **Nothing in `metavr device list`** — re-check developer mode / USB debugging;
   try a data-capable cable or `metavr device connect <ip>`. See `metavr-cli`.

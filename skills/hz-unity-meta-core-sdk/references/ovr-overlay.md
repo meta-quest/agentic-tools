@@ -92,12 +92,12 @@ When using underlays:
 |---|---|
 | **Composition Depth** | Controls ordering between overlays/underlays. Smaller values render in front. |
 | **Dynamic Texture** | Check if texture updates each frame. Auto-checked for RenderTextures. |
-| **Is Protected Content** | Enables HDCP (Rift) / L1 Widevine DRM (Quest) |
+| **Is Protected Content** | Enables HDCP (Rift) / L1 Widevine DRM (Meta VR devices) |
 | **Is External Surface** | Layer receives textures from an external Android Surface |
-| **Bicubic Filtering** | GPU hardware bicubic filtering tuned for Quest display. Falls back to bilinear on older devices. |
+| **Bicubic Filtering** | GPU hardware bicubic filtering tuned for Meta VR device displays. Falls back to bilinear on older devices. |
 | **Override Color Scale** | Per-layer color scale and offset, overriding global settings |
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-ovroverlay
-- https://developers.meta.com/horizon/documentation/unity/os-compositor-layers
+- https://developers.meta.com/vr/documentation/unity/unity-ovroverlay
+- https://developers.meta.com/vr/documentation/unity/os-compositor-layers

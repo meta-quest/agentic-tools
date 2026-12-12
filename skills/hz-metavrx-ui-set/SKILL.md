@@ -1,7 +1,7 @@
 ---
 name: hz-metavrx-ui-set
 license: Apache-2.0
-description: "Builds app UI for Meta VR and Horizon OS with the MetaVrx UI Set, a Jetpack Compose component library and design system. Covers UiSetTheme, buttons, cards, controls, dialogs, dropdowns, inputs, side navigation, sliders, tooltips, the Icons.Regular library, Gradle setup, and migration from the Spatial SDK UI Set. Build path: Standard Android; use hz-quest-verify-first if the path is unclear."
+description: "Builds Jetpack Compose app UI for Meta VR and Horizon OS with the MetaVrx UI Set: UiSetTheme, buttons, cards, dialogs, inputs, navigation, and icons, plus Gradle setup and migration from the Spatial SDK UI Set. Use when building or restyling Android panel UI."
 ---
 
 # Using the Meta VR UI Set
@@ -68,8 +68,10 @@ from `metavrx.uiset.compose.*` and do not mix the two in one screen.
   artwork can be smaller than its target; lay out with the target in mind.
 - **Icon-only controls require a `contentDescription`** — it is a required
   parameter on `IconButton`, not an optional one.
-- **Components read the theme through composition locals.** Anything outside a
-  `UiSetTheme` gets the built-in defaults and your customization never reaches it.
+- **Keep `UiSetTheme` above every UISet component.** Colors, typography, shapes,
+  and dimensions have built-in defaults outside a theme, but `UiSetTheme.indications`
+  throws without one. Interactive components such as buttons read those indications
+  by default; an unthemed screen can fail rather than merely ignore customization.
 
 ## Read what you need
 

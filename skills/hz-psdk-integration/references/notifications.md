@@ -1,9 +1,9 @@
 # Notifications API
 
 - **Kotlin Package**: `horizon.platform.notifications`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-platform-intro/
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-platform-intro/
 - **Minimum OS**: HzOS v83
-- **Maven Artifact**: `horizon-platform-sdk-notifications-kotlin`
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:notifications-kotlin`
 
 - [Overview](#overview)
 - [API Usage](#api-usage)
@@ -13,44 +13,13 @@
 
 ## Overview
 
-The Notifications API provides two operations for Meta VR Android apps to send notifications:
+The Notifications API provides one operation for Meta VR Android apps to send notifications:
 
-1. **`triggerNotification(requestId, userIds)`** -- Trigger an event-based notification (defined server-side, referenced by `requestId`) for delivery to specific `userIds`. Use for server-defined re-engagement events.
-2. **`deviceNotification(config)`** -- Send a device notification that displays a toast and/or feeds into the notification feed. Configure with a title, message, optional media attachment, action buttons, and icons.
-
-> **Two different notification packages — don't confuse them:**
-> - **`notifications`** (this doc) — your app *sends/triggers* a notification (`triggerNotification`, `deviceNotification`).
-> - **`push_notification`** ([push-notification.md](push-notification.md)) — your app *registers to receive* server-triggered push notifications (the "Headset Push API"). Separate package, `register()` / `unregister()`.
+1. **`deviceNotification(config)`** -- Send a device notification that displays a toast and/or feeds into the notification feed. Configure with a title, message, optional media attachment, action buttons, and icons.
 
 > **Setup**: For dependency installation, service connection initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
 ## API Usage
-
-#### Trigger an Event-Based Notification
-
-```kotlin
-import horizon.platform.notifications.Notifications
-import horizon.platform.notifications.NotificationsException
-
-val notifications = Notifications()
-
-try {
-    // requestId references a notification event configured server-side;
-    // userIds are the recipients.
-    notifications.triggerNotification(
-        requestId = "weekly_streak_reminder",
-        userIds = listOf("1234567890", "9876543210"),
-    )
-} catch (e: NotificationsException) {
-    // Handle error -- see Error Handling section
-}
-```
-
-**Parameters**:
-- `requestId: String` -- unique identifier of the server-defined notification to trigger
-- `userIds: List<String>` -- the users to deliver the notification to
-
-**Return type**: `Unit` (returns nothing on success)
 
 #### Send a Device Notification
 
@@ -95,7 +64,7 @@ Built using the builder pattern via `DeviceNotificationConfig.builder()`.
 | `mediaAttachmentUri` | `String?` | `null` | URI of an image to attach |
 | `ndid` | `String?` | `null` | Unique notification delivery ID for tracking |
 | `isToastOnly` | `Boolean?` | `null` | If `true`, show only as toast (not in feed) |
-| `appPackageNameForAppIcon` | `String?` | `null` | Package name for custom app icon (deprecated) |
+| `appPackageNameForAppIcon` | `String?` | `null` | Present in SDK 0.2.2, but the service no longer uses it; leave it null. |
 | `actionDisplayType` | `ActionDisplayType?` | `null` | How action buttons are displayed |
 | `actionTitle` | `String?` | `null` | Title text for the action button |
 | `actionIcon` | `ActionIcon?` | `null` | Icon for the action button |
@@ -113,7 +82,6 @@ Determines how notification action buttons are rendered.
 | `Iconable` | 0 | Actions displayed with colored icons |
 | `IconableColorless` | 1 | Actions displayed with colorless icons |
 | `TextOnly` | 2 | Actions displayed as text only, without icons |
-| `Unknown` | 3 | Unknown display type |
 
 ### `ActionIcon` Enum
 
@@ -129,7 +97,7 @@ Specifies the icon for a notification action button.
 | `AddFriend` | 5 | | `Download` | 16 |
 | `Info` | 6 | | `Check` | 17 |
 | `Party` | 7 | | `Share` | 18 |
-| `Play` | 8 | | `Unknown` | 19 |
+| `Play` | 8 | | | |
 | `FollowAccept` | 9 | | | |
 | `FollowReject` | 10 | | | |
 
@@ -143,7 +111,7 @@ This package does not define any package-specific status codes beyond the common
 
 ## Important Notes
 
-1. **Requires HzOS v83+** -- `deviceNotification()` requires HzOS v83 or later. On older OS versions, it returns status code 1003 (`ProviderOperationNotSupported`). Require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+1. **Requires HzOS v83+** -- `deviceNotification()` requires HzOS v83 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
 2. **Use unique `ndid` values** -- each notification must have a unique notification delivery ID (`ndid`). If you reuse the same `ndid` for a different notification, the new notification will not be displayed. Use timestamps or UUIDs.
 
@@ -151,4 +119,4 @@ This package does not define any package-specific status codes beyond the common
 
 4. **Action button configuration** -- to add an action button, set at minimum `actionTitle` and one of `actionAppId`, `actionPackageName`, or `actionIntentData`. Use `actionDisplayType` to control rendering (with icon, without icon, or text only).
 
-5. **`appPackageNameForAppIcon` is deprecated** -- this field for customizing the notification app icon is deprecated. Avoid using it in new code.
+5. **`appPackageNameForAppIcon` is ignored** -- present in SDK 0.2.2, but the service no longer uses it; leave it null.

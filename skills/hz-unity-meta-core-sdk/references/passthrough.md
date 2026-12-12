@@ -1,10 +1,10 @@
 # Passthrough (Mixed Reality) Reference
 
-Passthrough provides real-time 3D visualization of the physical world inside Meta VR headsets, enabling mixed reality experiences.
+Passthrough provides real-time 3D visualization of the physical world on Meta VR devices, enabling mixed reality experiences.
 
 ## How It Works
 
-Passthrough is rendered by a dedicated system service into a separate layer. Apps create an `OVRPassthroughLayer` which the XR Compositor replaces with the actual passthrough rendition. Apps cannot access raw camera images directly.
+Passthrough is rendered by a dedicated system service into a separate layer. Apps create an `OVRPassthroughLayer` which the XR Compositor replaces with the actual passthrough rendition. This visualization layer does not expose raw camera images. For raw frames on supported devices, use the separate permissioned Passthrough Camera Access API; see [Passthrough Camera Access](https://developers.meta.com/horizon/documentation/unity/unity-pca-documentation/).
 
 ## Setup Steps
 
@@ -71,5 +71,5 @@ First locate the SDK root (see "Finding the SDK Source" in SKILL.md), then grep:
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-passthrough
-- https://developers.meta.com/horizon/documentation/unity/unity-passthrough-tutorial
+- https://developers.meta.com/vr/documentation/unity/unity-passthrough
+- https://developers.meta.com/vr/documentation/unity/unity-passthrough-tutorial

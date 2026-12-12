@@ -1,7 +1,7 @@
 ---
 name: hz-unity-meta-mixed-reality-utility-kit
 license: Apache-2.0
-description: Meta XR Mixed Reality Utility Kit (MRUK) (com.meta.xr.mrutilitykit) for Unity XR development. Use when working with Scene API data (rooms, walls, floors, furniture), spawning prefabs on scene anchors, placing virtual objects in the real world, world locking to prevent anchor drift, raycasting against room geometry, generating NavMesh from scene data, environment depth raycasting for instant placement without scanning, Passthrough Camera Access (PCA), trackable detection (keyboards, QR codes), destructible scene meshes, space maps, room sharing for multiplayer, or any MR scene-aware feature.
+description: "Builds scene-aware mixed reality in Unity for Meta VR and Horizon OS with MRUK: room and furniture data, spawning on anchors, world locking, raycasts, environment depth, Passthrough Camera Access, QR and keyboard tracking, and room sharing. Use for any MR feature that reads the real room."
 ---
 
 # Meta XR Mixed Reality Utility Kit (MR Utility Kit, MRUK, com.meta.xr.mrutilitykit)
@@ -132,10 +132,12 @@ AllRooms         // All loaded rooms
 ### MRUK.SceneModel
 
 ```csharp
-V1               // Standard scene model
-V2               // High Fidelity: multiple floors/ceilings, slanted ceilings, inner walls
-V2FallbackV1     // Try V2, fall back to V1 if unsupported
+V1               // Standard scene model and default
+V2               // High Fidelity scene model
+V2FallbackV1     // V2 with fallback to V1
 ```
+
+Use `V1`; `V2` and `V2FallbackV1` are not supported for device loads.
 
 ### LabelFilter
 
@@ -163,9 +165,9 @@ EDGE     // Edge of surface (e.g., edge of table for piano)
 **Key Methods**:
 - `GetCurrentRoom()` → MRUKRoom
 - `RegisterSceneLoadedCallback(UnityAction)` — fires immediately if already loaded
-- `LoadSceneFromDevice(SceneModel)` → Task\<LoadDeviceResult\>
-- `LoadSceneFromPrefab(GameObject)` → Task\<LoadDeviceResult\>
-- `LoadSceneFromJsonString(string)` → Task\<LoadDeviceResult\>
+- `LoadSceneFromDevice(bool requestSceneCaptureIfNoDataFound = true, bool removeMissingRooms = true, SceneModel sceneModel = SceneModel.V1)` → Task\<LoadDeviceResult\>; select a model with the named argument `sceneModel: chosenModel`, not a positional first argument
+- `LoadSceneFromPrefab(GameObject scenePrefab, bool clearSceneFirst = true)` → Task\<LoadDeviceResult\>; pass the prefab object, not its name
+- `LoadSceneFromJsonString(string jsonString, bool removeMissingRooms = true)` → Task\<LoadDeviceResult\>; pass JSON content, not a file path
 - `SaveSceneToJsonString()` → string
 - `ClearScene()`
 - `HasSceneModel()` → Task\<bool\> (static, checks if device has scene data)
@@ -173,7 +175,7 @@ EDGE     // Edge of surface (e.g., edge of table for piano)
 
 **Events**: `SceneLoadedEvent`, `RoomCreatedEvent`, `RoomUpdatedEvent`, `RoomRemovedEvent`
 
-**MRUKSettings** (serialized config): `DataSource`, `RoomPrefabs[]`, `SceneJsons[]`, `LoadSceneOnStartup`, `EnableHighFidelityScene`, `SeatWidth`, `TrackerConfiguration`
+**MRUKSettings** (serialized config): `DataSource`, `RoomPrefabs[]`, `SceneJsons[]`, `LoadSceneOnStartup`, `EnableHighFidelityScene`, `SeatWidth`, `TrackerConfiguration`. MRUK ignores `EnableHighFidelityScene` for device scene loading at startup and uses `V1`; `V2` and `V2FallbackV1` are not supported for device loads.
 
 ### MRUKRoom
 
@@ -358,7 +360,9 @@ Set `MRUK.SceneSettings.DataSource` to `DeviceWithPrefabFallback` and assign roo
 4. Ensure `OVRCameraRig` is in the scene
 5. Add an `MRUK` GameObject with the `MRUK` component to the scene
 6. Configure `SceneSettings.DataSource` (use `DeviceWithPrefabFallback` for development)
-7. For PassthroughCameraAccess: add `horizonos.permission.HEADSET_CAMERA` to AndroidManifest and regenerate via `OVRManifestPreprocessor.GenerateOrUpdateAndroidManifest(true)` — `silentMode: true` is required, or the generator opens a modal dialog that blocks the request. See **`hz-unity-meta-core-sdk`** for the full manifest workflow.
+7. For PassthroughCameraAccess, enable **Passthrough Support** and **Enable Passthrough Camera Access** in OVRManager (the latter sets `OVRProjectConfig.isPassthroughCameraAccessEnabled`). Regenerate via `OVRManifestPreprocessor.GenerateOrUpdateAndroidManifest(true)` and verify `horizonos.permission.HEADSET_CAMERA` in the generated manifest. A manual permission entry is removed on regeneration if the managed PCA feature is disabled. `silentMode: true` avoids a blocking modal dialog. See **`hz-unity-meta-core-sdk`** for the manifest workflow.
+8. Request `horizonos.permission.HEADSET_CAMERA` through the project's existing runtime permission flow. If the project has no such flow, use Unity's Android Permission API when the user starts the feature, or use **OVRManager > Permission Requests On Startup > Passthrough Camera Access** if the app needs PCA at startup. Use only one request path. `PassthroughCameraAccess` waits for the grant; it does not request permission itself. Read frames only after the user grants permission and `IsPlaying` is true. If the user denies permission, leave camera access off.
+9. Passthrough itself must also be running. Enable **Enable Passthrough** under **Insight Passthrough & Guardian Boundary** on the scene's `OVRManager` (the stock `OVRCameraRig` leaves it off), or set `manager.isInsightPassthroughEnabled = true` at runtime, where `manager` is that `OVRManager` instance. **Passthrough Support** only enables the build-time feature.
 
 ## Running MRUK code — drive a live Editor with `unity-cli`
 
@@ -367,7 +371,7 @@ settings files:
 
 ```bash
 unity status --format json          # look for state "ready"
-unity command run_script --file AgentScripts/SetupMRUK.cs --entry SetupMRUK.Run --format json
+unity --format json command run_script --file AgentScripts/SetupMRUK.cs --entry SetupMRUK.Run
 ```
 
 Keep the `.cs` **outside `Assets/`** (path relative to the project root) so writing it triggers no
@@ -400,10 +404,10 @@ public static class SetupMRUK
 MRUK is a **runtime** system, so most of it only produces data in Play mode. Drive that from the CLI:
 
 ```bash
-unity command clear_console --format json
-unity command editor_play --format json           # blocks until play mode is live
-unity command get_console_logs --severity error --format json
-unity command editor_stop --format json
+unity --format json command clear_console
+unity --format json command editor_play           # blocks until play mode is live
+unity --format json command get_console_logs --severity error
+unity --format json command editor_stop
 ```
 
 **Give the scene time before stopping.** `editor_play` returns once play mode is live, not once MRUK
@@ -421,7 +425,7 @@ If the `metavr` MCP server is available, use the `mcp__metavr__vr_docs_search` a
 
 ## Documentation Links
 
-- [MR Utility Kit Overview](https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview)
-- [MRUK API Reference](https://developers.meta.com/horizon/reference/mruk/latest/)
+- [MR Utility Kit Overview](https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview)
+- [MRUK API Reference](https://developers.meta.com/vr/reference/mruk/latest/)
 - [GitHub Samples](https://github.com/oculus-samples/Unity-MRUtilityKitSample) (12 sample scenes, moved from package since v76)
-- [Scene API Overview](https://developers.meta.com/horizon/documentation/unity/unity-scene-overview)
+- [Scene API Overview](https://developers.meta.com/vr/documentation/unity/unity-scene-overview)

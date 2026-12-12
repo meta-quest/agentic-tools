@@ -2,20 +2,18 @@
 
 ## Supported Android API Levels
 
-Horizon OS is based on Android (AOSP) and supports:
+Horizon OS is based on Android (AOSP). Use these SDK versions for 2D apps ([full table](https://developers.meta.com/vr/resources/publish-mobile-manifest/#specs)):
 
-- **Minimum SDK**: API 29 (Android 10)
-- **Target SDK**: API 34 or higher for all new 2D panel apps
-- **Maximum SDK**: Current AOSP level supported by the latest Horizon OS release
-
-Apps targeting API levels below 29 will not install on Meta VR devices.
+- **Minimum SDK**: `minSdkVersion` 29-34
+- **Target SDK**: 34 to 37 for a 2D-only app, with 34 recommended. If you created your app before Jan 15, 2027, you can also target 32 or 33
+- **Platform**: Horizon OS v76 (April 2025) and later run Android 14 (API 34)
 
 ```kotlin
 // build.gradle.kts
 android {
     defaultConfig {
         minSdk = 29
-        targetSdk = 34  // API 34 or higher required for all new 2D panel apps
+        targetSdk = 34  // minimum for apps created on or after Jan 15, 2027
     }
 }
 ```
@@ -26,11 +24,11 @@ All 2D apps submitted to the Horizon Store must meet these requirements:
 
 ### Visual Requirements
 
-- App must render correctly in a floating panel; panel backgrounds are opaque
-- UI elements must be legible at Meta VR panel DPI (~density 2.0)
-- Avoid pure black backgrounds when possible -- they make the panel boundary hard to perceive against dark environments
-- Minimum text size: 14sp for body text, 12sp for captions
-- Sufficient contrast ratios (WCAG AA minimum: 4.5:1 for body text)
+- App must render correctly in a floating panel
+- UI elements must be legible at Meta VR panel density, which depends on the device and the user's Display size setting
+- Avoid pure black (`#000000`) and pure white (`#FFFFFF`) -- use dark and light grays, and keep light backgrounds at `#DADADA` or darker
+- Minimum text size: 14sp for all text; 18sp or larger is more comfortable
+- Sufficient contrast ratios: at least 4.5:1 for body text and 3:1 for headlines and non-text elements
 
 ### Functional Requirements
 
@@ -39,13 +37,13 @@ All 2D apps submitted to the Horizon Store must meet these requirements:
 - App must handle panel resizing gracefully (no hard-coded dimensions)
 - App must not request permissions for hardware that does not exist on target Meta VR devices (or must gracefully degrade)
 - Back button / system gesture must work correctly to navigate or exit
+- On Meta VR Glasses, every flow must work with Look and Pinch, without controllers
 
 ### Performance Requirements
 
-- App must launch within 10 seconds
-- UI must maintain 60fps for standard interactions (scrolling, transitions)
+- Show graphics or a loading indicator within 4 seconds of launch (VRC.Quest.Performance.3, Recommended for 2D apps)
+- Run at the specified refresh rates (VRC.Quest.Performance.1, Recommended for 2D apps)
 - App must not cause excessive battery drain in the background
-- Memory usage must remain under 1.5 GB for typical operation
 
 ## Supported APIs and Features
 
@@ -102,48 +100,56 @@ fun isTelephonyAvailable(context: Context): Boolean {
 | TelephonyManager | Not available | Not applicable |
 | SmsManager | Not available | Not applicable |
 | NfcManager | Not available | Not applicable |
-| FingerprintManager / BiometricPrompt | Not available | Meta account authentication |
+| FingerprintManager / BiometricPrompt | Not available | Passkey, device code, or another sign-in method |
 | LocationManager (GPS) | Limited | Wi-Fi-based coarse location only |
 | Google Play Services | Not available | Meta Platform SDK or alternatives |
 | Google Play Billing | Not available | Meta In-App Purchases |
-| Firebase Cloud Messaging | Not available | Meta push notifications or polling |
+| Firebase Cloud Messaging | Not available | Polling, or a push service that doesn't depend on GMS |
+| Google Cast | Not available | Hide Cast controls |
+| Dolby AC-4 audio | Not supported | AC-3, E-AC-3, or Dolby Atmos; query `MediaCodecList` |
 | ARCore | Not available | Meta Spatial SDK |
 
 ### Horizon OS and Feature Checks
 
-Use the Horizon OS system feature when behavior must differ by platform. Check individual Android hardware features separately when an optional feature actually needs them:
+Use the Meta VR OS SDK's `HorizonOsDetector` (Meta VR OS Utility Library) when behavior must differ by platform, rather than checking system features yourself. Check individual Android hardware features separately when an optional feature actually needs them:
 
 ```kotlin
-private const val HORIZON_OS_FEATURE = "horizonos.software.horizon_os"
+// app/build.gradle.kts
+dependencies {
+    implementation("com.meta.metavrx.util:util:1.0.0")
+}
+```
 
-fun isRunningOnHorizonOs(context: Context): Boolean {
-    return context.packageManager.hasSystemFeature(HORIZON_OS_FEATURE)
+```kotlin
+import metavrx.os.HorizonOsDetector
+
+if (HorizonOsDetector.isOnHorizonOs(context)) {
+    // Horizon OS-specific behavior
 }
 ```
 
 Do not infer the platform from `Build.MANUFACTURER`; that is not the supported Horizon OS detection mechanism.
+
+**Horizon OS before v207:** these releases don't have the Meta VR OS SDK's `metavr.*` classes, so calling one throws `NoClassDefFoundError`. They expose the same APIs in the older `horizonos.*` (HorizonOsSdk) package, for example `horizonos.os.Build.HorizonOsSdk.getVersion()` for `metavr.os.Build.Version.getApiVersion()`. `HorizonOsDetector` and the library's `MetaVrOsSdkVersion.isAtOrAbove()` work on both sides of v207.
 
 ## Required Manifest Entries
 
 At minimum, a Horizon OS-targeted app must include:
 
 ```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
-    <!-- Target Meta Quest devices -->
-    <meta-data
-        android:name="com.oculus.supportedDevices"
-        android:value="quest2|questpro|quest3|quest3s" />
-
-    <!-- Indicate this is a 2D panel app (not immersive VR) -->
-    <meta-data
-        android:name="com.oculus.application_type"
-        android:value="panel" />
+<!-- installLocation="auto" is required for Store upload -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:installLocation="auto">
 
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.MyApp">
+
+        <!-- Target Meta VR devices -->
+        <meta-data
+            android:name="com.oculus.supportedDevices"
+            android:value="quest2|questpro|quest3|quest3s|vrglasses" />
 
         <activity
             android:name=".MainActivity"
@@ -166,11 +172,13 @@ Ported 2D apps often carry permissions inherited from their original Android bui
 **Before Submitting:**
 
 1. Audit your `AndroidManifest.xml`, including merged manifests from all libraries and build plugins
-2. Check the prohibited permissions list: https://developers.meta.com/horizon/resources/permissions-prohibited/
-3. Check the review-required permissions list: https://developers.meta.com/horizon/resources/permissions-review-required/
+2. Check the prohibited permissions list: https://developers.meta.com/vr/resources/permissions-prohibited/
+3. Check the review-required permissions list: https://developers.meta.com/vr/resources/permissions-review-required/
 4. Guard optional hardware features with their Android `hasSystemFeature()` constants and remove the corresponding `<uses-permission>` entries if the feature is not needed on Meta VR devices
 
 > **Warning — Third-party libraries and SDKs**: Android library dependencies frequently add permissions to the merged manifest without any declaration in your own AndroidManifest.xml. Always inspect the final merged manifest before submission.
+
+**Eye tracking:** a 2D app must not request `com.oculus.permission.EYE_TRACKING` or `horizonos.permission.EYE_TRACKING`; either fails the Look and Pinch launch review. A hybrid app may declare `horizonos.permission.EYE_TRACKING` but must not request it until its immersive activity launches.
 
 To see every permission in your release APK:
 
@@ -178,57 +186,22 @@ To see every permission in your release APK:
 aapt dump permissions your-app.apk
 ```
 
+## Look and Pinch Launch Requirements
+
+The example manifests list `vrglasses` (Meta VR Glasses, where Look and Pinch is the default input) in `com.oculus.supportedDevices`, as the Meta VR docs do. Before you submit, verify that the app meets all four [launch requirements](https://developers.meta.com/vr/documentation/android-apps/gaze-and-hands/):
+
+| Requirement | What it means |
+|---|---|
+| No gaze permissions | Neither eye tracking permission is requested |
+| Proper UI understanding | Interactive elements use standard click semantics, so the system can highlight them |
+| 48dp minimum targets | Every interactive element is at least 48dp |
+| No hover-dependent flows | Nothing appears only on hover |
+
 ## Entitlement Check
 
-Apps distributed through the paid Horizon Store must verify user entitlement within 10 seconds of launch. Missing this check causes automatic store rejection.
+The published Kotlin Horizon Platform SDK has no entitlement-check API (the `hz-platform-sdk` skill states which release it targets). Store apps still need an entitlement check (https://developers.meta.com/vr/documentation/android-apps/ps-requirements); the documented path without a client API is the server-to-server `verify_entitlement` call (https://developers.meta.com/vr/documentation/android-apps/ps-entitlement-check/#server-apis). When porting an app that already has an OVR entitlement check, do not drop it until its replacement is in place. Any call can fail with status code 3 (`EntitlementFailure`).
 
-Add the dependency in `app/build.gradle.kts`:
-
-```kotlin
-implementation("com.meta.horizon.platform.sdk:horizon-platform-sdk-entitlements-kotlin:<version>")
-```
-
-Check the latest version at [Maven Central](https://central.sonatype.com/search?namespace=com.meta.horizon.platform.sdk).
-
-Implement the check in your main Activity's `onCreate`:
-
-```kotlin
-import horizon.core.android.driver.coroutines.HorizonServiceConnection
-import horizon.platform.entitlements.Entitlements
-import horizon.platform.entitlements.EntitlementsException
-
-class MainActivity : AppCompatActivity() {
-    private val APPLICATION_ID = "<your-app-id>" // from Meta Horizon Developer Dashboard
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        HorizonServiceConnection.connect(APPLICATION_ID, applicationContext, lifecycleScope)
-
-        lifecycleScope.launch {
-            val entitlements = Entitlements()
-            try {
-                entitlements.getIsViewerEntitled()
-                // User is entitled — proceed with normal app flow
-            } catch (e: EntitlementsException) {
-                // Must inform the user why the app is closing before calling finish()
-                Toast.makeText(
-                    this@MainActivity,
-                    "This app must be purchased from the Horizon Store.",
-                    Toast.LENGTH_LONG
-                ).show()
-                finish()
-            }
-        }
-    }
-}
-```
-
-**Key requirements:**
-- Must be called within 10 seconds of app launch
-- Does not require internet connectivity
-- On failure: display an informative error before calling `finish()`
-- Requires HzOS v85+; handle status code 1003 (`ProviderOperationNotSupported`) on older OS
+Point the developer at the server-to-server call instead of writing a client-side check. Do not invent a Maven coordinate or write stand-in `horizon.platform.entitlements` classes.
 
 See the `hz-platform-sdk` skill for the full Horizon Platform SDK integration pattern, including IAP and other platform features.
 
@@ -248,7 +221,8 @@ Before submitting to the Horizon Store:
 3. **Privacy policy**: Required for all apps that collect user data
 4. **Content rating**: Complete the content rating questionnaire
 5. **Testing**: App must pass automated and manual review on target devices
-6. **Performance**: Must meet frame rate and memory benchmarks on the lowest supported device
-7. **Accessibility**: Recommended to support TalkBack and sufficient contrast ratios
+6. **Performance**: Should run at the specified refresh rates on the lowest supported device (VRC.Quest.Performance.1, Recommended for 2D apps)
+7. **Packaging**: `installLocation="auto"`, 64-bit native code (`arm64-v8a`), and an APK under 1 GB
+8. **Accessibility**: Recommended to support TalkBack and sufficient contrast ratios
 
-Submit via the [Meta Horizon Developer Dashboard](https://developer.meta.com/horizon/) after completing all requirements.
+Submit via the [Meta VR Developer Dashboard](https://developers.meta.com/vr/manage/) after completing all requirements.

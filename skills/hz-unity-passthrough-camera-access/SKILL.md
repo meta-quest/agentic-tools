@@ -1,7 +1,7 @@
 ---
 name: hz-unity-passthrough-camera-access
 license: Apache-2.0
-description: Meta Quest Passthrough Camera Access (PCA) for Unity — access the forward-facing RGB cameras on Quest 3 / Quest 3S to feed Computer Vision and Machine Learning pipelines. Use when capturing the passthrough camera image/texture, reading the camera pose and intrinsics, projecting camera pixels into world space via `PassthroughCameraAccess.ViewportPointToRay`, wiring camera frames into ML/CV models, or reasoning about resolution, permissions, vendor tags, and the pinhole/principal-point model. For projecting the image onto a flat world-space surface (frustum-slice quad / image-plane overlay) see references/principal-point-offset.md; for placing 2D ML detections as world-space 3D bounding boxes see references/detection-bounding-boxes.md. Skip if the user only wants to cast the user's POV (use the Media Projection API instead) or is doing screen-space-only overlays.
+description: "Accesses the Quest 3 and 3S passthrough RGB cameras in Unity on Meta VR and Horizon OS for computer vision and ML: frames, camera pose, intrinsics, permissions, and pixel-to-world rays. Use when feeding camera frames to a model or placing detections in 3D. Not for casting; use Media Projection."
 ---
 
 # Meta Quest Passthrough Camera Access (PCA)
@@ -10,7 +10,7 @@ Building on top of the [Android Camera2 API](https://developer.android.com/media
 Passthrough Camera Access provides access to the forward-facing RGB cameras on
 Quest 3 and Quest 3S for the purpose of supporting Computer Vision and Machine
 Learning. This API is distinct from the
-[Media Projection API](https://developers.meta.com/horizon/documentation/native/native-media-projection/),
+[Media Projection API](https://developers.meta.com/vr/documentation/native/native-media-projection/),
 which supports casting from the user's POV (including the UI) and should be used
 if your purpose is to represent what the user is seeing. Use the Passthrough
 Camera API to add application-specific computer-vision capabilities that extend
@@ -50,7 +50,7 @@ can be integrated with ML/CV pipelines. Common use cases:
 Camera Access on Meta VR devices is implemented on top of
 [Android's Camera2 API](https://developer.android.com/reference/android/hardware/camera2/package-summary)
 within Horizon OS. Starting from Horizon OS v74, Camera2 and its Unity
-extension are available on Meta VR headsets (Horizon OS v83 added an Unreal
+extension are available on Meta VR devices (Horizon OS v83 added an Unreal
 extension). On Quest 3 and Quest 3S developers have access to the left and right
 cameras on the face of the HMD.
 
@@ -71,9 +71,9 @@ The Android Camera2 API provides:
    smaller than what the user sees. The 1280×1280 resolution added in v83
    expands the vertical field of view, but still does not cover the entire
    passthrough view.
-4. Restrictions applied by a parent to restrict Teen and Youth accounts (e.g.
-   accessing the Passthrough Camera API) are not applied if the application is
-   installed through the Meta Quest Developer Hub.
+4. Validate camera access for every supported account age group through the
+   intended distribution path. A sideloaded development build does not establish
+   production permission behavior.
 
 ## Best Practices
 

@@ -1,7 +1,7 @@
 # Notifications API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-user-notifications/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-user-notifications/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -269,5 +269,5 @@ await QuestNotifications.WithAction(
 
 ## Useful Links
 
-- [Meta VR Notifications Documentation (Unity)](https://developers.meta.com/horizon/documentation/unity/ps-user-notifications/)
+- [Meta VR Notifications Documentation (Unity)](https://developers.meta.com/vr/documentation/unity/ps-user-notifications/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)

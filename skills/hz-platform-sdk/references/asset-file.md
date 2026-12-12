@@ -3,9 +3,9 @@
 | Field | Value |
 |-------|-------|
 | **Kotlin Package** | `horizon.platform.assetfile` |
-| **Documentation** | https://developers.meta.com/horizon/documentation/android-apps/ps-sdk-sample-assetfile |
-| **Minimum OS** | HzOS v85 |
-| **Maven Artifact** | `horizon-platform-sdk-asset-file-kotlin` |
+| **Documentation** | https://developers.meta.com/vr/documentation/android-apps/ps-sdk-sample-assetfile |
+| **Minimum OS** | HzOS v201 |
+| **Maven Coordinate** | `com.meta.horizon.platform.sdk:asset-file-kotlin` |
 
 > For initial setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
@@ -192,26 +192,29 @@ val result: AssetFileDeleteResult = assetFile.deleteByName("my-asset-file")
 
 #### Track Download Progress (Event)
 
-Use `downloadUpdate()` to subscribe to real-time download progress updates. This method returns a `Flow` and does not need to be called as a suspend function.
+Use `downloadUpdate()` to subscribe to real-time download progress updates. This method returns a `Flow` and does not need to be called as a suspend function. It only delivers events sent after collection starts and never completes, so bound any wait for completion with `withTimeoutOrNull`, then confirm with `statusById()`.
 
 ```kotlin
 import horizon.platform.assetfile.AssetFile
 import horizon.platform.assetfile.models.AssetFileDownloadUpdate
+import kotlinx.coroutines.flow.catch
 
 val assetFile = AssetFile()
 
-assetFile.downloadUpdate().collect { update: AssetFileDownloadUpdate ->
-    val assetId = update.assetId
-    val completed = update.bytesTransferred
-    val total = update.bytesTotal
-    val isComplete = update.completed
+assetFile.downloadUpdate()
+    .catch { e -> /* AssetFileException */ }
+    .collect { update: AssetFileDownloadUpdate ->
+        val assetId = update.assetId
+        val completed = update.bytesTransferred
+        val total = update.bytesTotal
+        val isComplete = update.completed
 
-    // Update your UI with download progress
-    val progressPercent = if (total > 0u) (completed * 100 / total.toLong()) else 0
-}
+        // Update your UI with download progress
+        val progressPercent = if (total > 0u) (completed * 100 / total.toLong()).toInt() else 0
+    }
 ```
 
-**Note:** `completed == true` means the file is downloaded but may not yet be installed. After completion, call `statusById()` and poll until `downloadStatus` changes from `"available"` to `"installed"`.
+**Note:** `completed == true` means the file is downloaded but may not yet be installed. After completion, call `statusById()` and poll with a deadline (e.g. `withTimeoutOrNull`) until `downloadStatus` is `"installed"`.
 
 ## Data Types
 
@@ -269,11 +272,11 @@ assetFile.downloadUpdate().collect { update: AssetFileDownloadUpdate ->
 
 ## Error Handling
 
-All methods (except `downloadUpdate()` which returns a Flow) throw `AssetFileException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
+All suspend methods throw `AssetFileException` (extends `HzPlatformSdkException`) on failure; always wrap calls in try/catch. `downloadUpdate()` returns a cold `Flow` that throws `AssetFileException` out of `collect`; an uncaught throw in `viewModelScope`/`lifecycleScope` crashes the app, so add `.catch { }` before `collect` (or collect inside try/catch). Read the status code from `e.code` and compare it with `AssetFileStatusCode.<Name>.value`, or with the number for a code SDK 0.2.2 has no constant for.
 
 ### Package-Specific Status Codes (`AssetFileStatusCode`)
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+For common status codes, see [common-setup.md](common-setup.md).
 
 | Status Code | Value | Description | Recommended Action |
 |-------------|-------|-------------|---------------------|
@@ -314,34 +317,46 @@ import horizon.platform.assetfile.AssetFile
 import horizon.platform.assetfile.AssetFileException
 import horizon.platform.assetfile.models.AssetFileDownloadResult
 import horizon.platform.assetfile.models.AssetFileDownloadUpdate
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 suspend fun downloadAssetWithProgress(
     assetName: String,
     onProgress: (Int) -> Unit,
     onComplete: (String) -> Unit,
     onError: (String) -> Unit,
+    timeoutMillis: Long = 5 * 60 * 1000L,
 ) {
     val client = AssetFile()
 
     try {
         val result: AssetFileDownloadResult = client.downloadByName(assetName)
 
-        // Track download progress
-        client.downloadUpdate().collect { update: AssetFileDownloadUpdate ->
-            if (update.assetId == result.assetId) {
-                val progress = if (update.bytesTotal > 0u) {
-                    (update.bytesTransferred * 100 / update.bytesTotal.toLong()).toInt()
-                } else {
-                    0
+        // Progress only: downloadUpdate() misses events sent before collection starts and never completes, so bound the wait
+        withTimeoutOrNull(timeoutMillis) {
+            client.downloadUpdate()
+                .filter { it.assetId == result.assetId }
+                .first { update: AssetFileDownloadUpdate ->
+                    val progress = if (update.bytesTotal > 0u) {
+                        (update.bytesTransferred * 100 / update.bytesTotal.toLong()).toInt()
+                    } else {
+                        0
+                    }
+                    onProgress(progress)
+                    update.completed
                 }
-                onProgress(progress)
-
-                if (update.completed) {
-                    onComplete(result.filepath)
-                    return@collect
-                }
-            }
+        }
+        // completed means downloaded, not installed: after a completion or a timeout, poll under a deadline
+        val installed = withTimeoutOrNull(30_000L) {
+            while (client.statusById(result.assetId).downloadStatus != "installed") delay(1000)
+            true
+        } ?: false
+        if (installed) {
+            onComplete(result.filepath)
+        } else {
+            onError("Timed out waiting for install")
         }
 
     } catch (e: AssetFileException) {
@@ -357,6 +372,7 @@ Manage assets with proper error handling for common failure scenarios.
 ```kotlin
 import horizon.platform.assetfile.AssetFile
 import horizon.platform.assetfile.AssetFileException
+import horizon.platform.assetfile.enums.AssetFileStatusCode
 import horizon.platform.assetfile.models.AssetDetails
 
 sealed class AssetResult<out T> {
@@ -374,9 +390,9 @@ class AssetFileManager {
             AssetResult.Success(details)
         } catch (e: AssetFileException) {
             when {
-                e.message?.contains("2001") == true ->
+                e.code == AssetFileStatusCode.InvalidRequestFormat.value ->
                     AssetResult.NotFound(assetId)
-                e.message?.contains("2002") == true ->
+                e.code == AssetFileStatusCode.NotEntitled.value ->
                     AssetResult.NotFound(assetId)
                 else ->
                     AssetResult.Error(e.message ?: "Unknown error")
@@ -390,7 +406,7 @@ class AssetFileManager {
             AssetResult.Success(result.filepath)
         } catch (e: AssetFileException) {
             when {
-                e.message?.contains("2003") == true ->
+                e.code == AssetFileStatusCode.DownloadFailed.value ->
                     AssetResult.Error("Download failed. Check network and retry.")
                 else ->
                     AssetResult.Error(e.message ?: "Unknown error")
@@ -404,7 +420,7 @@ class AssetFileManager {
             AssetResult.Success(result.success)
         } catch (e: AssetFileException) {
             when {
-                e.message?.contains("2004") == true ->
+                e.code == AssetFileStatusCode.DeleteFailed.value ->
                     AssetResult.Error("Delete failed. Asset may not be installed.")
                 else ->
                     AssetResult.Error(e.message ?: "Unknown error")
@@ -423,6 +439,7 @@ import horizon.platform.assetfile.AssetFile
 import horizon.platform.assetfile.models.AssetDetails
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 data class AssetFileUiState(
@@ -440,26 +457,28 @@ class AssetFileViewModel : ViewModel() {
     init {
         // Start collecting download updates
         viewModelScope.launch {
-            client.downloadUpdate().collect { update ->
-                val progress = if (update.bytesTotal > 0u) {
-                    (update.bytesTransferred * 100 / update.bytesTotal.toLong()).toInt()
-                } else {
-                    0
-                }
+            client.downloadUpdate()
+                .catch { e -> _uiState.value = _uiState.value.copy(error = e.message) }
+                .collect { update ->
+                    val progress = if (update.bytesTotal > 0u) {
+                        (update.bytesTransferred * 100 / update.bytesTotal.toLong()).toInt()
+                    } else {
+                        0
+                    }
 
-                if (update.completed) {
-                    // Remove from progress tracking and refresh asset list
-                    _uiState.value = _uiState.value.copy(
-                        downloadProgress = _uiState.value.downloadProgress - update.assetId,
-                    )
-                    fetchAssets()
-                } else {
-                    _uiState.value = _uiState.value.copy(
-                        downloadProgress = _uiState.value.downloadProgress +
-                            (update.assetId to progress),
-                    )
+                    if (update.completed) {
+                        // Remove from progress tracking and refresh asset list
+                        _uiState.value = _uiState.value.copy(
+                            downloadProgress = _uiState.value.downloadProgress - update.assetId,
+                        )
+                        fetchAssets()
+                    } else {
+                        _uiState.value = _uiState.value.copy(
+                            downloadProgress = _uiState.value.downloadProgress +
+                                (update.assetId to progress),
+                        )
+                    }
                 }
-            }
         }
     }
 
@@ -531,36 +550,42 @@ class AssetFileViewModel : ViewModel() {
 
 ### Example 5: Batch Download with Completion Polling
 
-Download multiple assets at once and poll for installation completion.
+Download multiple assets at once and poll for installation completion, giving up at a deadline.
 
 ```kotlin
 import horizon.platform.assetfile.AssetFile
 import horizon.platform.assetfile.AssetFileException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
-suspend fun batchDownloadAndWaitForInstall(assetNames: List<String>): Boolean {
+suspend fun batchDownloadAndWaitForInstall(
+    assetNames: List<String>,
+    timeoutMillis: Long = 5 * 60 * 1000L,
+): Boolean {
     val client = AssetFile()
 
     try {
+        // AssetDetails has no name field, so resolve each name to its asset ID up front
+        val assetIds = assetNames.map { client.statusByName(it).assetId }.toSet()
+
         // Initiate batch download
         val sessionId = client.downloadByNameList(assetNames)
         if (sessionId == -1) {
             return false // Batch download initiation failed
         }
 
-        // Poll until all assets are installed
-        var allInstalled = false
-        while (!allInstalled) {
-            delay(2000) // Poll every 2 seconds
-            val assets = client.getList()
-            allInstalled = assetNames.all { name ->
-                assets.any { asset ->
-                    asset.filepath.contains(name) && asset.downloadStatus == "installed"
-                }
+        // Poll every 2 seconds until all assets are installed; null means the deadline passed
+        return withTimeoutOrNull(timeoutMillis) {
+            while (true) {
+                delay(2000)
+                val installedIds = client.getList()
+                    .filter { it.downloadStatus == "installed" }
+                    .map { it.assetId }
+                    .toSet()
+                if (installedIds.containsAll(assetIds)) break
             }
-        }
-
-        return true
+            true
+        } ?: false
 
     } catch (e: AssetFileException) {
         return false
@@ -570,9 +595,9 @@ suspend fun batchDownloadAndWaitForInstall(assetNames: List<String>): Boolean {
 
 ## Important Notes
 
-1. **`downloadUpdate()` returns a `Flow`** -- unlike other methods, `downloadUpdate()` is not a suspend function. It returns a `Flow<AssetFileDownloadUpdate>` that emits progress updates for all active downloads. Collect it in a coroutine scope to receive updates.
+1. **`downloadUpdate()` returns a `Flow`** -- unlike other methods, `downloadUpdate()` is not a suspend function. It returns a `Flow<AssetFileDownloadUpdate>` that emits progress updates for all active downloads. Collect it in a coroutine scope to receive updates; collection throws `AssetFileException` on an error message, so add `.catch { }` before `collect`. It only delivers events sent after collection starts and never completes, so bound any wait for completion with `withTimeoutOrNull`, then confirm with `statusById()`.
 
-2. **`completed` does not mean installed** -- when `AssetFileDownloadUpdate.completed` is `true`, the file has been downloaded but may not yet be installed. After receiving a completion event, call `statusById()` and poll until `downloadStatus` changes from `"available"` to `"installed"`.
+2. **`completed` does not mean installed** -- when `AssetFileDownloadUpdate.completed` is `true`, the file has been downloaded but may not yet be installed. After receiving a completion event, call `statusById()` and poll with a deadline (e.g. `withTimeoutOrNull`) until `downloadStatus` is `"installed"`.
 
 3. **Batch downloads are all-or-nothing** -- `downloadByIdList()` and `downloadByNameList()` download all specified assets as a batch. All assets must succeed or fail together. They return a session ID (`Int`) for tracking, or `-1` on failure.
 
@@ -582,4 +607,4 @@ suspend fun batchDownloadAndWaitForInstall(assetNames: List<String>): Boolean {
 
 6. **IAP status checking** -- check `AssetDetails.iapStatus` before downloading paid assets. Assets with `"not-entitled"` IAP status require the user to purchase them first through the in-app purchase flow.
 
-7. **Requires HzOS v85+** -- all Asset File API methods require HzOS v85 or later. On older OS versions, they return status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+7. **Requires HzOS v201+** -- all Asset File API methods require HzOS v201 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.

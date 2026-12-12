@@ -3,7 +3,7 @@
 Search for and fetch the current official guide with `metavr`. If the search
 does not return it, record the gap and use the canonical page:
 
-- [Migrating from OVRSceneManager to MRUK](https://developers.meta.com/horizon/documentation/unity/unity-scene-migrate-mruk)
+- [Migrating from OVRSceneManager to MRUK](https://developers.meta.com/vr/documentation/unity/unity-scene-migrate-mruk)
 
 Then verify the target package API and apply the migration checks below.
 
@@ -59,13 +59,13 @@ A bare `AddComponent<MRUK>()` establishes the singleton but does not reproduce t
 
 ## Permissions and device behavior
 
-Preserve the scene-use declaration and runtime permission flow. A successful Unity import or Horizon Link session can mask missing Android permission or scene-capture behavior. Test the no-scene-data path, permission denial/grant, capture prompt, room load, global-mesh creation, and fallback on a headset.
+Preserve the scene-use declaration and runtime permission flow. A successful Unity import or Horizon Link session can mask missing Android permission or scene-capture behavior. Test the no-scene-data path, permission denial/grant, capture prompt, room load, global-mesh creation, and fallback on a device.
 
 Declared and granted are separate states. When the project loads manually rather than using MRUK startup loading, ensure permission is granted before `LoadSceneFromDevice`. Confirm the built Android manifest and the runtime grant independently.
 
 ## Horizon Link and device constraints
 
-An editor or Horizon Link path may deliberately select static scene data and never exercise MRUK. Log which source actually ran. Room capture and global-mesh behavior must be validated on a suitable standalone headset; Horizon Link success is not proof of either. Distinguish no captured rooms from a successful room load that contains no global mesh, since they require different remediation.
+An editor or Horizon Link path may deliberately select static scene data and never exercise MRUK. Log which source actually ran. Room capture and global-mesh behavior must be validated on a suitable standalone device; Horizon Link success is not proof of either. Distinguish no captured rooms from a successful room load that contains no global mesh, since they require different remediation.
 
 ## Serialized rewiring
 

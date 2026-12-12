@@ -15,7 +15,7 @@ Single-pass multiview (also called single-pass instanced) renders both eyes in a
 
 ### Code Considerations
 
-Custom shaders must support single-pass multiview:
+Custom shaders must support single-pass multiview. The example below is **URP only**: it uses the URP shader library. For Built-in shaders, check stereo instancing support using that pipeline’s shader includes; do not copy the URP include into a Built-in project.
 
 ```hlsl
 // In custom shaders, include the multiview macros:
@@ -54,11 +54,13 @@ FFR reduces the fragment shading resolution at the edges of each eye's view, whe
 
 | Level | Center | Edge Reduction | Use Case |
 |-------|--------|---------------|----------|
-| Off | Full | None | Only for benchmarking |
+| Off | Full | None | Text-heavy menus or other scenes with GPU headroom |
 | Low | Full | Slight | Minimal quality impact |
-| Medium | Full | Moderate | Good default |
-| High | Full | Aggressive | Recommended for Meta VR |
-| HighTop | Full | Maximum | Maximum GPU savings |
+| Medium | Full | Moderate | Starting point for profiling |
+| High | Full | Aggressive | GPU-bound scenes where edge quality remains acceptable |
+| HighTop | Full | Same as High | On Quest, `OVRManager.foveatedRenderingLevel` maps HighTop to High through both the Unity OpenXR and OVRPlugin paths |
+
+Check GPU frame time and peripheral image quality on the device. If you vary the level, change it at scene or menu transitions rather than frequently within the same scene.
 
 ### How to Enable
 
@@ -81,7 +83,7 @@ public class FFRController : MonoBehaviour
 
 ### Dynamic FFR
 
-When `useDynamicFoveatedRendering` is enabled, the system automatically increases FFR level when GPU utilization is high and decreases it when there is headroom. This provides the best balance of quality and performance without manual tuning.
+When `useDynamicFoveatedRendering` is enabled, the system adjusts the level with GPU utilization, up to the configured level. Choose that maximum by profiling the scene.
 
 ## Application SpaceWarp (AppSW)
 
@@ -100,6 +102,8 @@ Application SpaceWarp halves the frame rate requirement by generating intermedia
 - Applications requiring precise per-frame input response
 
 ### How to Enable
+
+Set **Vulkan** as the only Android graphics API and enable the XR plug-in's Space Warp feature. Follow the [Unity Application SpaceWarp setup](https://developers.meta.com/horizon/documentation/unity/unity-asw/) for your Unity and render pipeline versions before enabling it at runtime.
 
 ```csharp
 // Enable Application SpaceWarp
@@ -125,15 +129,20 @@ Dynamic resolution automatically adjusts the render target resolution to maintai
 
 ### How to Enable
 
-```csharp
-// Enable in script
-OVRManager.eyeResolutionScale = 1.0f;  // Start at full resolution
-OVRManager.minDynamicResolutionScale = 0.7f;
-OVRManager.maxDynamicResolutionScale = 1.2f;
+For startup, enable **Dynamic Resolution** and set the scale bounds on the rig’s `OVRManager` in the Inspector. On supported Android XR configurations, startup allocates the eye textures at the maximum scale and sets the active URP asset’s render scale when using URP. Higher maximum scales can use more memory. To enable viewport scaling at runtime without reallocating the eye textures, wait until the manager initializes:
 
-// Or use Unity's built-in dynamic resolution
-ScalableBufferManager.ResizeBuffers(0.8f, 0.8f); // 80% resolution
+```csharp
+var manager = OVRManager.instance;
+if (manager != null)
+{
+    manager.minDynamicResolutionScale = 0.7f;
+    manager.enableDynamicResolution = true;
+}
 ```
+
+The property-only path scales the viewport within the existing eye-texture allocation. Setting `maxDynamicResolutionScale` alone does not cap the viewport below that allocation.
+
+> With Meta XR Core SDK v209 or later on a supported Android XR configuration, set `manager.maxDynamicResolutionScale` to the desired allocation scale and call `manager.EnableDynamicResolution(reallocateToMaxRes: true)`. This sets `XRSettings.eyeTextureResolutionScale` and, when URP is active, the active `UniversalRenderPipelineAsset.renderScale` to that scale. A larger allocation can increase memory use.
 
 Combine with FFR for maximum GPU flexibility — FFR reduces edges while dynamic resolution adjusts overall pixel count.
 
@@ -184,7 +193,7 @@ overlay.textures = new Texture[] { uiRenderTexture };
 | Multi-threaded rendering | Yes | Limited |
 | Compute shaders | Full support | Limited |
 | Memory management | Explicit (better control) | Driver-managed |
-| AppSW support | Yes | Yes |
+| Unity AppSW support | Yes, with AppSW setup | No |
 | Recommendation | Primary | Fallback only |
 
 ### How to Configure
@@ -246,7 +255,7 @@ Post-processing:
 | URP/Simple Lit | Low | Most game objects, Blinn-Phong lighting |
 | URP/Lit | Medium | Hero objects, characters needing PBR |
 | URP/Baked Lit | Low | Lightmapped objects with no dynamic lighting |
-| Standard (Built-in) | High | NEVER use on Meta VR |
+| Standard (Built-in) | High | Prefer a compatible mobile shader in Built-in projects |
 | Custom | Varies | Optimize for mobile ALU budget |
 
 ### Custom Shader Best Practices
@@ -290,7 +299,7 @@ Meta VR uses a tile-based GPU architecture (Qualcomm Adreno). MSAA resolves with
 
 ### Configuration
 
-- Set MSAA to **4x** in the URP Asset
+- In URP, start with **4x** MSAA in the URP Asset. In Built-in projects, check anti-aliasing for the active quality level rather than looking for a URP Asset. On Android with Built-in, Vulkan, multiview, and per-eye cameras, keep MSAA off if retaining that combination; the Project Setup Tool’s required per-eye-camera fix takes precedence over the usual MSAA recommendation.
 - Do NOT use post-process anti-aliasing (FXAA, SMAA, TAA) — they require additional full-screen passes
 - If 4x MSAA is too expensive, use 2x as a fallback
 - Ensure render textures used for off-screen rendering also have MSAA if they feed into the main view

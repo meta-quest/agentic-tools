@@ -45,7 +45,7 @@ The recommended way to obtain the XR Simulator:
 
 ### Direct Download from Developer Portal
 
-1. Visit the Meta VR developer downloads page at `https://developer.meta.com/downloads/`.
+1. Visit the Meta VR developer downloads page at `https://developers.meta.com/vr/downloads/`.
 2. Find the XR Simulator package under the Tools section.
 3. Download the installer for your platform.
 
@@ -73,7 +73,7 @@ The recommended way to obtain the XR Simulator:
 
 After installation, confirm the simulator is available:
 
-- Check that the XR Simulator runtime appears in your engine's XR runtime list (see engine-specific setup below).
+- Check runtime activation using the engine-specific setup below.
 - On Windows, check the registry or OpenXR runtime configuration for the Meta XR Simulator entry.
 - Run the simulator standalone executable to confirm it launches without errors.
 
@@ -81,35 +81,75 @@ After installation, confirm the simulator is available:
 
 ### Prerequisites
 
-- Unity 2021.3 LTS or later (2022.3 LTS recommended)
-- Meta XR SDK packages installed via Unity Package Manager
+- A Unity Editor on Windows or Apple Silicon macOS that is compatible with your
+  selected XR plugin and, for Editor activation, your installed Meta XR Core SDK.
+  Check the package requirements in Unity Package Manager.
+- **Editor activation:** Use a Meta XR Core SDK release that provides the
+  **Meta XR Simulator** controls. Use the Unity OpenXR Plugin (v1.13.0 or later
+  on macOS), or the Oculus XR Plugin on Windows.
+- **System-wide activation:** Use the Unity OpenXR Plugin (v1.13.0 or later on
+  macOS) and the Meta VR CLI. Changing the system runtime requires
+  administrator rights on Windows and macOS. This route does not require Core SDK.
 
 ### Steps
 
-1. **Install Meta XR SDK packages**. In Unity, open Window > Package Manager. Add the following packages from the Meta XR SDK:
-   - `com.meta.xr.sdk.core` (required)
-   - `com.meta.xr.sdk.interaction` (recommended for interaction testing)
-   - `com.meta.xr.simulator` (required for simulator support)
+1. **Install the standalone Meta XR Simulator** for Windows or Apple Silicon
+   macOS. Do not add `com.meta.xr.simulator` to the Unity project. Remove that
+   legacy package in Package Manager if the project still contains it.
+2. **Keep the intended XR loader enabled** for PC/Standalone in XR Plug-in Management.
+3. **Select the simulator runtime**:
+   - **Editor activation:** Look for **Meta XR Simulator** under **Window** >
+     **Meta**, or under the top-level **Meta** menu in older Core SDK releases.
+     **Status** opens a modal dialog; use it only interactively and close it before
+     continuing. Do not invoke **Status** from automation. For Core SDK releases
+     that use `XR_SELECTED_RUNTIME_JSON`, a non-modal check can compare that
+     variable in the Unity Editor process with the installed simulator manifest
+     selected by Core SDK. A shell's environment or the Windows registry does not
+     tell you the Editor's selection. If you cannot verify it, leave it unchanged.
+     Record the initial selection. If the simulator is already selected, leave it
+     selected. Otherwise choose **Activate**, check the Unity Console, and confirm
+     the selection again. This selects the runtime for the Editor only.
+   - **System-wide activation:** Before activation on Windows, read and note the
+     machine's 64-bit `ActiveRuntime` manifest path:
 
-2. **Configure XR Plug-in Management**. Open Edit > Project Settings > XR Plug-in Management. Under the PC/Standalone tab, enable "Meta XR" or "Meta XR Simulator" as the active runtime.
+     ```powershell
+     reg query "HKLM\SOFTWARE\Khronos\OpenXR\1" /v ActiveRuntime /reg:64
+     ```
 
-3. **Set simulator preferences**. Open Edit > Project Settings > Meta XR. Configure the simulator settings:
-   - Select the synthetic environment (room layout).
-   - Choose input mode (controllers or hands).
-   - Enable or disable passthrough simulation.
-
-4. **Test**. Enter Play Mode. The scene should launch in the XR Simulator window instead of requiring a connected headset.
-
-### Troubleshooting Unity
-
-- If the simulator does not appear in XR Plug-in Management, ensure the `com.meta.xr.simulator` package is installed.
-- If Play Mode still tries to connect to a headset, verify no other OpenXR runtime is set as active.
-- Check the Unity Console for XR Simulator initialization messages.
+     If it already points to an installed Meta XR Simulator manifest, leave it selected.
+     If no runtime is set or you cannot identify the current runtime, stop before
+     switching. Use Editor activation if available. Without a known prior runtime,
+     the Windows deactivation script may restore a stale `PreviousActiveRuntime`
+     value instead of restoring the original state. If you confirmed a different
+     runtime, run `metavr xrsim runtime activate` and recheck `ActiveRuntime` to
+     verify the switch. On macOS, leave the simulator selected if it is already active;
+     otherwise run `metavr xrsim runtime activate`.
+     Follow `hz-xr-simulator-control` for frontend and administrator requirements.
+4. Enter Play mode. If the simulator does not show the app, confirm the intended
+   XR loader is enabled. For Editor activation, recheck the selection as in step 3.
+   Where the simulator frontend is available, select a synthetic environment there.
+5. Exit Play mode. Undo only the change you made:
+   - **Editor activation:** Choose **Deactivate** in the same submenu only if
+     your checks showed the simulator was inactive before setup, this setup
+     activated it, and it is still active. Leave a pre-existing Editor selection alone.
+   - **System-wide activation:** On Windows, do not use `changed` to decide:
+     `changed: true` does not verify the registry state. Run
+     `metavr xrsim runtime deactivate` only if the before-and-after checks show
+     that this setup switched to Meta XR Simulator and `ActiveRuntime` still points
+     to that same manifest. After deactivation, re-run the read-only `reg query`
+     from step 3. Confirm that the original manifest path is back. A different,
+     missing, or unreadable value means restoration is unverified. Report what you found and
+     stop. Do not edit the registry.
+     On macOS, deactivate only if activation changed the runtime; leave it alone
+     if activation reported `changed: false`.
+     Use your own terminal if administrator approval is required; the Editor's
+     **Deactivate** menu does not undo a system-wide switch.
 
 ## Unreal Engine Setup
 
 ### Prerequisites
 
+- Windows for the Meta XR Plugin's Unreal editor integration
 - Unreal Engine 5.2 or later (5.3+ recommended)
 - Meta XR Plugin installed and enabled
 
@@ -117,15 +157,20 @@ After installation, confirm the simulator is available:
 
 1. **Install Meta XR Plugin**. In Unreal, open Edit > Plugins. Search for "Meta XR" and enable the plugin. Restart the editor if prompted.
 
-2. **Enable XR Simulator**. Open Edit > Project Settings > Plugins > Meta XR. Locate the XR Simulator section and enable it.
-
-3. **Configure the synthetic environment**. In the same settings panel, select the room configuration and input mode.
-
-4. **Launch in simulator**. Use Play In Editor (PIE) with VR Preview. The simulator intercepts the OpenXR calls and renders the scene in the simulator window.
+2. In **Project Settings** > **Plugins** > **Meta XR**, set **XR API** to
+   **Epic Native OpenXR**.
+3. In the main toolbar, open **Meta XR Runtime** and select **Meta XR Simulator**.
+   If the dropdown is named **Meta XR Simulator**, enable its toggle instead.
+   If the editor asks to restart, choose **OK** in that dialog. Manually
+   restarting the editor is not a substitute for accepting the dialog.
+4. Select **VR Preview**. The editor selection applies to this editor process,
+   not the system-wide OpenXR runtime. Where the simulator frontend is
+   available, select a synthetic environment there.
 
 ### Troubleshooting Unreal
 
-- If VR Preview launches with a black screen, confirm the Meta XR Plugin is set as the active OpenXR runtime.
+- If VR Preview launches with a black screen, confirm **Epic Native OpenXR**
+  is selected and the toolbar dropdown has **Meta XR Simulator** checked.
 - If controller input does not register, check the input mapping configuration in the simulator settings.
 - Review the Output Log for Meta XR Simulator messages during startup.
 

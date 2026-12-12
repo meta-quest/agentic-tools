@@ -1,10 +1,10 @@
 ---
 name: hz-psdk-integration
 license: Apache-2.0
-description: "Guides interactive Horizon Platform SDK (PSDK) integration for Meta VR and Horizon OS Android/Kotlin apps — analyzes the codebase, recommends public platform features, plans the integration, and validates on device. Use for workflow guidance; use hz-platform-sdk for the detailed API reference. Build paths: Standard Android and Meta Spatial SDK; use hz-quest-verify-first if the path is unclear."
+description: "Guides an interactive Horizon Platform SDK integration for Meta VR and Horizon OS Android/Kotlin apps. Use when adding IAP, achievements, or other platform features end to end. API details: hz-platform-sdk."
 metadata:
   interactive: "true"
-allowed-tools: Read, Glob, Grep, Bash(metavr:*), Bash(hzdb:*), Bash(./gradlew:*), Bash(gradlew.bat:*), Bash(./gradlew.bat:*), Write, Edit
+allowed-tools: Read, Glob, Grep, Bash(metavr:*), Bash(./gradlew:*), Bash(gradlew.bat:*), Bash(./gradlew.bat:*), Write, Edit
 ---
 
 # PSDK Feature Integration Wizard
@@ -38,7 +38,7 @@ Only the stop-and-ask points, and only into *recorded* outcomes:
 | Step 4 — feature selection | Take from the prompt; missing → `BLOCKED`. Do not choose the features for the harness. |
 | Step 5.1 — parameters + confirmation | Take from the prompt. Parameter with a documented default → use it and record `auto_decision`. Parameter with no documented default → `BLOCKED`. Still produce the confirmation summary; record it instead of awaiting it. |
 | Step 5.2 — plan approval | Record the plan as approved, naming the plan file that was approved. Any row in that plan's Open Questions table still `OPEN` → `BLOCKED`: an OPEN question is the plan saying it is not ready to be implemented. |
-| Step 5.4 — on-device behavior | Use the headless branch already documented in that step. `hzdb` is the half of it you can invoke — MQDH is a desktop application and is not in `allowed-tools` — so if the expected outcome cannot be asserted through `hzdb` → `BLOCKED: unverified`. A clean build or launch is not a substitute. |
+| Step 5.4 — on-device behavior | Use the headless branch already documented in that step. `metavr` is the half of it you can invoke — MQDH is a desktop application and is not in `allowed-tools` — so if the expected outcome cannot be asserted through `metavr` → `BLOCKED: unverified`. A clean build or launch is not a substitute. |
 | Step 5.6 — per-feature completion | Record the checklist instead of awaiting confirmation. Any unchecked item → `BLOCKED`. |
 
 A **documented default** is a value this skill itself states as the default — in the step's own text or in that feature's `references/<feature>.md`. A value that is merely conventional, idiomatic, or inferable from the app under integration is not documented; using one is the guess Rule 3 forbids, so that parameter is `BLOCKED`.
@@ -82,13 +82,14 @@ types, status codes, and feature-specific examples.
 Before advising on any specific PSDK feature, read the relevant reference files from this skill's `references/` directory:
 - `common-setup.md` — shared setup, initialization, status codes (ALWAYS read first)
 - `<feature>.md` — per-feature API reference (e.g., `leaderboards.md`, `iap.md`)
-- `data-use-checkup.md` — read when the question is **access**, not usage: which grants gate which APIs, and why a call can succeed while returning wrong data
-- **Group Presence spans three files** — read all three when integrating it: `group-presence.md` (core presence), `group-presence-invites.md` (invites / roster / rejoin panels + events), and `group-presence-errors.md` (status codes).
+- `data-use-checkup.md` — read in Step 5.1 for the grants a feature needs, and when the question is **access**: which grants gate which APIs, and why a call can succeed while returning wrong data
+- **Group Presence spans three files** — read all three when integrating it: `group-presence.md` (core presence), `group-presence-invites.md` (invites, the invite panel and error dialog + events), and `group-presence-errors.md` (status codes).
+- `rich-presence.md` — Rich Presence: do not use. Read it when the app already calls `RichPresence`.
 
 ## Prerequisites
 
 - **metavr** (Meta VR CLI) — invoke via `metavr <args>` (published as the npm package `metavr`; if `metavr` is not on PATH, run `npx -y metavr <args>`)
-- A Meta VR developer account: https://developer.meta.com/
+- A Meta VR developer account: https://developers.meta.com/vr/manage/
 - An Android project with Gradle build system
 
 ---
@@ -97,18 +98,19 @@ Before advising on any specific PSDK feature, read the relevant reference files 
 
 Read this before you start. These are the most common ways a PSDK integration goes wrong — DON'T use the left-hand pattern, USE the right-hand one.
 
-- **DON'T** use the legacy `com.oculus.platform.*` (OVRPlatform / `ovr_platform_sdk`) surface — **USE** the `horizon.platform.*` clients with `HorizonServiceConnection.connect(appId, context, scope)`. **WHY** `com.oculus.platform.*` is the old Quest SDK; new PSDK apps use the `horizon.platform.*` surface.
-- **DON'T** use OVR Rooms / Matchmaking or a `roomId` for multiplayer — **USE** `GroupPresence.set(GroupPresenceOptions(lobbySessionId = …, matchSessionId = …))`. **WHY** the room model is replaced by lobby-session (squad/party) + match-session (game instance) presence; `GroupPresenceOptions` has no `roomId`.
-- **DON'T** call the `@Deprecated` `RichPresence.set()` / `clear()` / `getDestinations()` — **USE** the `GroupPresence` equivalents. **WHY** these RichPresence methods are deprecated in favor of GroupPresence.
+- **DON'T** use the OVR Platform SDK — Java packages `com.meta.horizon.platform.ovr.*` (Maven `com.meta.horizon.platform.ovr:android-platform-sdk`, e.g. `Core`, `requests.*`) or legacy `com.oculus.platform.*` — **USE** the `horizon.platform.*` clients (Maven group `com.meta.horizon.platform.sdk`) with `HorizonServiceConnection.connect(appId, context, scope)`. **WHY** both are the older OVR request/callback surface; new PSDK apps use `horizon.platform.*`. Exception: keep an existing OVR entitlement check until the server-to-server `verify_entitlement` call replaces it.
+- **DON'T** use OVR Rooms / Matchmaking or a `roomId` for multiplayer — **USE** `GroupPresence.set(GroupPresenceOptions.builder().withLobbySessionId(…).withMatchSessionId(…).build())`. **WHY** the room model is replaced by lobby-session (squad/party) + match-session (game instance) presence; `GroupPresenceOptions` has no `roomId`.
+- **DON'T** use Rich Presence (`RichPresence.set()` / `clear()` / `getDestinations()`) — **USE** Group Presence (`GroupPresence.set(options)` / `clear()`). **WHY** `rich-presence-kotlin` is deprecated and every call fails (`references/rich-presence.md`).
 - **DON'T** call the `@Deprecated` `AssetFile.status(id)` / `downloadCancel(id)` — **USE** `AssetFile.statusById()` / `downloadCancelById()`. **WHY** the un-suffixed variants are deprecated in favor of the `*ById` forms.
 - **DON'T** instantiate internal `*Impl` / `*JSON` model classes (e.g. `GroupPresenceJoinIntentImpl`) — **USE** the returned model interface (`GroupPresenceJoinIntent`, etc.). **WHY** the `*Impl` / `*JSON` types are internal codegen/serialization types, not the public contract.
-- **DON'T** depend on `-internal` / `-partner` / `-development` artifact variants — **USE** the public Maven artifact `horizon-platform-sdk-<package>-kotlin`. **WHY** only the public surface is the supported external contract.
+- **DON'T** depend on any artifact variant other than the public one — **USE** only the public Maven coordinate from the package's reference file (`com.meta.horizon.platform.sdk:<kebab-case-package>-kotlin`). **WHY** only the public surface is the supported external contract.
 - **DON'T** hand-edit generated SDK client sources — **USE** the packaged AAR API as-is. **WHY** generated clients are overwritten by codegen.
 - **DON'T** call PSDK `suspend` methods on the main thread or outside a coroutine — **USE** `viewModelScope.launch { }` / `lifecycleScope.launch { }`. **WHY** nearly all SDK methods are `suspend` and need a coroutine scope.
-- **DON'T** call SDK methods without a try/catch — **USE** `try { … } catch (e: <Feature>Exception)` (each extends `HzPlatformSdkException`) and inspect `e.statusCode`. **WHY** every package throws its own exception and `statusCode` is the failure signal.
-- **DON'T** invoke platform APIs before `HorizonServiceConnection.connect()` completes — **USE** `connect(APP_ID, applicationContext, scope)` in `Application` / `Activity.onCreate` first. **WHY** premature calls return status code `2` (NotInitialized).
-- **DON'T** enter feature flows before checking entitlement — **USE** `Entitlements().getIsViewerEntitled()` within ~10s of launch and gate features on success. **WHY** early / un-entitled calls surface status code `3` (EntitlementFailure), and store compliance requires the check.
-- **DON'T** update multiple group-presence fields with individual setters — **USE** a single `GroupPresence.set(GroupPresenceOptions(...))`. **WHY** individual setters can leave presence inconsistent between calls; `set()` updates atomically.
+- **DON'T** call SDK methods without a try/catch — **USE** `try { … } catch (e: <Feature>Exception)` (each extends `HzPlatformSdkException`) and inspect `e.code`; on an event `Flow`, add `.catch { }` before `collect`, and wrap any suspend call made inside the `collect { }` lambda in its own try/catch (`.catch { }` covers only upstream). **WHY** every package throws its own exception and `code` is the failure signal; an event `Flow` throws it out of `collect`, and an uncaught throw in `viewModelScope` / `lifecycleScope` crashes the app.
+- **DON'T** catch `<Feature>Exception` around a paged call (one that takes a `CoroutineScope` and returns `PagedResults`, e.g. `Leaderboards.getEntries()`) — **USE** `catch (e: PageFetchException)` and read `(e.cause as? <Feature>Exception)?.code`; fetch pages as `references/common-setup.md` (Paged Results) shows — a `limit` is entries per page, so bounded reads take the first page and `collectAll()` walks the whole result. **WHY** paged fetch failures are wrapped in `PageFetchException`, so a package-exception catch never fires.
+- **DON'T** create a client or invoke platform APIs before `HorizonServiceConnection.connect()` has run — **USE** `connect(APP_ID, applicationContext, scope)` in `Application` / `Activity.onCreate` first. **WHY** a client constructor reads `HorizonServiceConnection.instance`, which throws `HzPlatformNotInitializedException` (a `RuntimeException`, not a `<Feature>Exception`) until `connect()` has run.
+- **DON'T** call `Entitlements().getIsViewerEntitled()` or add an `entitlements-kotlin` dependency — **USE** the server-to-server `verify_entitlement` call (keep an existing OVR entitlement check until it is replaced) and handle `<Feature>StatusCode.EntitlementFailure.value` on every call. **WHY** no client entitlement API in SDK 0.2.2; see [common-setup.md](references/common-setup.md).
+- **DON'T** update multiple group-presence fields with individual setters — **USE** a single `GroupPresence.set(GroupPresenceOptions.builder()…build())`. **WHY** `setDestination()`, `setLobbySession()`, `setMatchSession()` and `setDeeplinkMessageOverride()` are deprecated in favor of `set()`, which updates atomically; separate calls can leave presence inconsistent between them.
 
 ---
 
@@ -121,11 +123,11 @@ Present this to the user:
 >
 > | Category | Features |
 > |----------|----------|
-> | Identity & Social | Users, Entitlements, User Age Category |
+> | Identity & Social | Users, User Age Category |
 > | Engagement | Achievements, Leaderboards |
 > | Commerce | In-App Purchases (IAP) |
-> | Presence & Multiplayer | Group Presence, Rich Presence |
-> | Communication | Notifications, Push Notifications |
+> | Presence & Multiplayer | Group Presence |
+> | Communication | Notifications |
 > | Content & Media | Asset Files |
 > | App Lifecycle | Application, Application Lifecycle |
 > | Trust & Safety | Abuse Report, Consent, Device Application Integrity |
@@ -175,6 +177,7 @@ Explore the target codebase thoroughly. Inspect actual files — never claim und
 
 ### 2.4 Detect existing integrations
 - Any existing PSDK usage (`com.meta.horizon.platform.sdk`)
+- Existing OVR Platform SDK usage: imports of `com.meta.horizon.platform.ovr.` or `com.oculus.platform.`, or a `com.meta.horizon.platform.ovr:android-platform-sdk` dependency
 - Other SDK integrations (Firebase, Play Services, etc.)
 - Current feature set and where new features would hook in
 
@@ -196,6 +199,7 @@ Present a structured summary to the user with file paths cited:
 - **Entry point**: MyApplication.kt, MainActivity.kt
 - **Existing SDKs**: Firebase Analytics, OkHttp
 - **Existing PSDK**: None detected
+- **Existing OVR Platform SDK**: None detected (if found: <files/deps> → migrate per the OVR **DON'T** in Common Pitfalls, replacing them with `horizon.platform.*` clients)
 - **Connected devices**: Quest 3 (serial: ...)
 - **Key files inspected**: [list 5-10 files you actually read]
 ```
@@ -212,7 +216,7 @@ For each suggestion include:
 |---|---------|-------------|---------------------|------------|
 | 1 | Feature name | Reasoning based on their app | Where it hooks in | Low/Med/High |
 
-Always include **Entitlements** as a recommended baseline (required for most platform features).
+No entitlement API in SDK 0.2.2; see [common-setup.md](references/common-setup.md). Plan `EntitlementFailure` handling for every selected feature (see `references/architecture-patterns.md`).
 
 Read the relevant reference files before making recommendations so your advice is accurate.
 
@@ -236,16 +240,17 @@ Ask the user for each feature (only ask what applies):
 
 | Feature | Questions |
 |---------|-----------|
-| All features | App ID (numeric), validation method (Quest headset / XR Simulator), developer account set up? |
+| All features | App ID (numeric), validation method (Meta VR device / XR Simulator), developer account set up? |
 | Leaderboards | Leaderboard name(s), sort order, score format |
 | Achievements | Achievement name(s), type (simple/count/bitfield) |
 | IAP | Product SKU(s), consumable vs durable |
 | Group Presence | Destination API name(s), invite behavior |
-| Entitlements | When to check (startup only vs periodic), failure UX |
 | Users | Which user fields needed, friends list needed? |
 | Notifications | Notification types, action buttons |
 
-After collecting answers, present a confirmation summary and ask the user to confirm before proceeding.
+**Data Use Checkup approvals:** identify the user data and platform features this feature will use, including calls whose results contain user objects (user IDs, profile fields, and the users' lobby and match session IDs), and check them against `references/data-use-checkup.md`. Tell the user to request the needed approvals on their app's Data Use Checkup page in the Developer Dashboard, with `<APP_ID>` replaced by the App ID they gave: `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`, and point them to the current requirements in the [Data Use Checkup guide](https://developers.meta.com/vr/resources/publish-data-use/).
+
+After collecting answers, present a confirmation summary, including the grants to request, and ask the user to confirm before proceeding.
 
 **Wait for explicit confirmation before proceeding.**
 
@@ -259,6 +264,7 @@ Generate a plan file at `<project-root>/psdk/plan/<feature-slug>-integration.md`
 ## 1. Requirement Summary
 > What we're integrating and why.
 > **Complexity**: Simple | Complex
+> **DUC approvals to request**: each Data Use Checkup approval from Step 5.1, or "none known"
 
 ## 2. Open Questions
 | # | Question | Context | Assumption | Answer | Status |
@@ -288,20 +294,20 @@ Generate a plan file at `<project-root>/psdk/plan/<feature-slug>-integration.md`
 
 ### On-Device Validation (via metavr)
 > State the **specific, observable outcome** you expect for this feature *before* the run (e.g., "the leaderboard panel shows the top-10 entries"). A clean build/launch is NOT validation.
-1. `metavr device list` — discover connected Quest headset
+1. `metavr device list` — discover the connected Meta VR device
 2. `./gradlew assembleDebug` — build the APK
 3. `metavr app install ./app/build/outputs/apk/debug/app-debug.apk`
 4. `metavr app launch <package-name>`
 5. `metavr adb logcat -e <package-name> -n 200` — verify no crashes
 6. `metavr capture screenshot -o psdk/plan/<feature>/screenshots/<name>.png`
-7. **Confirm the named expected behavior is actually observed** — not just the absence of a crash. Interactive: screenshot + ask the user "Do you see <X>? (yes/no)". Headless: assert the expected on-device state via `hzdb` / MQDH introspection.
+7. **Confirm the named expected behavior is actually observed** — not just the absence of a crash. Interactive: screenshot + ask the user "Do you see <X>? (yes/no)". Headless: assert the expected on-device state via `metavr` / MQDH introspection.
 
 ## 7. Validation Checklist
 - [ ] `./gradlew assembleDebug` succeeds
 - [ ] `./gradlew lint` passes (no new warnings)
 - [ ] All existing unit tests pass
 - [ ] New unit tests pass
-- [ ] On-device validation: the **specific expected behavior named above was actually observed** on device — screenshot + user confirmation, or an `hzdb`/MQDH assertion (a clean build/launch alone does NOT satisfy this)
+- [ ] On-device validation: the **specific expected behavior named above was actually observed** on device — screenshot + user confirmation, or a `metavr`/MQDH assertion (a clean build/launch alone does NOT satisfy this)
 - [ ] Screenshots saved to `psdk/plan/<feature>/screenshots/`
 
 ## Execution Log
@@ -329,7 +335,7 @@ If any step fails, fix the issue and re-run before proceeding.
 
 ### Step 5.4 — On-Device Validation
 
-Install and test on the connected Quest headset via metavr:
+Install and test on the connected device via metavr:
 
 ```bash
 # Install the build
@@ -346,11 +352,12 @@ metavr capture screenshot -o psdk/plan/<feature>/screenshots/01_<screen>.png
 ```
 
 **Confirm observed behavior (required — a clean build/launch is NOT sufficient):**
-1. Before installing, write the *specific, observable* outcome you expect for this feature into the plan's Execution Log (e.g., "the entitlement check gates the paid screen").
+1. Before installing, write the *specific, observable* outcome you expect for this feature into the plan's Execution Log (e.g., "the purchased item appears in the inventory after checkout").
 2. After launch, confirm that outcome actually happened, via one of:
-   - **Interactive (default):** capture a screenshot of the relevant screen and ask the user to confirm — "Do you see `<expected outcome>` on the headset? (yes/no)". Do not proceed on silence or on "no".
-   - **Headless (no human watching):** introspect on-device state via `hzdb` / MQDH (e.g. query the view hierarchy or feature state) and assert the expected value.
+   - **Interactive (default):** capture a screenshot of the relevant screen and ask the user to confirm — "Do you see `<expected outcome>` on the device? (yes/no)". Do not proceed on silence or on "no".
+   - **Headless (no human watching):** introspect on-device state via `metavr` / MQDH (e.g. query the view hierarchy or feature state) and assert the expected value.
 3. Record *what was actually observed* — not merely "no crash" — in the Execution Log.
+4. If the plan lists DUC approvals, record that a successful run does not show the approvals are in place; confirm them on the app's Data Use Checkup page.
 
 ### Step 5.5 — Update Execution Log
 
@@ -363,7 +370,7 @@ Fill in the plan file's Execution Log with actual results:
 
 Present the validation checklist to the user with all items checked/unchecked. Ask the user to confirm this feature is complete before moving to the next one.
 
-Do NOT mark a feature complete on a green build alone — the checklist's on-device-validation item must name the specific behavior that was actually observed on device (or the `hzdb`/MQDH assertion result).
+Do NOT mark a feature complete on a green build alone — the checklist's on-device-validation item must name the specific behavior that was actually observed on device (or the `metavr`/MQDH assertion result).
 
 **Wait for confirmation before starting the next feature.**
 
@@ -402,5 +409,5 @@ For detailed Android architecture guidance:
 6. **Always cite** concrete file paths when describing the codebase.
 7. **Always read** the relevant PSDK reference file before advising on a feature.
 8. **One feature at a time** — complete the full loop before starting the next.
-9. **Validate by observation, not by build status** — a successful build, lint, or launch does NOT prove a feature works. Only mark on-device validation done when the specific expected behavior was actually observed (screenshot + user confirmation) or asserted via `hzdb`/MQDH. Never claim validated behavior you did not observe.
+9. **Validate by observation, not by build status** — a successful build, lint, or launch does NOT prove a feature works. Only mark on-device validation done when the specific expected behavior was actually observed (screenshot + user confirmation) or asserted via `metavr`/MQDH. Never claim validated behavior you did not observe.
 10. **A declared evaluation run narrows a gate, never removes one** — it replaces "ask and wait" with "take the documented answer and record it, or report `BLOCKED`". Rules 4, 5 and 9 are not relaxed by it. See the **Interactive mode check** at the top.

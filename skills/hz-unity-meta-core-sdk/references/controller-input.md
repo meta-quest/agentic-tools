@@ -29,7 +29,7 @@ First locate the SDK root (see "Finding the SDK Source" in SKILL.md), then grep:
 - **Virtual mappings** (Button, Touch, NearTouch, Axis1D, Axis2D) — platform-agnostic
 - **Raw mappings** (RawButton, RawTouch, etc.) — direct hardware access
 - **Controller designations** — Touch (combined pair), LTouch/RTouch (individual), Active (most recent)
-- **Pose tracking** — positions/rotations relative to initial center eye pose, predicted in sync with headset
+- **Pose tracking** — positions/rotations relative to initial center eye pose, predicted in sync with the device
 
 ## Touch Sensor States
 
@@ -47,5 +47,5 @@ OVRManager.display.RecenterPose();  // Reset head + controller poses
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-ovrinput
-- API: https://developers.meta.com/horizon/reference/unity/latest/class_o_v_r_input
+- https://developers.meta.com/vr/documentation/unity/unity-ovrinput
+- API: https://developers.meta.com/vr/reference/unity/latest/class_o_v_r_input

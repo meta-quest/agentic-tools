@@ -1,19 +1,25 @@
 # Performance Checklist for Unity on Meta VR
 
-This checklist covers the critical performance areas to review when developing Unity applications for Meta VR headsets. Each section includes targets, techniques, and code examples.
+This checklist covers the critical performance areas to review when developing Unity applications for Meta VR devices. Each section includes targets, techniques, and code examples.
 
 ## Draw Calls
 
-**Budget: 50-100 draw calls per frame on Quest 2, up to 150 on Quest 3 and Meta VR Glasses.**
+Use these example ranges to start profiling; they are not hardware ceilings.
 
-Every draw call has CPU overhead for state setup and GPU command submission. Exceeding the budget causes frame drops and reprojection.
+| Workload | Quest 2 / Quest Pro | Quest 3 / Quest 3S |
+|----------|---------------------|-------------------|
+| Busy simulation | 80-200 | 200-300 |
+| Medium simulation | 200-300 | 400-600 |
+| Light simulation | 400-600 | 700-1000 |
+
+Draw-call cost depends on state changes, CPU workload, and graphics API. Measure CPU and GPU frame timing in representative scenes on each target device. Do not apply Quest ranges to Meta VR Glasses.
 
 ### Optimization Techniques
 
 - **GPU Instancing**: Renders multiple copies of the same mesh in a single draw call. Enable on materials and use `Graphics.DrawMeshInstanced` for programmatic placement.
 - **Static Batching**: Combines non-moving meshes at build time. Mark GameObjects as "Batching Static" in the Inspector.
-- **Dynamic Batching**: Combines small meshes (< 300 vertices) at runtime. Enable in URP asset settings.
-- **SRP Batcher**: Groups materials that share the same shader variant. Enable in URP asset settings — this is the most impactful batcher for URP.
+- **Dynamic Batching**: Combines small meshes (< 300 vertices) at runtime. Check the active pipeline’s setting: the URP Asset in URP projects or Player Settings in Built-in projects.
+- **SRP Batcher (URP)**: Groups materials that share the same shader variant. Enable in URP asset settings — this is the most impactful batcher for URP.
 - **Texture Atlasing**: Combine multiple textures into one atlas so objects can share a material and batch together.
 
 ### How to Verify
@@ -32,7 +38,7 @@ Monitor using Unity Profiler or OVR Metrics Tool:
 
 ## Triangle Count
 
-**Target: < 750K triangles per frame on Quest 2, < 1M on Quest 3 and Meta VR Glasses.**
+Example profiling ranges: **750K–1M triangles per frame** on Quest 2 / Quest Pro and **1.3M–1.8M** on Quest 3 / Quest 3S. These are not limits and do not apply to Meta VR Glasses. Measure GPU frame timing on each target device.
 
 ### Optimization Techniques
 
@@ -83,7 +89,7 @@ Texture memory is a major constraint on Meta VR. Oversized textures waste VRAM a
 
 ### Optimization Techniques
 
-- **ASTC compression**: Required for Meta VR. Use ASTC 6x6 as default, ASTC 4x4 for UI/text that needs higher quality.
+- **ASTC compression**: Recommended as the default for Meta VR. Start with ASTC 6x6 and use ASTC 4x4 for UI or text that needs higher quality.
 - **Mipmaps**: Enable for all 3D textures (reduces aliasing and improves cache performance). Disable only for UI textures rendered at native resolution.
 - **Texture Atlasing**: Pack multiple small textures into one larger atlas to reduce material count and enable batching.
 - **Streaming Mipmaps**: Enable to load only the mip levels needed based on camera distance, reducing peak memory usage.
@@ -142,7 +148,7 @@ Caveats:
 
 For small meshes (< 300 vertices after all shader inputs are accounted for).
 
-- Enable in URP Renderer Asset settings
+- Check the URP Asset in URP projects or Player Settings in Built-in projects.
 - Most useful for small decorative objects, particles
 - Minimal benefit if SRP Batcher is also active
 

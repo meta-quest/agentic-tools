@@ -3,9 +3,9 @@
 | Field | Value |
 |-------|-------|
 | **Kotlin Package** | `horizon.platform.consent` |
-| **Documentation** | https://developers.meta.com/horizon/documentation/android-apps/ps-platform-sdk-consent |
+| **Documentation** | https://developers.meta.com/vr/documentation/android-apps/ps-platform-sdk-consent |
 | **Minimum OS** | HzOS v83 |
-| **Maven Artifact** | `horizon-platform-sdk-consent-kotlin` |
+| **Maven Coordinate** | `com.meta.horizon.platform.sdk:consent-kotlin` |
 
 > For setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
@@ -80,11 +80,10 @@ try {
     )
 
     when (result.outcome) {
-        ConsentLaunchOutcome.APPROVED -> { /* User agreed -- proceed with the feature */ }
-        ConsentLaunchOutcome.DENIED -> { /* User declined -- do not enable the feature */ }
-        ConsentLaunchOutcome.DISMISSED -> { /* Dismissed dialog without making a choice */ }
-        ConsentLaunchOutcome.NOT_REQUIRED -> { /* Already completed -- no UI was shown */ }
-        ConsentLaunchOutcome.UNKNOWN -> { /* Unknown outcome -- handle gracefully */ }
+        ConsentLaunchOutcome.Approved -> { /* User agreed -- proceed with the feature */ }
+        ConsentLaunchOutcome.Denied -> { /* User declined -- do not enable the feature */ }
+        ConsentLaunchOutcome.Dismissed -> { /* Dismissed dialog without making a choice */ }
+        ConsentLaunchOutcome.NotRequired -> { /* No UI shown; not a grant -- check getConsentStatus() for ConsentStatus.Consented */ }
     }
 
 } catch (e: ConsentException) {
@@ -102,7 +101,7 @@ try {
 |----------|------|---------|-------------|
 | `status` | `ConsentStatus` | -- | Current status of the consent |
 | `consentType` | `String` | `""` | Type identifier for the consent |
-| `decisionTime` | `Long` | `0` | Timestamp of the last status update (epoch millis) |
+| `decisionTime` | `Long` | `0` | Timestamp of the last status update |
 | `version` | `String?` | `null` | Optional version of the consent |
 
 ### `ConsentLaunchResult` Model (returned by `launchConsentIfRequired()`)
@@ -115,20 +114,19 @@ try {
 
 | Value | Ordinal | Description |
 |-------|---------|-------------|
-| `DEFAULT_NOT_SEEN` | 0 | User has not seen the consent yet |
-| `SEEN` | 1 | User has seen the consent but has not approved or declined |
-| `WITHDRAWN` | 2 | User declined or later withdrew consent |
-| `CONSENTED` | 3 | User has agreed to the consent |
+| `DefaultNotSeen` | 0 | User has not seen the consent yet |
+| `Seen` | 1 | User has seen the consent but has not approved or declined |
+| `Withdrawn` | 2 | User declined or later withdrew consent |
+| `Consented` | 3 | User has agreed to the consent |
 
 ### `ConsentLaunchOutcome` Enum
 
 | Value | Ordinal | Description |
 |-------|---------|-------------|
-| `NOT_REQUIRED` | 0 | Consent was already completed; no UI was shown |
-| `DISMISSED` | 1 | User dismissed the consent dialog without choosing |
-| `DENIED` | 2 | User declined the consent |
-| `APPROVED` | 3 | User agreed to the consent |
-| `UNKNOWN` | 4 | Unknown outcome |
+| `NotRequired` | 0 | Flow already completed (the user previously dismissed, consented, or withdrew); no UI was shown |
+| `Dismissed` | 1 | User dismissed the consent dialog without choosing |
+| `Denied` | 2 | User declined the consent |
+| `Approved` | 3 | User agreed to the consent |
 
 ## Error Handling
 
@@ -136,7 +134,7 @@ Both methods throw `ConsentException` (extends `HzPlatformSdkException`) on fail
 
 ### Package-Specific Status Codes (`ConsentStatusCode`)
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+For common status codes, see [common-setup.md](common-setup.md).
 
 | Status Code | Value | Description | Recommended Action |
 |-------------|-------|-------------|---------------------|
@@ -158,11 +156,13 @@ suspend fun ensureConsent(consentFlowName: String): Boolean {
     val consent = Consent()
     return try {
         val statuses = consent.getConsentStatus(consentFlowName, null, null)
-        if (statuses.any { it.status == ConsentStatus.CONSENTED }) return true
+        if (statuses.any { it.status == ConsentStatus.Consented }) return true
         // Versioned/contextual flows: pass version + mapOf("target_app" to id) instead of nulls
-        val result = consent.launchConsentIfRequired(consentFlowName, null, null)
-        result.outcome == ConsentLaunchOutcome.APPROVED ||
-            result.outcome == ConsentLaunchOutcome.NOT_REQUIRED
+        when (consent.launchConsentIfRequired(consentFlowName, null, null).outcome) {
+            ConsentLaunchOutcome.Approved -> true
+            ConsentLaunchOutcome.NotRequired -> false  // status checked above: not Consented
+            else -> false
+        }
     } catch (e: ConsentException) {
         false
     }
@@ -174,6 +174,6 @@ suspend fun ensureConsent(consentFlowName: String): Boolean {
 1. **`launchConsentIfRequired()` presents UI** -- may launch a system consent dialog and suspends until the user interacts or the flow determines consent is not required.
 2. **`getConsentStatus()` returns a list** -- `List<ConsentStatusResult>`, not a single result, to allow flows with multiple consent types. Always iterate/query the list.
 3. **Consent flow names must be valid** -- an invalid/unsupported `consentFlowName` returns status code 2002 (`UnsupportedConsentFlowType`).
-4. **Handle `NOT_REQUIRED`** -- the user already completed the consent previously; no UI was shown. Not an error -- read prior state via `getConsentStatus()`.
+4. **Handle `NotRequired`** -- the flow was already completed, so no UI was shown; the user may have dismissed, consented, or withdrawn. Not an error and not a grant -- check `getConsentStatus()` for `ConsentStatus.Consented`.
 5. **`version`/`extraParams` are optional** -- pass `null` unless the specific consent flow requires them.
-6. **Requires HzOS v83+** -- on older OS versions both methods return status code 1003 (`ProviderOperationNotSupported`).
+6. **Requires HzOS v83+** -- a call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.

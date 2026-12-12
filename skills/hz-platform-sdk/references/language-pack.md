@@ -1,9 +1,9 @@
 # Language Pack API
 
 - **Kotlin Package**: `horizon.platform.languagepack`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-language-packs
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-language-packs
 - **Minimum OS**: HzOS v85
-- **Maven Artifact**: `horizon-platform-sdk-language-pack-kotlin`
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:language-pack-kotlin`
 
 ## Overview
 
@@ -12,16 +12,16 @@ The Language Pack API is part of the Horizon Platform SDK. It provides two opera
 1. **`getCurrent()`** -- Retrieve details about the currently installed language pack
 2. **`setCurrent(tag)`** -- Set (download and install) a language pack by its BCP47 language tag
 
-Setting a language pack triggers a download. The SDK provides a companion API (`AssetFile.downloadUpdate()`) to track download progress in real time.
+Setting a language pack that is not yet installed triggers a download. The SDK provides a companion API (`AssetFile.downloadUpdate()`, HzOS v201) to track download progress.
 
 ## Setup
 
-For setup, initialization, and common status codes, see the common-setup tool.
+For setup, initialization, and common status codes, see [common-setup.md](common-setup.md).
 
 If you need download progress tracking, also add the Asset File package:
 
-```text
-horizon-platform-sdk-asset-file-kotlin
+```kotlin
+implementation("com.meta.horizon.platform.sdk:asset-file-kotlin:0.2.2")
 ```
 
 ## API Usage
@@ -44,7 +44,6 @@ try {
     val nativeName = result.language?.nativeName     // e.g. "English"
     val filePath = result.filepath                   // Local file path of the asset
     val assetId = result.assetId                     // Unique asset identifier
-    val version = result.versionCode                 // Version code of the asset
 
 } catch (e: LanguagePackException) {
     // Handle error -- see Error Handling section
@@ -57,8 +56,7 @@ try {
 - `assetId: String` -- Unique identifier for the asset (default: `""`)
 - `filepath: String` -- Local file path of the downloaded asset (default: `""`)
 - `language: LanguagePackInfo?` -- Language metadata (may be `null`)
-- `versionCode: Long` -- Version code of the asset (default: `0`)
-- `metadata: String` -- Additional metadata (default: `""`)
+- `metadata: String?` -- Additional metadata (may be `null`)
 
 **Key properties of `LanguagePackInfo`**:
 - `englishName: String` -- Language name in English (e.g., "French")
@@ -97,31 +95,55 @@ try {
 
 #### Track Download Progress (Optional)
 
-After calling `setCurrent()`, you can track the download progress using the Asset File API:
+After calling `setCurrent()`, you can track the download progress using the Asset File API. `downloadUpdate()` only delivers events sent after collection starts and never completes, so bound the wait with `withTimeoutOrNull`. `completed` means downloaded, not installed: after a completion or a timeout, poll `statusById()` with a deadline until `downloadStatus` is `"installed"`. `setCurrent()` on an installed pack starts no download, so check that first.
 
 ```kotlin
 import horizon.platform.assetfile.AssetFile
+import horizon.platform.assetfile.AssetFileException
 import horizon.platform.assetfile.models.AssetFileDownloadUpdate
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withTimeoutOrNull
 
 val assetFile = AssetFile()
 
-// Register for download updates using the asset ID from setCurrent()
-assetFile.downloadUpdate(assetId).collect { update: AssetFileDownloadUpdate ->
-    val completed = update.bytesTransferred
-    val total = update.bytesTotal
-    val isComplete = update.completed
-
-    // Update your UI with download progress
-    val progressPercent = if (total > 0) (completed * 100 / total) else 0
+try {
+    // setCurrent() starts no download for an installed pack, and downloadUpdate() misses events sent before collection starts
+    if (assetFile.statusById(assetId).downloadStatus != "installed") {
+        // Progress only: bound the wait, since the Flow never completes
+        withTimeoutOrNull(5 * 60 * 1000L) {
+            // downloadUpdate() emits updates for every asset download; keep only the asset ID from setCurrent()
+            assetFile.downloadUpdate()
+                .filter { it.assetId == assetId }
+                .catch { e -> /* AssetFileException; log it */ }
+                .firstOrNull { update: AssetFileDownloadUpdate ->
+                    // bytesTotal is ULong, bytesTransferred is Long
+                    val progressPercent =
+                        if (update.bytesTotal > 0u) (update.bytesTransferred * 100 / update.bytesTotal.toLong()).toInt() else 0
+                    // show progressPercent
+                    update.completed
+                }
+        }
+    }
+    // completed means downloaded, not installed: after a completion or a timeout, poll under a deadline
+    val installed = withTimeoutOrNull(30_000L) {
+        while (assetFile.statusById(assetId).downloadStatus != "installed") delay(1000)
+        true
+    } ?: false
+} catch (e: AssetFileException) {
+    // Handle error
 }
 ```
 
-**Return type**: `Flow<AssetFileDownloadUpdate>` -- a Kotlin Flow that emits download progress updates
+**Return type** of `downloadUpdate()`: `Flow<AssetFileDownloadUpdate>` -- a Kotlin Flow that emits download progress updates. Collection throws `AssetFileException` on an error message; an uncaught throw in `viewModelScope`/`lifecycleScope` crashes the app, so add `.catch { }` before the terminal operator (`collect`, `firstOrNull`).
 
 **Key properties of `AssetFileDownloadUpdate`**:
+- `assetId: String` -- ID of the asset this update belongs to
 - `bytesTransferred: Long` -- Number of bytes downloaded so far
-- `bytesTotal: Long` -- Total number of bytes to download
-- `completed: Boolean` -- Whether the download has finished
+- `bytesTotal: ULong` -- Total number of bytes to download
+- `completed: Boolean` -- Whether the download has finished (downloaded, not necessarily installed)
 
 ## Data Types
 
@@ -132,8 +154,7 @@ assetFile.downloadUpdate(assetId).collect { update: AssetFileDownloadUpdate ->
 | `assetId` | `String` | `""` | Unique identifier for the asset |
 | `filepath` | `String` | `""` | Local file path of the downloaded asset |
 | `language` | `LanguagePackInfo?` | `null` | Language metadata (name, tag) |
-| `versionCode` | `Long` | `0` | Version code of the asset |
-| `metadata` | `String` | `""` | Additional metadata |
+| `metadata` | `String?` | `null` | Additional metadata |
 
 ### `LanguagePackInfo` Model (nested in `AssetDetails`)
 
@@ -154,9 +175,10 @@ assetFile.downloadUpdate(assetId).collect { update: AssetFileDownloadUpdate ->
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
+| `assetId` | `String` | `""` | ID of the asset this update belongs to |
 | `bytesTransferred` | `Long` | `0` | Bytes downloaded so far |
-| `bytesTotal` | `Long` | `0` | Total bytes to download |
-| `completed` | `Boolean` | `false` | Whether the download has finished |
+| `bytesTotal` | `ULong` | `0` | Total bytes to download |
+| `completed` | `Boolean` | `false` | Whether the download has finished (may not yet be installed) |
 
 ## Error Handling
 
@@ -164,17 +186,17 @@ Both `getCurrent()` and `setCurrent()` throw `LanguagePackException` (extends `H
 
 ### Status Codes
 
-For common status codes (0-6, 190, 1001-1005), see the common-setup tool.
+For common status codes, see [common-setup.md](common-setup.md).
 
 #### Language Pack-Specific Status Codes
 
 | Status Code | Value | Description | Recommended Action |
 |-------------|-------|-------------|---------------------|
-| `LanguagePackNotInstalled` | 2001 | No language pack is installed | Call `setCurrent()` to install one first |
-| `LanguagePackNotSet` | 2002 | Language pack not set for this app | Call `setCurrent()` to set a language pack |
-| `LanguagePackDuplicate` | 2003 | Requested language pack is already set | No action needed; current pack matches request |
-| `LanguagePackInvalidTag` | 2004 | Invalid BCP47 language tag | Verify the language tag is valid and supported |
-| `LanguagePackNotAvailable` | 2005 | Language pack not available | The requested language is not available for this app |
+| `NotEntitled` | 2001 | The app is not entitled to access language packs | Verify the app's entitlement and language pack configuration |
+| `LanguagePackNotSet` | 2002 | `getCurrent()` was called but no language pack has been set for this app | Call `setCurrent()` to set a language pack |
+| `LanguagePackNotFound` | 2003 | The current language pack asset is missing, or no language pack asset exists for the tag passed to `setCurrent()` | Verify the tag matches a language pack configured for this app |
+| `InstallationFailedOrInternalError` | 2004 | Starting the language pack download/installation failed, or an internal error occurred | Retry the operation |
+| `StoreInstallationOrInvalidRequestError` | 2005 | The app cannot be found, or the request format is invalid | Verify the app is installed from the store and the request parameters are valid |
 
 ## Examples
 
@@ -204,10 +226,11 @@ Switch to a new language pack and handle common error cases.
 ```kotlin
 import horizon.platform.languagepack.LanguagePack
 import horizon.platform.languagepack.LanguagePackException
+import horizon.platform.languagepack.enums.LanguagePackStatusCode
 
 sealed class LanguageSwitchResult {
     data class Success(val assetId: String) : LanguageSwitchResult()
-    data class AlreadySet(val message: String) : LanguageSwitchResult()
+    data class NotEntitled(val message: String) : LanguageSwitchResult()
     data class NotAvailable(val tag: String) : LanguageSwitchResult()
     data class Error(val message: String) : LanguageSwitchResult()
 }
@@ -218,12 +241,10 @@ suspend fun switchLanguage(tag: String): LanguageSwitchResult {
         val result = client.setCurrent(tag)
         LanguageSwitchResult.Success(result.assetId)
     } catch (e: LanguagePackException) {
-        when {
-            e.message?.contains("2003") == true ->
-                LanguageSwitchResult.AlreadySet("Language '$tag' is already the current pack")
-            e.message?.contains("2004") == true ->
-                LanguageSwitchResult.NotAvailable(tag)
-            e.message?.contains("2005") == true ->
+        when (e.code) {
+            LanguagePackStatusCode.NotEntitled.value ->
+                LanguageSwitchResult.NotEntitled("App is not entitled to language packs")
+            LanguagePackStatusCode.LanguagePackNotFound.value ->
                 LanguageSwitchResult.NotAvailable(tag)
             else ->
                 LanguageSwitchResult.Error(e.message ?: "Unknown error")
@@ -239,11 +260,15 @@ Wrap the Language Pack and Asset File APIs in a repository for clean architectur
 ```kotlin
 import horizon.platform.languagepack.LanguagePack
 import horizon.platform.assetfile.AssetFile
+import horizon.platform.assetfile.AssetFileException
 import horizon.platform.assetfile.models.AssetDetails
 import horizon.platform.assetfile.models.AssetFileDownloadResult
 import horizon.platform.assetfile.models.AssetFileDownloadUpdate
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed class LanguagePackResult<out T> {
     data class Success<T>(val data: T) : LanguagePackResult<T>()
@@ -272,13 +297,23 @@ class LanguagePackRepository {
         }
     }
 
-    fun trackDownload(assetId: String): Flow<AssetFileDownloadUpdate> {
-        return try {
-            assetFile.downloadUpdate(assetId)
-        } catch (e: Exception) {
-            emptyFlow()
+    suspend fun isInstalled(assetId: String): Boolean =
+        try {
+            assetFile.statusById(assetId).downloadStatus == "installed"
+        } catch (e: AssetFileException) {
+            false
         }
-    }
+
+    // completed means downloaded, not installed: poll under a deadline after a completion or a timeout
+    suspend fun awaitInstalled(assetId: String, timeoutMillis: Long = 30_000L): Boolean =
+        withTimeoutOrNull(timeoutMillis) {
+            while (!isInstalled(assetId)) delay(1000)
+            true
+        } ?: false
+
+    // Building a cold Flow throws nothing; errors surface during collection, so catch them in the chain
+    fun trackDownload(assetId: String): Flow<AssetFileDownloadUpdate> =
+        assetFile.downloadUpdate().filter { it.assetId == assetId }.catch { }
 }
 ```
 
@@ -289,7 +324,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class LanguagePackUiState(
     val currentLanguage: String = "",
@@ -336,22 +373,33 @@ class LanguagePackViewModel(
 
             when (val result = repository.setCurrent(tag)) {
                 is LanguagePackResult.Success -> {
-                    // Start tracking download progress
-                    repository.trackDownload(result.data.assetId).collect { update ->
-                        val progress = if (update.bytesTotal > 0) {
-                            (update.bytesTransferred * 100 / update.bytesTotal).toInt()
-                        } else {
-                            0
-                        }
-                        _uiState.value = _uiState.value.copy(
-                            downloadProgress = progress,
-                            isLoading = !update.completed,
-                        )
-                        if (update.completed) {
-                            _uiState.value = _uiState.value.copy(downloadProgress = -1)
-                            fetchCurrentLanguage() // Refresh the current language display
+                    // setCurrent() starts no download for an installed pack, and downloadUpdate() misses events sent before collection starts
+                    val id = result.data.assetId
+                    if (!repository.isInstalled(id)) {
+                        withTimeoutOrNull(5 * 60 * 1000L) {
+                            // firstOrNull is null if trackDownload()'s .catch { } ended the Flow on an error
+                            repository.trackDownload(id).firstOrNull { update ->
+                                val progress = if (update.bytesTotal > 0u) {
+                                    (update.bytesTransferred * 100 / update.bytesTotal.toLong()).toInt()
+                                } else {
+                                    0
+                                }
+                                _uiState.value = _uiState.value.copy(
+                                    downloadProgress = progress,
+                                    isLoading = !update.completed,
+                                )
+                                update.completed
+                            }
                         }
                     }
+                    val installed = repository.awaitInstalled(id)
+                    _uiState.value = _uiState.value.copy(
+                        downloadProgress = -1,
+                        isLoading = false,
+                        error = if (installed) null else "Language pack is not installed yet",
+                    )
+                    // fetchCurrentLanguage() clears error, so refresh only once the pack is installed
+                    if (installed) fetchCurrentLanguage()
                 }
                 is LanguagePackResult.Error -> {
                     _uiState.value = _uiState.value.copy(
@@ -368,11 +416,12 @@ class LanguagePackViewModel(
 
 ### Example 5: Handling "No Language Pack Set" Gracefully
 
-When no language pack has been set yet, `getCurrent()` returns status code 2002. Handle this to provide a setup flow.
+When no language pack has been set yet, `getCurrent()` throws status code 2002 (`LanguagePackNotSet`). Handle this to provide a setup flow.
 
 ```kotlin
 import horizon.platform.languagepack.LanguagePack
 import horizon.platform.languagepack.LanguagePackException
+import horizon.platform.languagepack.enums.LanguagePackStatusCode
 
 suspend fun getOrSetDefaultLanguage(): String {
     val client = LanguagePack()
@@ -380,7 +429,7 @@ suspend fun getOrSetDefaultLanguage(): String {
         val current = client.getCurrent()
         current.language?.tag ?: "en"
     } catch (e: LanguagePackException) {
-        if (e.message?.contains("2002") == true) {
+        if (e.code == LanguagePackStatusCode.LanguagePackNotSet.value) {
             // No language pack set -- install English as default
             try {
                 client.setCurrent("en")
@@ -397,16 +446,14 @@ suspend fun getOrSetDefaultLanguage(): String {
 
 ## Important Notes
 
-1. **Requires HzOS v85+** -- both `getCurrent()` and `setCurrent()` require HzOS v85 or later. On older OS versions, they return status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+1. **Requires HzOS v85+** -- both `getCurrent()` and `setCurrent()` require HzOS v85 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
-2. **`setCurrent()` triggers a download** -- calling `setCurrent()` initiates a file download. The method returns immediately with an `AssetFileDownloadResult`, but the actual download continues in the background. Use `AssetFile.downloadUpdate()` to track progress if needed.
+2. **`setCurrent()` triggers a download unless the pack is already installed** -- for a pack that is not yet installed, `setCurrent()` initiates a file download. The method returns immediately with an `AssetFileDownloadResult`, but the actual download continues in the background. Use `AssetFile.downloadUpdate()` to track progress if needed. For a pack that is already installed it starts no download, so check `AssetFile.statusById()` first.
 
-3. **BCP47 language tags** -- the `tag` parameter for `setCurrent()` must be a valid BCP47 language tag (e.g., `"en"`, `"fr"`, `"de"`, `"ja"`, `"es"`). Invalid tags return status code 2004 (`LanguagePackInvalidTag`).
+3. **BCP47 language tags** -- the `tag` parameter for `setCurrent()` must be a valid BCP47 language tag (e.g., `"en"`, `"fr"`, `"de"`, `"ja"`, `"es"`). A tag with no matching language pack asset returns status code 2003 (`LanguagePackNotFound`).
 
 4. **Handle status code 2002 on first use** -- if no language pack has been set for the app, `getCurrent()` throws with status code 2002 (`LanguagePackNotSet`). This is expected on first launch. Call `setCurrent()` to install a language pack before calling `getCurrent()`.
 
-5. **Duplicate set calls return 2003** -- calling `setCurrent()` with the language tag that is already installed throws with status code 2003 (`LanguagePackDuplicate`). This is informational, not an error -- the desired language is already active.
+5. **Cross-package dependency for download tracking** -- tracking download progress requires the Asset File SDK (`com.meta.horizon.platform.sdk:asset-file-kotlin`) in addition to the Language Pack SDK, and `AssetFile.downloadUpdate()` and `AssetFile.statusById()` require HzOS v201. `downloadUpdate()` returns a `Flow<AssetFileDownloadUpdate>` that emits progress updates and throws `AssetFileException` out of `collect`; add `.catch { }` before collecting.
 
-6. **Cross-package dependency for download tracking** -- tracking download progress requires the Asset File SDK (`horizon-platform-sdk-asset-file-kotlin`) in addition to the Language Pack SDK. The `AssetFile.downloadUpdate()` method returns a `Flow<AssetFileDownloadUpdate>` that emits progress updates.
-
-7. **No pagination, events, or sessions** -- this is a simple request/response API. Each call is independent and stateless. Download progress tracking is the only stateful interaction, and it uses a separate `AssetFile` client.
+6. **No pagination, events, or sessions** -- this is a simple request/response API. Each call is independent and stateless. Download progress tracking is the only stateful interaction, and it uses a separate `AssetFile` client.

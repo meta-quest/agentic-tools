@@ -3,30 +3,38 @@
 This reference covers the current IWSDK spatial UI workflow. The recommended
 path today is:
 
-1. author `.uikitml` files
-2. compile them to JSON with `@iwsdk/vite-plugin-uikitml`
-3. mount them in the scene with `PanelUI`
-4. wire behavior from a system using `PanelDocument` and `UIKitDocument`
+1. author `.uikitml` source files under `public/ui/`
+2. let Vite copy those source files unchanged into the build
+3. load them at runtime with `AssetType.UIKitML` / `UIKitMLAsset`, or the
+   supported `PanelUI` compatibility path below
+4. wire behavior using the loaded `UIKitDocument`
 
-`@iwsdk/core` also re-exports `UIKit` from `@pmndrs/uikit` for lower-level
-programmatic work, but most app code should start with the compiled `PanelUI`
-path because it matches the current starter templates.
+`@iwsdk/core` re-exports `UIKit` from `@pmndrs/uikit` for programmatic work.
+The current manifest-backed starter uses UIKitML assets; existing `PanelUI`
+projects also load the source directly, not compiled JSON.
 
-## Vite Setup
+## Source And Feature Setup
+
+Enable `features.spatialUI` in the options passed to `World.create(...)` (or
+`world.features.spatialUI` in `iwsdk.config.json`):
 
 ```typescript
-import { compileUIKit } from '@iwsdk/vite-plugin-uikitml';
-import { defineConfig } from 'vite';
+import { AssetType, World } from '@iwsdk/core';
 
-export default defineConfig({
-  plugins: [
-    compileUIKit({ sourceDir: 'ui', outputDir: 'public/ui', verbose: true }),
-  ],
+const welcomeUiUrl = `${import.meta.env.BASE_URL}ui/welcome.uikitml`;
+const world = await World.create(container, {
+  assets: {
+    welcome: { url: welcomeUiUrl, type: AssetType.UIKitML },
+  },
+  features: { spatialUI: { kit: 'horizon', preferredColorScheme: 'system' } },
 });
 ```
 
-Source files normally live under `ui/`, while generated JSON is written to
-`public/ui`.
+Vite serves `public/ui/welcome.uikitml` unchanged; no UIKitML compilation
+plugin is needed. Append `ui/welcome.uikitml` without a leading slash to
+`import.meta.env.BASE_URL`. This gives `/ui/welcome.uikitml` at the site root
+and, for example, `/demo/ui/welcome.uikitml` at a `/demo/` base. Reuse the
+same `welcomeUiUrl` in `PanelUI.config` and every query filtering that field.
 
 ## Example `welcome.uikitml`
 
@@ -34,34 +42,65 @@ Source files normally live under `ui/`, while generated JSON is written to
 <style>
   .panel-container {
     align-items: flex-start;
-    padding: 2;
-    width: 50;
+    padding-top: 8px;
+    padding-right: 8px;
+    padding-bottom: 8px;
+    padding-left: 8px;
+    width: 344px;
     display: flex;
     flex-direction: column;
     background-color: #09090b;
     border-color: #27272a;
-    border-width: 0.15;
-    border-radius: 3;
+    border-width: 1px;
+    border-radius: 16px;
   }
 
   #xr-button {
     width: 100%;
-    padding: 1.5;
-    margin-top: 2;
+    padding-top: 8px;
+    padding-right: 8px;
+    padding-bottom: 8px;
+    padding-left: 8px;
+    margin-top: 12px;
     background-color: #fafafa;
     color: #09090b;
-    border-radius: 1.5;
-    font-size: 2.5;
+    border-radius: 8px;
+    font-size: 18px;
     cursor: pointer;
   }
 </style>
-<div class="panel-container">
-  <span>Hello, Immersive Web!</span>
+<Panel class="panel-container">
+  <h1>Hello, Immersive Web!</h1>
   <button id="xr-button">Enter XR</button>
-</div>
+</Panel>
 ```
 
-## Mounting A Panel In The Scene
+## Mounting A Manifest-Backed Panel
+
+After `World.create(...)` resolves, instantiate the registered UIKitML asset:
+
+```typescript
+import { PokeInteractable, RayInteractable, UIKitMLAsset } from '@iwsdk/core';
+
+const panel = await world.assets.instantiate<UIKitMLAsset>('welcome');
+const panelEntity = world.createTransformEntity(panel)
+  .addComponent(RayInteractable)
+  .addComponent(PokeInteractable);
+panelEntity.object3D!.position.set(0, 1.5, -1.4);
+panelEntity.object3D!.scale.setScalar(0.4);
+const xrButton = panel.getElementById('xr-button');
+const launchXR = () => world.launchXR();
+xrButton?.addEventListener('click', launchXR);
+```
+
+When the panel is torn down, remove the same listener with
+`xrButton?.removeEventListener('click', launchXR)`.
+
+Native scene files can instead reference the same `welcome` asset ID. For
+an existing application using the compatibility components, use the raw-source
+`PanelUI` path below.
+
+## Mounting A Compatibility `PanelUI` Panel
 
 ```typescript
 import {
@@ -74,9 +113,7 @@ import {
 const panelEntity = world
   .createTransformEntity()
   .addComponent(PanelUI, {
-    config: './ui/welcome.json',
-    maxHeight: 0.4,
-    maxWidth: 0.6,
+    config: welcomeUiUrl,
   })
   .addComponent(RayInteractable)
   .addComponent(PokeInteractable)
@@ -87,11 +124,13 @@ const panelEntity = world
   });
 
 panelEntity.object3D!.position.set(0, 1.5, -1.4);
+panelEntity.object3D!.scale.setScalar(0.4);
 ```
 
-This is the current pattern used by starter examples: a transform-backed entity
-holds the panel, pointer tags make it interactive, and `ScreenSpace` optionally
-pins it to the user's view.
+This supported compatibility pattern uses a transform-backed panel with
+pointer tags. `ScreenSpace` is an optional browser-only overlay: it moves the
+document under the camera outside XR, then restores the authored world
+placement when XR starts.
 
 ## `PanelDocument` And `UIKitDocument`
 
@@ -103,17 +142,18 @@ for runtime behavior.
 import {
   PanelDocument,
   PanelUI,
-  UIKit,
   UIKitDocument,
   VisibilityState,
   createSystem,
   eq,
 } from '@iwsdk/core';
 
+const welcomeUiUrl = `${import.meta.env.BASE_URL}ui/welcome.uikitml`;
+
 export class PanelSystem extends createSystem({
   welcomePanel: {
     required: [PanelUI, PanelDocument],
-    where: [eq(PanelUI, 'config', './ui/welcome.json')],
+    where: [eq(PanelUI, 'config', welcomeUiUrl)],
   },
 }) {
   init() {
@@ -121,7 +161,8 @@ export class PanelSystem extends createSystem({
       const document = PanelDocument.data.document[
         entity.index
       ] as UIKitDocument;
-      const xrButton = document.getElementById('xr-button') as UIKit.Text;
+      const xrButton = document.getElementById('xr-button');
+      if (!xrButton) return;
 
       xrButton.addEventListener('click', () => {
         if (this.world.visibilityState.value === VisibilityState.NonImmersive) {
@@ -144,19 +185,37 @@ Useful current `UIKitDocument` helpers:
 
 ## Screen-Space Vs World-Space UI
 
-- Use **screen-space** panels for HUDs, inspectors, and developer tooling
-- Use **world-space** panels for diegetic UI and in-scene interactions
-- Keep panel count modest because each panel adds rendering cost
+- Use `ScreenSpace` for browser-only menus, inspectors, and developer tooling.
+- Use authored world-space panels for immersive diegetic UI and interactions.
+- Keep panel count modest because each panel adds rendering cost.
 
-`ScreenSpace` is convenient, but comfort on Meta VR devices still matters. Avoid giant HUDs
-glued to the face.
+`ScreenSpace` is not an immersive viewer-pinned HUD. For an exceptional small,
+non-interactive indicator that needs exact view alignment, explicitly parent
+its transform entity. This example uses a registered `transient-indicator`
+UIKitML asset:
+
+```typescript
+import { UIKitMLAsset } from '@iwsdk/core';
+
+const indicator = world.createTransformEntity(
+  await world.assets.instantiate<UIKitMLAsset>('transient-indicator'),
+  world.playerHeadEntity,
+);
+indicator.object3D!.position.set(0, 0, -1.4);
+```
+
+The feature that shows the indicator must hide or remove it when the indication
+ends. Do not attach menus, reading surfaces, or persistent status panels to the
+head; use world-space placement and validate comfort on-device.
 
 ## Best Practices
 
-- **Prefer PanelUI for app code.** It is the stable, starter-backed path and is
-  easier for agents to reason about than low-level UIKit tree construction.
-- **Compile UI from source.** Keep `.uikitml` files in source control and let
-  the Vite plugin emit JSON into `public/ui`.
+- **Use the source-backed runtime route.** New starter scenes reference
+  `AssetType.UIKitML` assets; `PanelUI` remains supported for existing code.
+- **Keep UIKitML as source.** Vite copies `public/ui/*.uikitml` unchanged;
+  the runtime parses it. Do not point `PanelUI.config` at compiled JSON.
+- **Size world-space UI through its transform.** `PanelUI` only has `config`;
+  scale the entity's `object3D` rather than adding `maxWidth` or `maxHeight`.
 - **Pair panels with pointer interactables.** `RayInteractable` and
   `PokeInteractable` are what make panel entities feel clickable on-device.
 - **Validate text size and contrast on-device.** Spatial UI that looks fine on a

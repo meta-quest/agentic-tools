@@ -23,12 +23,12 @@ Why this is a good default:
 
 For Meta VR-native developer tools, the clean default split is:
 
-- **Headset app or browser preview**: voice capture, prompt editing, status,
+- **On-device app or browser preview**: voice capture, prompt editing, status,
   plan display, diff review, approval
 - **Host-side coding agent**: repository access, file edits, build/test loop,
   metavr tool calls, deployment, logs, screenshots
 
-Avoid making the headset app talk directly to every developer tool unless there is
+Avoid making the on-device app talk directly to every developer tool unless there is
 a strong reason. In most workflows, the host machine already has the codebase,
 credentials, and build environment.
 
@@ -53,7 +53,7 @@ Use this workflow before answering from memory about:
 - policy or store requirements
 - feature availability by platform
 
-## Common Dogfooding Loop
+## Common Iteration Loop
 
 ```bash
 # Search docs for the current platform detail

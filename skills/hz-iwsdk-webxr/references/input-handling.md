@@ -6,9 +6,9 @@ tracking, pointers, grabbing, and locomotion.
 The important high-level split is:
 
 - `world.player` is the XR rig (`XROrigin`)
-- `world.input` is the live `XRInputManager`
-- `world.input.gamepads.left/right` expose controller state
-- `world.input.multiPointers.left/right` manage ray, touch, and grab pointers
+- `world.input` is IWSDK's `InputManager`; `world.input.xr` is its live `XRInputManager`
+- `world.input.xr.gamepads.left/right` expose controller state
+- `world.input.xr.multiPointers.left/right` manage ray, touch, and grab pointers
 - entities become interactable through ECS tags such as `RayInteractable`,
   `PokeInteractable`, `OneHandGrabbable`, and `DistanceGrabbable`
 
@@ -51,7 +51,7 @@ This matches the way the current starter templates wire grabbing and locomotion.
 ### Accessing The Manager
 
 ```typescript
-const input = world.input;
+const input = world.input.xr;
 const leftGamepad = input.gamepads.left;
 const rightGamepad = input.gamepads.right;
 const leftPointer = input.multiPointers.left;
@@ -64,11 +64,11 @@ Controllers and hands can both be tracked, but each hand has a current primary
 source:
 
 ```typescript
-if (world.input.isPrimary('hand', 'left')) {
+if (world.input.xr.isPrimary('hand', 'left')) {
   // left hand is the active primary source
 }
 
-if (world.input.isPrimary('controller', 'right')) {
+if (world.input.xr.isPrimary('controller', 'right')) {
   // right controller is the active primary source
 }
 ```
@@ -80,7 +80,7 @@ if (world.input.isPrimary('controller', 'right')) {
 ```typescript
 import { AxesState, InputComponent } from '@iwsdk/core';
 
-const gamepad = world.input.gamepads.right;
+const gamepad = world.input.xr.gamepads.right;
 
 if (gamepad?.getButtonDown(InputComponent.Trigger)) {
   console.log('trigger pressed this frame');
@@ -107,6 +107,30 @@ Useful current helpers:
 - `getAxesValues(...)` for analog stick vectors
 - `getAxesState(...)` and `getAxesEnteringLeft/Right/Up/Down(...)` for
   locomotion and turn gestures
+
+## Reading Hand Selection
+
+WebXR hand sources expose joint poses and select events, not a universal
+continuous pinch-strength field. Some runtime paths also provide an emulated
+Gamepad; others do not. In IWSDK 1.2.0, `getSelectState(side)` reports the
+frame-snapshotted state of the side's primary input source, which can also be a
+controller. For a hand-only held action, compute whether it should be held on
+every `update(...)`, not just on `select.start` and `select.end` edges:
+
+```typescript
+const xr = world.input.xr;
+const side = 'left';
+const handSelectHeld = xr.isPrimary('hand', side) && xr.getSelectState(side).active;
+// Apply handSelectHeld to the action: false must stop any action already held.
+```
+
+A hand leaving the session or a controller becoming primary can clear selection
+without an `end` edge. Stop the held action when the state is false, including
+when that side no longer has a primary hand.
+
+Built-in grabbing consumes this state when `useHandPinchForGrab` is enabled.
+Do not threshold an assumed browser pinch-strength value. A custom gesture
+strength computed from joint geometry is app-owned and needs device calibration.
 
 ## Pointer Interaction
 
@@ -217,7 +241,7 @@ configuration unless you are building a custom locomotion stack.
 
 ## Best Practices
 
-- **Support both controllers and hands.** Use `world.input.isPrimary(...)` to
+- **Support both controllers and hands.** Use `world.input.xr.isPrimary(...)` to
   adapt affordances when hand tracking becomes the main path.
 - **Prefer ECS interactable tags over ad hoc raycasting.** `RayInteractable`,
   `PokeInteractable`, `Hovered`, and `Pressed` are the stable surface other

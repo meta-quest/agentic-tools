@@ -84,8 +84,13 @@ is a complete Gradle project whose `settings.gradle.kts` already resolves
    via `namespace` in `build.gradle.kts` — no `package` attribute in the manifest is
    required.
 
-6. Sync Gradle. Everything the SDK exposes lives in `metavrx.layout.window.compose` (and
-   `.layout` / `.state`).
+6. Sync Gradle. The scene entry point is in `metavrx.layout.compose`; window APIs
+   are in `metavrx.layout.window.compose` (and its `.layout` / `.state` subpackages):
+
+   ```kotlin
+   import metavrx.layout.compose.SpatialScene
+   import metavrx.layout.window.compose.SpatialWindow
+   ```
 
 ## Build & install
 

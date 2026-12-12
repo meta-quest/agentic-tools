@@ -1,142 +1,108 @@
 ---
 name: hz-unity-device-readiness
 license: Apache-2.0
-description: "Audits a Unity project for Meta VR Glasses readiness across input and field of view — finds controller-dependent interactions such as OVRInput usage, recommends hand-tracking and ISDK controller-to-hands migrations, produces a prioritized migration plan, and detects head-locked UI that a narrower FoV would clip."
+description: "Audits Unity projects for Meta VR Glasses readiness on Horizon OS: controller-only input (OVRInput, XR Interaction Toolkit) needing hand tracking, eye gaze opportunities, and head-locked UI a narrower FoV clips. Use when adding hand tracking, pinch gestures, or gaze to a Unity app, or porting a Meta Quest app to Meta VR Glasses."
 ---
 
 # Device Readiness
 
-## Context
+Meta VR Glasses are controllerless and have a narrower field of view than Quest. Readiness covers three things: every interaction works with hand tracking, eye gaze where it would add something (the developer's choice), and important content stays visible in the narrower view. Most Quest projects were built controller-first, so find every controller dependency, work out what it is *for*, and map it to a hand interaction in the stack the project already uses. Keep controllers working: the goal is dual-mode, where hands alone can finish the whole experience.
 
-This skill prepares a Unity project for Meta VR Glasses device requirements across two dimensions: **input** (hand tracking as the primary input, not a fallback) and **field of view** (a device with a narrower FoV than current Quest headsets). The input workflow is immediately below; the field-of-view workflow is its own section further down.
+**Docs over memory.** Take API names and design values from the Meta docs: `metavr docs search "<topic>"`, then `metavr docs fetch "<path>"`. Paths in this skill that start with `documentation/`, `design/`, or `essentials/` are those docs pages, not local files; without the CLI they are Markdown at `https://developers.meta.com/vr/llmstxt/<path>`. Start from `essentials/getting-started-with-hands-and-eyes.md`; the design rules are in `design/hands-best-practices.md` and `design/eyes-best-practices.md`. Related skills install with `metavr skills install <name>`, or `--all` for every Meta skill, including the Meta XR Operator set: `hz-unity-meta-interaction-sdk` (every Quick Action), `hz-unity-meta-core-sdk` (project settings), `hz-xr-simulator-control` (simulated headset).
 
-The target device treats hand tracking as the primary input method, not a fallback. Most existing Quest projects were built controller-first, so the work isn't just "replace button presses with gestures" — it's rethinking interaction design so hands feel natural instead of like a worse controller. A systematic scan matters: find every controller dependency, understand the gameplay intent behind it, and map it to the right ISDK pattern.
+## Audit or migrate
 
-When a Meta VR Glasses or Meta Quest device is connected, ground the audit in real device data first — `metavr device list` shows what's attached, and `metavr device info <id>` reports the device's input and display capabilities the audit should target.
+- **Audit** (the default, and what the Device Readiness Check asks for): scan, then write the report below. Don't modify the project. A request's execution budget takes precedence over coverage: honor its deadline, exploration-call and suggestion caps, and investigation cutoff. In a bounded read-only audit, don't run builds, tests, package installation, Unity, or other long-running commands; don't delegate work.
+- **Migrate** (only when asked to apply changes): audit first, then read `references/migration.md`, `references/porting-parity.md`, and `references/hand-input.md` before editing — they carry the setup calls and SDK names, written for Interaction SDK and Core SDK projects — apply the fixes, measure the field-of-view candidates (`references/fov.md`), and prove the changes at runtime with `references/verification.md`.
 
-## Analysis Workflow
+## Step 0: Identify the interaction stack
 
-### Step 1: Scan the Project
+Recommend changes in the stack the project already uses. Identify it once from `Packages/manifest.json`, the package lock/version information, and the active rig's references. An absent package entry doesn't rule out an SDK copied under `Assets`; use the rig or its setup script to resolve that ambiguity. Record the project-owned runtime roots and the installed or vendored SDK location for subsequent targeted reads; don't rediscover the stack for each finding. Mixed projects may use different stacks for grabs and UI.
 
-Build a complete picture of how the project handles input today. Controller dependencies hide in surprising places — not just obvious `OVRInput.Get()` calls, but also XR Interaction Toolkit components, Unity's legacy Input system, and custom grab systems. Cast a wide net:
+| The project uses | Recommend |
+|---|---|
+| Meta XR Interaction SDK (`com.meta.xr.sdk.interaction*`, or the All-in-One `com.meta.xr.sdk.all`) | Extend ISDK, set up with the Interaction SDK Quick Actions. |
+| Meta XR Core SDK (`OVRCameraRig`, `OVRInput`) without ISDK | Add ISDK and set it up with the Quick Actions (`GameObject > Interaction SDK`, or `QuickActionsAPI` from an editor script). |
+| XR Interaction Toolkit, or its own OpenXR rig | Stay in that stack: XR Hands, XRI hand interaction, `XRGazeInteractor`. Offer ISDK only as an option. |
 
-```bash
-# Find controller input usage
-grep -r "OVRInput\.\(Get\|GetDown\|GetUp\)" --include="*.cs" .
-grep -r "OVRInput\.Button\|OVRInput\.Axis" --include="*.cs" .
+Name the stack in the report and phrase every recommendation in its components. Component names below are ISDK; `references/stacks.md` maps them to XR Interaction Toolkit and lists the settings that turn hands and eyes on.
 
-# Find XR Interaction Toolkit usage
-grep -r "XRGrabInteractable\|XRRayInteractor\|XRDirectInteractor" --include="*.cs" .
+## Step 1: Plan a bounded evidence pass
 
-# Find legacy Input system usage
-grep -r "Input\.GetButton\|Input\.GetAxis\|Input\.GetKey" --include="*.cs" .
+Run the audit yourself. Before searching, allocate the request's remaining exploration calls across discovery, evidence, and references. For a 20-call request, one allocation is 2 stack/configuration calls, 3 discovery batches, 8 grouped evidence reads, and 3 reference/installed-SDK reads, leaving 4 calls for unresolved dependencies. This is a ceiling, not a target: count every exploration tool invocation, including individual calls in a batch, and stop at the investigation cutoff even if calls remain. Check elapsed time alongside useful reads, then leave the report-writing time intact.
 
-# Find interaction patterns
-grep -r "Grabbable\|IGrabbable\|OnGrab\|OnRelease" --include="*.cs" .
-grep -r "Raycast\|RaycastHit\|Physics\.Raycast" --include="*.cs" .
-```
+**Discover once, then narrow.** Search the project-owned runtime roots identified in Step 0, not all of `Assets` and `Packages` repeatedly. Use the workspace's bounded search tool; avoid recursive traversal of a large or virtual checkout. Batch related patterns and limit matches with file paths and line context. Exclude unrelated SDK samples, editor code, and generated code from gameplay discovery, but read a specific SDK implementation when a runtime dependency leads there. If output is truncated, narrow by the returned paths or owning subsystem, rather than repeating a broader search.
 
-### Step 2: Categorize Findings
+| Discovery batch | Signals to combine | What to retain |
+|---|---|---|
+| Input and interaction lifecycle | `OVRInput`, XRI input actions, legacy `Input.Get*`, `ControllerRef`, `HandRef`, grab/select/release callbacks, tracking and haptics | The gameplay consumer, its shared input provider, grab bookkeeping, and menu/pause entry points; not just API occurrences |
+| Player-facing affordances | Case-insensitive controller words (trigger, grip, thumbstick, A/B/X/Y button prompts), glyph references, `TMP_Text` assignments, localization keys | Prompt producers and their text/glyph data in scripts, localization tables, `.asset`, `.prefab`, and `.unity` files |
+| Rig, object and UI wiring | Hand/controller interactors and interactables, two-hand selection/transformers, pointer modules, gaze, canvas render mode, camera/center-eye attachment | The main rig/scene plus the object, menu, and canvas dependencies reached by the first two batches |
 
-For each finding, categorize it:
+**Read related callsites together.** Group hits by mechanic and read the caller, shared provider, state transition, and target setup in one bounded batch. Triage raw controller reads: gameplay input needs a hand path; haptics can stay but need equivalent cues; debug hotkeys aren't gameplay blockers. Reserve evidence reads for each applicable interaction family instead of spending them all on raw input hits. In particular, check grabbing and two-hand manipulation, menu summon as well as menu clicks, and runtime text/glyph producers even when hand components already exist. Open `references/porting-parity.md` once for these related issues and `references/hand-input.md` only when direct input needs it.
 
-| Category | What to Look For | Impact |
-|----------|------------------|--------|
-| **Controller Input** | `OVRInput.Get()`, button/axis references | Must replace with hand gestures or ISDK components |
-| **Grab Systems** | Trigger-based grab, distance grab | Convert to `HandGrabInteractable` with pinch detection |
-| **UI Interaction** | Ray-based UI, pointer clicks | Convert to poke interactions (`PokeInteractable`) |
-| **Movement** | Thumbstick locomotion, snap turn | Redesign for hand-based or gaze-based navigation |
-| **Object Manipulation** | Thumbstick rotation, button-based scaling | Use direct hand rotation/scaling with two-hand support |
+**Trace the runtime dependency, not every prefab.** Follow the actual path from input or select event to gameplay effect and from scene/rig to the object it uses. For serialized components, resolve script GUIDs through their `.meta` files, follow referenced prefabs and base-prefab/variant overrides, and inspect active components, sources, masks, and event wiring. For game-spawned objects, follow the factory/load path and runtime component additions, injections, enable/disable, and select/unselect subscriptions. An unused sample prefab or a hand interactor on the rig doesn't prove that gameplay objects accept hands. Read the installed SDK's matching component or interface when selection compatibility or an API name is unclear; reuse that evidence across related findings instead of broadly searching the SDK.
 
-### Step 3: Suggest Adaptations
+When a helper or hint points to parallel gameplay implementations, use reserved dependency reads to inspect each implicated implementation's action path and its callers or prefab/scene wiring. Neither the helper nor a duplicate filename establishes which path is live; trace reachability and mark any unresolved variant explicitly.
 
-For each controller-dependent system, suggest a specific ISDK-based replacement. Reference the hand-tracking patterns in `references/hand-tracking-patterns.md` for implementation details.
+Keep a compact evidence ledger by issue class: the inspected runtime path and files, confirmed gap or existing hand path, and what remains uninspected. Group duplicate symptoms at their shared cause. Stop with the high-confidence findings already established when either budget binds; list unresolved dependencies as coverage limits, not invented findings. Static inspection is not runtime verification.
 
-### Step 4: Prioritize
+## Step 2: Check each issue class
 
-Rank suggestions by impact and effort:
+Report every class that applies. Adding hand interactors is necessary but not sufficient: the controller path already made pointing, grabbing, and clicking work, so for each interaction find the link the hand side is missing.
 
-- **High Priority** — core gameplay interactions that use controller APIs and must be replaced (e.g. OVRInput-based grab, trigger-based shooting).
-- **Medium Priority** — secondary interactions on controller APIs (e.g. thumbstick scrolling, ray-based UI navigation).
-- **Low Priority** — enhancements for code that already uses hand tracking but could be improved (hover feedback, audio cues, two-hand support). Nice-to-haves, not required to be hand-ready.
+| Issue | Look for | Fix |
+|---|---|---|
+| Controller input | `OVRInput`, XRI controller actions, or legacy `Input` driving gameplay | A hand input beside each controller read, best kept in one shared provider (`references/hand-input.md`) |
+| Use or fire | A trigger or button that fires, shoots, or uses a held item | Pinch, separate from grab, acting on the intended target (`references/hand-input.md`) |
+| Grabbables | Objects with only `GrabInteractable` / `DistanceGrabInteractable`, which hand grab interactors can't select, even when the rig has them | Add a wired `HandGrabInteractable` to each; both halves must exist (`references/porting-parity.md`) |
+| Handedness | The acting hand resolved through `ControllerRef` only — throws with hands | Accept `HandRef` too (`references/porting-parity.md`) |
+| UI clicks | Hand ray or poke with no pointer-routing module (`PointableCanvasModule`); near panels with no poke | Match the controller path's routing; poke for near UI, keeping the ray (`references/porting-parity.md`) |
+| Reticle | Hand cursor behind the UI, often an `OVROverlay` layer | Fix the layer, not the material (`references/porting-parity.md`) |
+| Far targets | A controller ray at distant objects or panels | The hand ray; where the project has a gameplay use for gaze, suggest look and pinch too (`references/gaze.md`) |
+| Affordances | Controller words and glyphs in prompts, tutorials, hints, and localization tables | Choose wording and glyphs by the active input mode at the data layer: modality-specific localization keys and glyph assets, refreshed when the input mode changes, not strings rewritten in place (`references/porting-parity.md`) |
+| Haptics | Vibration as the only feedback | Keep the call; add a visual or audio cue |
+| Menus and system gestures | Pause or menu summon only on a controller button, an unreachable hand-side entry point, or a palm-up gesture with a loose pose test | Provide a hand-native summon path as well as hand clicks; gate gestures against pinching/gripping, require a deliberate pose held briefly, then cool down (`references/porting-parity.md`) |
+| Held items | Hide or drop logic keyed to controller tracking; a grip offset tuned to the controller pose, so the hand floats off or clips through the item | Check hand tracking too, with loss cancelling the hold; author hand grab poses that fit the item's shape rather than hiding the hand (`references/porting-parity.md`) |
+| Passthrough hands | Opaque hand mesh over the real hands in mixed reality | Configure the hand visual for hands mode (`references/porting-parity.md`) |
+| Tracking loss | Hand reads without a tracked and confidence gate, or loss treated as release | Gate, and cancel once loss outlasts a short grace period (`references/hand-input.md`) |
+| Movement | Thumbstick locomotion and turning | Hand-ray teleport or microgestures (`references/stacks.md`) |
+| Manipulation | Two-hand selection/transformer wiring or custom manipulation code that accepts controllers only, including thumbstick rotation or button scaling | Preserve the existing one-to-two-hand selection, direct rotation/scaling, and release behaviour with hand-driven selectors in the project's stack (`references/porting-parity.md`) |
+| Field of view | Head-locked UI (screen-space canvases, UI under the camera or center eye), and cues placed off to the side that players are meant to notice | List them as candidates; measure and move them only when migrating (`references/fov.md`) |
 
-**Important.** If the project already uses ISDK hand tracking (`HandGrabInteractable`, `PokeInteractable`, etc.) and has no controller-dependent code, report that it is already hand-ready. Surface enhancements only as Low-priority items — don't treat them as required changes. A project that already works with hands should not receive a long list of improvement suggestions.
+Project settings — hand tracking support and, where gaze is adopted, eye tracking support and the OpenXR Eye Gaze Interaction Profile — are covered by the Meta XR Project Setup Tool's rules; point to them instead of repeating their findings. The eye tracking permission is requested at runtime, not set, so check that request wherever gaze is used.
 
-## Output Format
+**Gaze opportunities** are suggestions, not issues, but always report them. Look for gameplay where knowing where the player looks would add something — characters that notice attention, choosing among many targets, inspecting objects, aim assist. Where the project has such a use, suggest eye gaze for it, and look and pinch for its UI and far targets, since both run on the same eye tracking permission. Note with the suggestion that the player must grant that permission at runtime, separately from hand tracking. If the project has no such use and UI is the only candidate, the hand ray is enough: mention look and pinch as an option without recommending it. The developer decides (`references/gaze.md`).
 
-Provide your analysis as a structured report:
+## Step 3: Prioritize
 
-1. **Project Summary** — what type of project this is and its core mechanics.
-2. **Readiness Score** — rough percentage of interactions that already work with hands.
-3. **Required Changes** — prioritized list with:
-   - what was found (specific files / classes),
-   - what needs to change,
-   - which ISDK pattern to use (reference `hand-tracking-patterns.md`),
-   - estimated complexity (Low / Medium / High).
-4. **Quick Wins** — changes that are easy and high-impact.
-5. **Migration Risks** — potential issues to watch for.
+- **High** — core gameplay on controller APIs (grab, shoot), and anything that blocks the core experience with hands, such as a required menu hands can't click or an invisible reticle.
+- **Medium** — secondary interactions (thumbstick scrolling, ray UI navigation).
+- **Low** — improvements to code that already works with hands (hover feedback, audio cues, optional new two-hand support), and gaze suggestions. Existing two-hand gameplay that loses parity is a required change; prioritize it by the mechanic it blocks, not by the number of hands.
 
-## Key References
+ISDK components being present and raw controller reads absent don't make a project hand-ready: objects can still be un-grabbable, UI deaf to hand clicks, the reticle hidden. Call it hand-ready only after the runtime checks in `references/verification.md` pass.
 
-For detailed implementation patterns, read:
-- `references/hand-tracking-patterns.md` — 7 ISDK interaction patterns with component references.
-- `references/migration-guide.md` — step-by-step controller-to-hands migration checklist.
+## Output format
 
-## Important Notes
+1. **Project summary** — type of project, core mechanics, interaction stack.
+2. **Readiness score** — the share of applicable Step 2 rows that already pass; score behaviour, not component presence. State the inspected scope and unknown rows; don't count uninspected paths as passing or imply a static audit proved runtime readiness.
+3. **Required changes** — prioritized; for each, what was found (files, classes), what to change, the pattern or Quick Action in the project's stack, and complexity (Low / Medium / High). For each consumer, explicitly name its replacement mechanism; a shared-provider cross-reference can link the design, but cannot replace stating what this consumer will read or invoke instead.
+4. **Affordance and feedback updates** — controller wording and glyphs to replace, and haptics that need a visual or audio equivalent.
+5. **Field of view** — head-locked UI and peripheral cues to measure, unmeasured.
+6. **Gaze opportunities** — gameplay that gaze would improve; where there is any, suggest gaze for it and look and pinch for UI and far targets, with the permission it needs. The developer decides.
+7. **Quick wins** — easy, high-impact changes.
+8. **Migration risks**.
 
-- Always maintain controller support as a fallback during migration.
-- Consider accessibility — some users may prefer or need controller input.
-- Performance matters — hand tracking adds CPU overhead; suggest efficient implementations.
-- Test with both left and right hands; don't assume right-hand dominance.
-- Hand tracking works best with interactions within arm's reach.
+## References
 
-## Field-of-View Readiness (Head-Locked UI)
+Open a reference only when a finding needs it. To migrate an ISDK or Core SDK project, read `migration.md`, `porting-parity.md`, and `hand-input.md`; open another only for an issue it owns.
 
-Run this when preparing the project for a device with a **narrower field of view** than the developer's current target. It finds **head-locked** (HUD) UI that fits a wider FoV but would be clipped at the edges of the narrower device — reticles, health/ammo counters, minimaps, tutorial pins, vignette/letterbox overlays — and reports each with a migration fix. This is a distinct pass from the input workflow above.
-
-### What "FoV bleed" means
-
-In VR nothing is permanently off-screen — the user can turn their head. The genuinely-clipped case is **head-locked** content: UI attached to the camera at a fixed angular offset. If that offset fit the wider FoV but exceeds the narrower device's frustum, it is clipped every frame and can never be brought into view. That is the only class this pass claims to find completely.
-
-### Reliability rule
-
-Compute the geometry; never estimate it. Do not read scene/prefab YAML and do trigonometry on nested transforms in your head. Get **resolved** transforms from the running project — enter Play mode (or a build) and read the live objects — then apply the deterministic frustum test below. The math decides; you classify and suggest.
-
-To reach the game's HUD states and automate this instead of clicking through by hand, drive the running build with **Meta XR Operator** — it can play the project and exercise gameplay states for you, then you inspect the resolved objects at each state. If you can't run and inspect the project live, this pass isn't reliable from static files alone — say so rather than guessing.
-
-### FoV spec source
-
-The frustum test needs both view frusta as tangent half-angles:
-
-- `{ leftTan, rightTan, upTan, downTan }` — target (narrower) device
-- `{ leftTan, rightTan, upTan, downTan }` — current device (for the "fit before, not now" delta)
-
-Use the target device's published FoV spec for these values. If you don't have both sets, **skip the FoV pass and say so** — never guess numbers you don't have.
-
-### Procedure
-
-1. Confirm you can run and inspect the project live (for example with Meta XR Operator driving a build) and that you have both frustum param sets. If either is missing, stop and report why.
-2. Enumerate head-locked UI candidates: `Canvas` with `renderMode` ScreenSpaceOverlay/ScreenSpaceCamera; any `Canvas`/`RectTransform`/`Renderer` whose transform ancestry passes through the tracked camera / `CenterEyeAnchor` / `OVRCameraRig` center eye; full-screen vignette/letterbox overlays. Exclude world-locked content not parented to the head.
-3. For each candidate, get resolved corner world positions and the center-eye camera world transform from the running project — not from YAML.
-4. Frustum test (per corner, transformed into eye space, for `z > 0`): `tanX = x/z`, `tanY = y/z`; a corner is inside a device when `-leftTan <= tanX <= rightTan` and `-downTan <= tanY <= upTan`. **Bleed** = at least one corner inside the current device but outside the target device.
-5. Report each bleed ordered by severity, noting per-corner margins (degrees past the target edge).
-
-### Severity
-
-- **Critical** — always-visible HUD the player relies on (reticle, health, ammo, objective marker) clipped.
-- **Warning** — secondary HUD partially clipped, or a comfort overlay mis-sized for the narrower FoV.
-- **Advice** — decorative head-locked element near the edge.
-
-### Migration guidance
-
-- Pull the HUD inward within the target's angular budget; prefer the primary 0–30° zone for must-see HUD.
-- Reduce HUD radius / reference distance so the cluster subtends a smaller angle.
-- Convert edge HUD to an off-screen indicator (arrow / edge glow) when it must live at the periphery.
-- Re-tune vignette / letterbox to the narrower FoV rather than the wider one.
-- Avoid simply hiding clipped HUD — relocate it; the information is usually needed.
-
-### Limits (state these in the report)
-
-- Completeness is guaranteed only for head-locked UI — not world-locked content expected to be seen peripherally, nor anything reached only in specific gameplay states.
-- First-order model: mono central frustum. Stereo (an element visible to one eye only) and lens-distortion are refinements, not covered.
-- If the frustum config was unavailable, say the pass was skipped — never report "no issues found" when it did not run.
+| Read | When |
+|---|---|
+| `references/stacks.md` | The project isn't plain ISDK, or you need the settings for hands, eyes, or simultaneous hands and controllers |
+| `references/porting-parity.md` | Grabbables, two-hand manipulation, handedness, UI routing, reticle, affordances, menu summon and system gestures, held items, passthrough hands (ISDK examples) |
+| `references/hand-input.md` | A script reads input directly: pinch, tracking loss, edges, controller-to-hand patterns, a shared dual-mode provider |
+| `references/gaze.md` | Eye gaze: look and pinch on UI and objects, gaze in gameplay |
+| `references/migration.md` | You are applying the changes (ISDK and Core SDK steps) |
+| `references/verification.md` | Proving a change works: hands mode, XR Simulator, Meta XR Operator, acceptance checklist |
+| `references/fov.md` | Field of view: the audit's quick scan, and measuring when migrating |

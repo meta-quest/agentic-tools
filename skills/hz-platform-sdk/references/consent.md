@@ -3,9 +3,9 @@
 | Field | Value |
 |-------|-------|
 | **Kotlin Package** | `horizon.platform.consent` |
-| **Documentation** | https://developers.meta.com/horizon/documentation/android-apps/ps-platform-sdk-consent |
+| **Documentation** | https://developers.meta.com/vr/documentation/android-apps/ps-platform-sdk-consent |
 | **Minimum OS** | HzOS v83 |
-| **Maven Artifact** | `horizon-platform-sdk-consent-kotlin` |
+| **Maven Coordinate** | `com.meta.horizon.platform.sdk:consent-kotlin` |
 
 > For initial setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
@@ -76,20 +76,17 @@ try {
     )
 
     when (result.outcome) {
-        ConsentLaunchOutcome.APPROVED -> {
+        ConsentLaunchOutcome.Approved -> {
             // User agreed to the consent -- proceed with the feature
         }
-        ConsentLaunchOutcome.DENIED -> {
+        ConsentLaunchOutcome.Denied -> {
             // User declined the consent -- do not enable the feature
         }
-        ConsentLaunchOutcome.DISMISSED -> {
+        ConsentLaunchOutcome.Dismissed -> {
             // User dismissed the consent dialog without making a choice
         }
-        ConsentLaunchOutcome.NOT_REQUIRED -> {
-            // Consent was already completed -- no UI was shown
-        }
-        ConsentLaunchOutcome.UNKNOWN -> {
-            // Unknown outcome -- handle gracefully
+        ConsentLaunchOutcome.NotRequired -> {
+            // No UI shown; not a grant -- check getConsentStatus() for ConsentStatus.Consented
         }
     }
 
@@ -113,7 +110,7 @@ try {
 |----------|------|---------|-------------|
 | `status` | `ConsentStatus` | -- | Current status of the consent |
 | `consentType` | `String` | `""` | Type identifier for the consent |
-| `decisionTime` | `Long` | `0` | Timestamp of the last status update (epoch millis) |
+| `decisionTime` | `Long` | `0` | Timestamp of the last status update |
 | `version` | `String?` | `null` | Optional version of the consent |
 
 ### `ConsentLaunchResult` Model (returned by `launchConsentIfRequired()`)
@@ -126,20 +123,19 @@ try {
 
 | Value | Ordinal | Description |
 |-------|---------|-------------|
-| `DEFAULT_NOT_SEEN` | 0 | User has not seen the consent yet |
-| `SEEN` | 1 | User has seen the consent but has not approved or declined |
-| `WITHDRAWN` | 2 | User declined or later withdrew consent |
-| `CONSENTED` | 3 | User has agreed to the consent |
+| `DefaultNotSeen` | 0 | User has not seen the consent yet |
+| `Seen` | 1 | User has seen the consent but has not approved or declined |
+| `Withdrawn` | 2 | User declined or later withdrew consent |
+| `Consented` | 3 | User has agreed to the consent |
 
 ### `ConsentLaunchOutcome` Enum
 
 | Value | Ordinal | Description |
 |-------|---------|-------------|
-| `NOT_REQUIRED` | 0 | Consent was already completed; no UI was shown |
-| `DISMISSED` | 1 | User dismissed the consent dialog without choosing |
-| `DENIED` | 2 | User declined the consent |
-| `APPROVED` | 3 | User agreed to the consent |
-| `UNKNOWN` | 4 | Unknown outcome |
+| `NotRequired` | 0 | Flow already completed (the user previously dismissed, consented, or withdrew); no UI was shown |
+| `Dismissed` | 1 | User dismissed the consent dialog without choosing |
+| `Denied` | 2 | User declined the consent |
+| `Approved` | 3 | User agreed to the consent |
 
 ## Error Handling
 
@@ -147,7 +143,7 @@ Both `getConsentStatus()` and `launchConsentIfRequired()` throw `ConsentExceptio
 
 ### Package-Specific Status Codes (`ConsentStatusCode`)
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+For common status codes, see [common-setup.md](common-setup.md).
 
 | Status Code | Value | Description | Recommended Action |
 |-------------|-------|-------------|---------------------|
@@ -170,7 +166,7 @@ suspend fun isFeatureConsented(consentFlowName: String): Boolean {
     val client = Consent()
     return try {
         val results = client.getConsentStatus(consentFlowName, null, null)
-        results.any { it.status == ConsentStatus.CONSENTED }
+        results.any { it.status == ConsentStatus.Consented }
     } catch (e: ConsentException) {
         false
     }
@@ -199,11 +195,10 @@ suspend fun requestConsent(consentFlowName: String): ConsentResult {
     return try {
         val result = client.launchConsentIfRequired(consentFlowName, null, null)
         when (result.outcome) {
-            ConsentLaunchOutcome.APPROVED -> ConsentResult.Granted
-            ConsentLaunchOutcome.DENIED -> ConsentResult.Denied
-            ConsentLaunchOutcome.DISMISSED -> ConsentResult.Dismissed
-            ConsentLaunchOutcome.NOT_REQUIRED -> ConsentResult.AlreadyCompleted
-            ConsentLaunchOutcome.UNKNOWN -> ConsentResult.Error("Unknown outcome")
+            ConsentLaunchOutcome.Approved -> ConsentResult.Granted
+            ConsentLaunchOutcome.Denied -> ConsentResult.Denied
+            ConsentLaunchOutcome.Dismissed -> ConsentResult.Dismissed
+            ConsentLaunchOutcome.NotRequired -> ConsentResult.AlreadyCompleted  // No UI shown; not a grant -- check getConsentStatus() for ConsentStatus.Consented
         }
     } catch (e: ConsentException) {
         ConsentResult.Error(e.message ?: "Failed to launch consent")
@@ -243,7 +238,7 @@ class ConsentRepository {
         return try {
             // First check if already consented
             val statuses = consent.getConsentStatus(consentFlowName, null, null)
-            val alreadyConsented = statuses.any { it.status == ConsentStatus.CONSENTED }
+            val alreadyConsented = statuses.any { it.status == ConsentStatus.Consented }
 
             if (alreadyConsented) {
                 return ConsentGateResult.Allowed
@@ -252,11 +247,10 @@ class ConsentRepository {
             // Launch consent flow
             val result = consent.launchConsentIfRequired(consentFlowName, null, null)
             when (result.outcome) {
-                ConsentLaunchOutcome.APPROVED,
-                ConsentLaunchOutcome.NOT_REQUIRED -> ConsentGateResult.Allowed
-                ConsentLaunchOutcome.DENIED,
-                ConsentLaunchOutcome.DISMISSED -> ConsentGateResult.Blocked
-                ConsentLaunchOutcome.UNKNOWN -> ConsentGateResult.Error("Unknown outcome")
+                ConsentLaunchOutcome.Approved -> ConsentGateResult.Allowed
+                ConsentLaunchOutcome.NotRequired -> ConsentGateResult.Blocked  // status checked above: not Consented
+                ConsentLaunchOutcome.Denied,
+                ConsentLaunchOutcome.Dismissed -> ConsentGateResult.Blocked
             }
         } catch (e: ConsentException) {
             ConsentGateResult.Error(e.message ?: "Consent check failed")
@@ -295,7 +289,7 @@ class ConsentViewModel(
             val statuses = repository.getStatus(consentFlowName)
             val currentStatus = statuses.firstOrNull()?.status
             _uiState.value = _uiState.value.copy(
-                isConsented = currentStatus == ConsentStatus.CONSENTED,
+                isConsented = currentStatus == ConsentStatus.Consented,
                 consentStatus = currentStatus,
                 isLoading = false,
             )
@@ -312,14 +306,14 @@ class ConsentViewModel(
                 is ConsentGateResult.Allowed -> {
                     _uiState.value = _uiState.value.copy(
                         isConsented = true,
-                        consentStatus = ConsentStatus.CONSENTED,
+                        consentStatus = ConsentStatus.Consented,
                         isLaunchingConsent = false,
                     )
                 }
                 is ConsentGateResult.Blocked -> {
                     _uiState.value = _uiState.value.copy(
                         isConsented = false,
-                        consentStatus = ConsentStatus.WITHDRAWN,
+                        consentStatus = ConsentStatus.Withdrawn,
                         isLaunchingConsent = false,
                     )
                 }
@@ -343,6 +337,7 @@ Some consent flows support versioning and extra parameters for contextual consen
 import horizon.platform.consent.Consent
 import horizon.platform.consent.ConsentException
 import horizon.platform.consent.enums.ConsentStatus
+import horizon.platform.consent.enums.ConsentStatusCode
 
 suspend fun checkVersionedConsent(
     consentFlowName: String,
@@ -356,11 +351,11 @@ suspend fun checkVersionedConsent(
         results.firstOrNull()?.status
     } catch (e: ConsentException) {
         when {
-            e.message?.contains("2002") == true -> {
+            e.code == ConsentStatusCode.UnsupportedConsentFlowType.value -> {
                 // Unsupported consent flow type -- the flow name is invalid
                 null
             }
-            e.message?.contains("2004") == true -> {
+            e.code == ConsentStatusCode.NoConsentStatusFound.value -> {
                 // No consent status found -- consent may not apply
                 null
             }
@@ -378,10 +373,10 @@ suspend fun checkVersionedConsent(
 
 3. **Consent flow names must be valid** -- the `consentFlowName` parameter must match a recognized consent flow. Using an invalid or unsupported name returns status code 2002 (`UnsupportedConsentFlowType`).
 
-4. **Handle `NOT_REQUIRED` outcome** -- when `launchConsentIfRequired()` returns `NOT_REQUIRED`, it means the user already completed the consent (approved, denied, or dismissed previously). No UI was shown. This is not an error -- treat it according to the previously stored consent status by calling `getConsentStatus()`.
+4. **Handle `NotRequired` outcome** -- when `launchConsentIfRequired()` returns `NotRequired`, the flow was already completed (the user previously dismissed, consented, or withdrew), so no UI was shown. It is not an error and not a grant -- check `getConsentStatus()` for `ConsentStatus.Consented`.
 
 5. **Version and extra parameters are optional** -- most consent flows do not require `version` or `extraParams`. Pass `null` for both unless the specific consent flow documentation indicates otherwise.
 
-6. **Requires HzOS v83+** -- both `getConsentStatus()` and `launchConsentIfRequired()` require HzOS v83 or later. On older OS versions, they return status code 1003 (`ProviderOperationNotSupported`).
+6. **Requires HzOS v83+** -- both `getConsentStatus()` and `launchConsentIfRequired()` require HzOS v83 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
 7. **No pagination or events** -- this is a request/response API. Each call is independent. `getConsentStatus()` checks current state and `launchConsentIfRequired()` triggers a one-time UI flow.

@@ -78,8 +78,8 @@ Extended VR sessions cause cumulative fatigue even in well-designed applications
 
 - **Encourage regular breaks.** Consider providing gentle reminders after 30 to 45 minutes of continuous use.
 - **Design natural break points.** Level transitions, save points, and narrative pauses give users permission to stop and rest.
-- **Provide session timers.** Allow users to set reminders or view their session duration. A user engrossed in an experience may not notice how long they have been in the headset.
-- **Avoid punishing breaks.** Never design systems where stepping away causes loss of progress or penalties. Users must feel comfortable removing the headset at any time.
+- **Provide session timers.** Allow users to set reminders or view their session duration. A user engrossed in an experience may not notice how long they have been in VR.
+- **Avoid punishing breaks.** Never design systems where stepping away causes loss of progress or penalties. Users must feel comfortable taking off the device at any time.
 
 ## Stationary vs Room-Scale Design
 

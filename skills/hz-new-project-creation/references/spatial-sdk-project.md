@@ -2,13 +2,13 @@
 
 Use this path for an immersive or hybrid Android application that needs a 3D
 scene, spatial entities, environment control, or Android UI embedded in spatial
-panels. For a single resizable 2D app panel, use the Standard Android reference
-instead.
+panels. For a single resizable 2D app panel, or a 2D app that adds multi-layer
+windows with the Meta VR Layout SDK, use the Standard Android reference instead.
 
 ## Start from a current template
 
-Prefer a current Meta Spatial SDK template from the Meta Horizon Android Studio
-Plugin or the official Meta Spatial SDK samples. Resolve the latest stable
+Prefer a current Meta Spatial SDK template from the Meta VR Plugin for Android
+Studio or the official Meta Spatial SDK samples. Resolve the latest stable
 release at use time and preserve the template's complete Android Gradle Plugin,
 Kotlin, Spatial SDK plugin, and library version set together. Current templates
 manage those versions and dependency aliases in `gradle/libs.versions.toml`.
@@ -69,7 +69,6 @@ Add optional packages only when the app uses them:
 - `meta-spatial-sdk-isdk` for Interaction SDK integration
 - `meta-spatial-sdk-mruk` for room and scene understanding
 - `meta-spatial-sdk-spatialaudio` for spatial audio
-- `meta-spatial-sdk-uiset` for the Spatial UI Set
 
 ## Project structure
 
@@ -201,11 +200,18 @@ fun HomePanel() {
       verticalArrangement = Arrangement.Center,
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Text("Hello Quest")
+      Text("Hello Horizon OS")
     }
   }
 }
 ```
+
+For Meta VR components and styling in panels, use the Meta VR UI Set SDK
+(`com.meta.metavrx.uiset:uiset-compose-compat`, versioned by the MetaVRX BOM
+`com.meta.metavrx:metavrx-bom`) rather than `meta-spatial-sdk-uiset`. It is a
+plain Jetpack Compose library, so panel content wraps in `UiSetTheme` instead of
+`MaterialTheme`. Load `hz-metavrx-ui-set` for setup, components, and migration
+from `com.meta.spatial.uiset`.
 
 ### Custom components and systems
 
@@ -325,8 +331,8 @@ behavior.
 
 ## Spatial Editor
 
-Meta Spatial Editor is a separate visual editor; the Meta Horizon Android Studio
-Plugin provides the Spatial SDK project template and Android Studio tooling.
+Meta Spatial Editor is a separate visual editor; the Meta VR Plugin for Android
+Studio provides the Spatial SDK project template and Android Studio tooling.
 Keep the editor project at `app/scenes/Main.metaspatial` and configure the
 Spatial SDK Gradle plugin to export it into the app's runtime assets:
 

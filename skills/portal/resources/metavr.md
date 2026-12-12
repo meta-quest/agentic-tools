@@ -17,7 +17,7 @@ metavr wraps `adb` and adds higher-level commands for device management, app lif
 | `metavr mcp` | Start or install the MCP server for AI tools | ✅ |
 | `metavr config` | metavr's own config | ✅ |
 | `metavr device` | List / info / connect connected devices | ✅ supports Portal — use as the primary device discovery |
-| `metavr perf` | Perfetto trace capture / analysis — Quest-tuned | ❌ |
+| `metavr perf` | Perfetto trace capture / analysis — Horizon OS-tuned | ❌ |
 | `metavr docs`, `metavr asset` | Meta VR documentation / 3D-asset search | ❌ (Meta VR content) |
 
 ## Install
@@ -28,12 +28,12 @@ Install the standalone binary on your PATH (no prerequisites):
 
 ```bash
 # macOS and Linux
-curl -fsSL https://developers.meta.com/horizon/install-cli/ | sh
+curl -fsSL https://developers.meta.com/vr/install-cli/ | sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-iwr -useb https://developers.meta.com/horizon/install-cli/windows/ | iex
+iwr -useb https://developers.meta.com/vr/install-cli/windows/ | iex
 ```
 
 The installer adds `metavr` to your PATH (source your shell rc or open a new
@@ -68,7 +68,7 @@ Your Portal should appear. If not, see `device-setup.md` § "ADB not seeing the 
 
 ### Pin the device when multiple are connected
 
-If you have more than one device connected (Portal + Quest, multiple Portals, etc.), metavr may target the wrong one — install/launch commands can fail with `ADB request failed - device 'XXXXXXX' not found` for a device that isn't even attached anymore. Always pin explicitly with `-d <id>`:
+If you have more than one device connected (Portal + a Meta VR device, multiple Portals, etc.), metavr may target the wrong one — install/launch commands can fail with `ADB request failed - device 'XXXXXXX' not found` for a device that isn't even attached anymore. Always pin explicitly with `-d <id>`:
 
 ```bash
 metavr -d <DEVICE ID> app install -r app-debug.apk
@@ -78,7 +78,7 @@ metavr -d <DEVICE ID> app launch com.example.myapp
 Or set the env var once for the session:
 
 ```bash
-export HZDB_DEVICE=XXXXXXX
+export METAVR_DEVICE=XXXXXXX           # metavr 1.8 and 1.9 read HZDB_DEVICE instead
 metavr app install app-debug.apk      # now uses the env var
 ```
 
@@ -87,7 +87,7 @@ metavr app install app-debug.apk      # now uses the env var
 The MCP server gives AI agents direct programmatic access to metavr — install apps, run shell commands, capture screenshots, read logs — without you copying commands back and forth. Pick the one for your tool:
 
 ```bash
-metavr mcp install claude-code        # Claude Code
+metavr mcp install claude-code --execute  # Claude Code
 metavr mcp install claude-desktop     # Claude Desktop
 metavr mcp install cursor             # Cursor
 metavr mcp install vscode             # VS Code
@@ -120,11 +120,11 @@ metavr app install -r app/build/outputs/apk/debug/app-debug.apk
 #   -t/--allow-test       allow test-only APKs
 # WITHOUT -r, reinstalling over an already-installed package FAILS with
 # `INSTALL_FAILED_ALREADY_EXISTS: Attempt to re-install ... without first uninstalling`.
-# Use `metavr app clear <pkg>` (or add nothing) only when you actually want a fresh data state.
+# `metavr app clear <pkg>` and `metavr app uninstall <pkg>` delete the app's data: run them only after the user approves.
 metavr app launch com.example.myapp
 metavr app stop com.example.myapp
-metavr app clear com.example.myapp                          # wipe data
-metavr app uninstall com.example.myapp
+metavr app clear com.example.myapp                          # deletes app data: wait for the user's approval
+metavr app uninstall com.example.myapp                      # deletes app data: wait for the user's approval
 metavr app list                                             # third-party apps only by default
 metavr app list -f <name-substring>                         # filter by name substring
 metavr app foreground                                       # which app is currently visible

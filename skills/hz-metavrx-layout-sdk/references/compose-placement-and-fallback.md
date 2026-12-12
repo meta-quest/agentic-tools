@@ -68,7 +68,7 @@ ends as `WindowLifecycle.Failure.Rejected` (see [compose-lifecycle.md](compose-l
 ## Non-spatial fallback — devices without volumetric windows
 
 `SpatialScene` only places child windows on a device that supports volumetric
-windows. On one that doesn't — a phone, a HorizonOS headset older than the SDK's
+windows. On one that doesn't — a phone, a Meta VR device running a Horizon OS version older than the SDK's
 minimum supported version (**HorizonOS v207**), or an app that hasn't been granted
 the volumetric-window permission — the scene uses its **non-spatial fallback**: the
 main content renders as ordinary Compose UI and every `SpatialWindow` renders its

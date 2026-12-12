@@ -60,13 +60,18 @@ Either way, grab the cert SHA-256 (needed for assetlinks in step 4):
 
 Author it from the authoritative
 [`TwaManifest` schema](https://github.com/meta-quest/bubblewrap/blob/main/bubblewrap/packages/core/src/lib/TwaManifest.ts)
-— canonical field names and types live in that class. Reference template:
+— canonical field names and types live in that class. The non-IAP template below
+includes the required `TwaManifestJson` fields for
+`@meta-quest/bubblewrap-core@1.24.1`; validate against the version you install,
+not only the app mode and ID:
 
 ```json
 { "packageId":"com.<org>.<app>", "applicationId":"<HORIZON_APP_ID or 0>",
   "host":"<DOMAIN>", "name":"…","launcherName":"…",
   "display":"standalone","orientation":"landscape",
-  "themeColor":"#0a0418","backgroundColor":"#06010f","startUrl":"/",
+  "themeColor":"#0a0418","navigationColor":"#000000",
+  "backgroundColor":"#06010f","startUrl":"/",
+  "enableNotifications":false,"splashScreenFadeOutDuration":300,
   "iconUrl":"https://<DOMAIN>/icons/icon-512.png",
   "maskableIconUrl":"https://<DOMAIN>/icons/icon-512-maskable.png",
   "webManifestUrl":"https://<DOMAIN>/manifest.webmanifest",
@@ -74,15 +79,60 @@ Author it from the authoritative
   "appVersion":"1","appVersionName":"1","appVersionCode":1,
   "fallbackType":"customtabs","features":{},
   "isMetaQuest":true,
-  "horizonOSAppMode":"immersive",   // ← "immersive" for WebXR  |  "2D" for a 2D panel app
+  "horizonOSAppMode":"immersive",
   "fingerprints":[], "minSdkVersion":23 }
 ```
 
+- Set `enableNotifications` explicitly and `splashScreenFadeOutDuration` to a
+  finite integer in milliseconds. The released constructor does not default
+  these required fields; omitting them renders empty values in `app/build.gradle`.
+  Do not rely on `TwaManifest.validate()` alone: it does not check these fields.
 - **`horizonOSAppMode` is the 2D-vs-WebXR switch** — `"2D"` for a windowed panel,
   `"immersive"` for WebXR. A wrong value is the classic failure mode (2D app stuck
   loading, or immersive app showing a URL bar). Fix it and rebuild.
 - `applicationId` = numeric Horizon App ID. Use `"0"` to build & sideload without
-  IAP; set the real id before Store work.
+  IAP; set the real id before Store work. An app ID alone does not enable billing.
+
+### When the app uses Horizon Billing
+
+Enable Horizon Billing only for a WebXR PWA that uses IAP. For a non-WebXR 2D
+panel or an app that does not use IAP, leave billing unset and keep the
+existing features (`features: {}` if none). The following settings are for the
+immersive WebXR path in Bubblewrap 1.24.1. Merge them into the complete
+`twa-manifest.json` before `update`:
+
+```json
+{
+  "applicationId": "<HORIZON_APP_ID>",
+  "enableNotifications": true,
+  "alphaDependencies": { "enabled": true },
+  "features": {
+    "horizonBilling": { "enabled": true, "horizonOSAppMode": "immersive" }
+  }
+}
+```
+
+Preserve any other configured features. Use `"immersive"` for both the top-level
+and nested billing `horizonOSAppMode`. The nested mode controls the payment
+activity's VR category; generating a 2D activity does not make IAP supported
+for a non-WebXR panel.
+
+Both `features.horizonBilling.enabled` and `alphaDependencies.enabled` are
+required for the generator to add Horizon Billing. `enableNotifications:true`
+also enables/exports the `DelegationService` that registers the Digital Goods
+handler; the non-IAP `false` default is insufficient. After `update`, inspect the
+Horizon Billing dependency, `PaymentActivity` / `PaymentService`, Digital Goods
+handler registration and enabled delegation service before building. Setting
+these fields generates the native integration; it does not complete app/product
+setup or prove a purchase works.
+
+For normal purchase validation, use a WebXR PWA build with the real Horizon
+Application ID installed from the Meta Horizon Store, including ALPHA or BETA
+channels. The app needs the **In-app purchases and/or downloadable content**
+feature in Data Use Checkup. To test purchases with a
+sideloaded APK, open `chrome://flags` in Browser on the device and enable
+`#enable-debug-for-store-billing`. Store-channel installs do not need this flag.
+See [In-app purchases in WebXR PWAs](https://developers.meta.com/horizon/documentation/web/ps-iap/).
 
 ## Step 3: Build
 
@@ -100,9 +150,13 @@ bubblewrap update && bubblewrap build
 
 ## Step 4: Digital Asset Links
 
-A TWA "will not launch" if asset-link verification fails. Host the file on the SAME
-domain (and on every `additional_trusted_origins` host), with the package name and
-the colon-hex SHA-256 from step 1:
+Failed asset-link verification blocks an **immersive** PWA from launching. A
+**2D** PWA instead displays custom-tab UI when its web origin is unverified
+(the template uses `fallbackType:"customtabs"`). Do not diagnose every URL bar
+as an app-mode mismatch.
+
+Host the file on the SAME domain (and on every `additional_trusted_origins`
+host), with the package name and the colon-hex SHA-256 from step 1:
 
 ```json
 // public/.well-known/assetlinks.json

@@ -86,8 +86,8 @@ After `SETUP COMPLETE`, finalize the build configuration:
 3. Set **Texture Compression** to **ASTC**.
 4. Click **Player Settings** to verify your company / product / package name.
 
-ASTC is the required texture compression format for Meta VR. Using ETC2 will
-result in larger builds and worse visual quality.
+ASTC is the recommended default for Meta VR. Check the visual quality and
+memory use of the selected compression settings on your target device.
 
 ## Step 7: Build and Deploy
 

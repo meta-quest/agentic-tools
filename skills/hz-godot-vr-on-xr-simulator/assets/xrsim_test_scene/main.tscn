@@ -1,0 +1,150 @@
+[gd_scene load_steps=19 format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.05, 0.05, 0.2, 1)
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_floor"]
+shading_mode = 0
+albedo_color = Color(0.3, 0.3, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_front"]
+shading_mode = 0
+albedo_color = Color(0.85, 0.85, 0.85, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_back"]
+shading_mode = 0
+albedo_color = Color(0.45, 0.8, 0.85, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_left"]
+shading_mode = 0
+albedo_color = Color(0.6, 0.45, 0.85, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_right"]
+shading_mode = 0
+albedo_color = Color(0.95, 0.6, 0.3, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_red"]
+shading_mode = 0
+albedo_color = Color(1, 0, 0, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_blue"]
+shading_mode = 0
+albedo_color = Color(0, 0, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_yellow"]
+shading_mode = 0
+albedo_color = Color(1, 1, 0, 1)
+
+[sub_resource type="StandardMaterial3D" id="m_green"]
+shading_mode = 0
+albedo_color = Color(0, 0.8, 0, 1)
+
+[sub_resource type="BoxMesh" id="floor_mesh"]
+size = Vector3(8, 0.02, 8)
+
+[sub_resource type="BoxMesh" id="wall_x_mesh"]
+size = Vector3(8.2, 3, 0.1)
+
+[sub_resource type="BoxMesh" id="wall_z_mesh"]
+size = Vector3(0.1, 3, 8.2)
+
+[sub_resource type="BoxMesh" id="cube_mesh"]
+size = Vector3(0.4, 0.4, 0.4)
+
+[sub_resource type="SphereMesh" id="sphere_mesh"]
+radius = 0.25
+height = 0.5
+radial_segments = 24
+rings = 12
+
+[sub_resource type="CylinderMesh" id="cylinder_mesh"]
+top_radius = 0.3
+bottom_radius = 0.3
+height = 1.6
+radial_segments = 24
+
+[sub_resource type="CylinderMesh" id="cone_mesh"]
+top_radius = 0.0
+bottom_radius = 0.35
+height = 1.0
+radial_segments = 24
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="XROrigin3D" type="XROrigin3D" parent="."]
+
+[node name="XRCamera3D" type="XRCamera3D" parent="XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+far = 50.0
+
+[node name="LeftController" type="XRController3D" parent="XROrigin3D"]
+tracker = &"left_hand"
+pose = &"aim"
+
+[node name="RightController" type="XRController3D" parent="XROrigin3D"]
+tracker = &"right_hand"
+pose = &"aim"
+
+[node name="Room" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0)
+mesh = SubResource("floor_mesh")
+surface_material_override/0 = SubResource("m_floor")
+
+[node name="FrontWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, -4.05)
+mesh = SubResource("wall_x_mesh")
+surface_material_override/0 = SubResource("m_front")
+
+[node name="BackWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 4.05)
+mesh = SubResource("wall_x_mesh")
+surface_material_override/0 = SubResource("m_back")
+
+[node name="LeftWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.05, 1.5, 0)
+mesh = SubResource("wall_z_mesh")
+surface_material_override/0 = SubResource("m_left")
+
+[node name="RightWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.05, 1.5, 0)
+mesh = SubResource("wall_z_mesh")
+surface_material_override/0 = SubResource("m_right")
+
+[node name="Label" type="Label3D" parent="Room"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, -3.94)
+pixel_size = 0.004
+modulate = Color(0, 0, 0, 1)
+outline_size = 0
+text = "XRSIM TEST"
+font_size = 128
+
+[node name="RedCube" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.414, 1.6, -1.414)
+mesh = SubResource("cube_mesh")
+surface_material_override/0 = SubResource("m_red")
+
+[node name="BlueSphere" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.25, 1.3, -2.165)
+mesh = SubResource("sphere_mesh")
+surface_material_override/0 = SubResource("m_blue")
+
+[node name="YellowCylinder" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 2.5)
+mesh = SubResource("cylinder_mesh")
+surface_material_override/0 = SubResource("m_yellow")
+
+[node name="GreenCone" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.5, 0)
+mesh = SubResource("cone_mesh")
+surface_material_override/0 = SubResource("m_green")

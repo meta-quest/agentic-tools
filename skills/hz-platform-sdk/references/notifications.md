@@ -1,9 +1,9 @@
 # Notifications API
 
 - **Kotlin Package**: `horizon.platform.notifications`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-platform-intro/
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-platform-intro/
 - **Minimum OS**: HzOS v83
-- **Maven Artifact**: `horizon-platform-sdk-notifications-kotlin`
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:notifications-kotlin`
 
 ## Overview
 
@@ -97,7 +97,7 @@ Built using the builder pattern via `DeviceNotificationConfig.builder()`.
 | `mediaAttachmentUri` | `String?` | `null` | URI of an image to attach |
 | `ndid` | `String?` | `null` | Unique notification delivery ID for tracking |
 | `isToastOnly` | `Boolean?` | `null` | If `true`, show only as toast (not in feed) |
-| `appPackageNameForAppIcon` | `String?` | `null` | Package name for custom app icon (deprecated) |
+| `appPackageNameForAppIcon` | `String?` | `null` | Present in SDK 0.2.2, but the service no longer uses it; leave it null. |
 | `actionDisplayType` | `ActionDisplayType?` | `null` | How action buttons are displayed |
 | `actionTitle` | `String?` | `null` | Title text for the action button |
 | `actionIcon` | `ActionIcon?` | `null` | Icon for the action button |
@@ -115,7 +115,6 @@ Determines how notification action buttons are rendered.
 | `Iconable` | 0 | Actions displayed with colored icons |
 | `IconableColorless` | 1 | Actions displayed with colorless icons |
 | `TextOnly` | 2 | Actions displayed as text only, without icons |
-| `Unknown` | 3 | Unknown display type |
 
 ### `ActionIcon` Enum
 
@@ -142,7 +141,6 @@ Specifies the icon for a notification action button.
 | `Download` | 16 | Download icon |
 | `Check` | 17 | Check icon (confirmation) |
 | `Share` | 18 | Share icon (sharing content) |
-| `Unknown` | 19 | Unknown icon |
 
 ## Error Handling
 
@@ -373,7 +371,7 @@ class NotificationViewModel(
 
 ## Important Notes
 
-1. **Requires HzOS v83+** -- `deviceNotification()` requires HzOS v83 or later. On older OS versions, it returns status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+1. **Requires HzOS v83+** -- `deviceNotification()` requires HzOS v83 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
 2. **Use unique `ndid` values** -- each notification must have a unique notification delivery ID (`ndid`). If you reuse the same `ndid` for a different notification, the new notification will not be displayed. Use timestamps or UUIDs to generate unique values.
 
@@ -381,4 +379,4 @@ class NotificationViewModel(
 
 4. **Action button configuration** -- to add an action button to a notification, set at minimum `actionTitle` and one of `actionAppId`, `actionPackageName`, or `actionIntentData` to define what happens when the button is clicked. Use `actionDisplayType` to control how the button is rendered (with icon, without icon, or text only).
 
-5. **`appPackageNameForAppIcon` is deprecated** -- this field for customizing the notification app icon is deprecated. Avoid using it in new code.
+5. **`appPackageNameForAppIcon` is ignored** -- present in SDK 0.2.2, but the service no longer uses it; leave it null.

@@ -1,9 +1,9 @@
 # Application Lifecycle API
 
 - **Kotlin Package**: `horizon.platform.applicationlifecycle`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-platform-sdk-application-lifecycle
-- **Minimum OS**: HzOS v78
-- **Maven Artifact**: `horizon-platform-sdk-application-lifecycle-kotlin`
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-platform-sdk-application-lifecycle
+- **Minimum OS**: HzOS v78 for `getLaunchDetails()`/`launchIntentChanged()`; v83 for `logDeeplinkResult()`
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:application-lifecycle-kotlin`
 
 > For setup, initialization, and common status codes, see [common-setup.md](common-setup.md).
 
@@ -56,19 +56,22 @@ Use this to detect when a new launch intent is received while the app is already
 ```kotlin
 import horizon.platform.applicationlifecycle.ApplicationLifecycle
 import horizon.platform.applicationlifecycle.ApplicationLifecycleException
+import kotlinx.coroutines.flow.catch
 
 val applicationLifecycle = ApplicationLifecycle()
 
-applicationLifecycle.launchIntentChanged().collect { intentType: String ->
-    // A new launch intent was received
-    // Call getLaunchDetails() to get the full details
-    try {
-        val details = applicationLifecycle.getLaunchDetails()
-        // Handle the new launch intent
-    } catch (e: ApplicationLifecycleException) {
-        // Handle error
+applicationLifecycle.launchIntentChanged()
+    .catch { e -> /* ApplicationLifecycleException from the stream */ }
+    .collect { intentType: String ->
+        // A new launch intent was received
+        // Call getLaunchDetails() to get the full details
+        try {
+            val details = applicationLifecycle.getLaunchDetails()
+            // Handle the new launch intent
+        } catch (e: ApplicationLifecycleException) {
+            // Handle error
+        }
     }
-}
 ```
 
 **Return type**: `Flow<String>` -- a Kotlin Flow that emits the type of launch intent received.
@@ -151,7 +154,7 @@ try {
 
 ## Error Handling
 
-All methods throw `ApplicationLifecycleException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch. The `launchIntentChanged()` Flow throws the exception from within the `collect` block.
+All methods throw `ApplicationLifecycleException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch. The `launchIntentChanged()` Flow throws the exception out of `collect`; an uncaught throw in `viewModelScope`/`lifecycleScope` crashes the app, so add `.catch { }` before `collect`. `.catch { }` covers only the upstream Flow: a suspend call made inside the `collect { }` lambda (e.g. `getLaunchDetails()`) needs its own try/catch.
 
 ### Status Codes (`ApplicationLifecycleStatusCode`)
 
@@ -164,6 +167,7 @@ This API uses only the common status codes. See [common-setup.md](common-setup.m
 Detect how the application was launched and take action accordingly.
 
 ```kotlin
+import android.util.Log
 import horizon.platform.applicationlifecycle.ApplicationLifecycle
 import horizon.platform.applicationlifecycle.ApplicationLifecycleException
 import horizon.platform.applicationlifecycle.enums.LaunchType
@@ -208,6 +212,7 @@ suspend fun handleAppLaunch() {
 Handle a deeplink and log whether it succeeded or failed.
 
 ```kotlin
+import android.util.Log
 import horizon.platform.applicationlifecycle.ApplicationLifecycle
 import horizon.platform.applicationlifecycle.ApplicationLifecycleException
 import horizon.platform.applicationlifecycle.enums.LaunchResult
@@ -245,10 +250,13 @@ suspend fun handleDeeplink() {
 Subscribe to launch intent changes to handle app-to-app travel while the app is already running.
 
 ```kotlin
+import android.util.Log
 import horizon.platform.applicationlifecycle.ApplicationLifecycle
 import horizon.platform.applicationlifecycle.ApplicationLifecycleException
 import horizon.platform.applicationlifecycle.enums.LaunchType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
 fun observeLaunchIntents(scope: CoroutineScope) {
     val client = ApplicationLifecycle()
@@ -412,7 +420,7 @@ suspend fun handleInviteLaunch(): InviteResult {
 
 ## Important Notes
 
-1. **`launchIntentChanged()` returns a `Flow<String>`** -- it is not a suspend function. Collect the Flow within a coroutine scope. The Flow emits whenever a new launch intent is received, including during warm starts.
+1. **`launchIntentChanged()` returns a `Flow<String>`** -- it is not a suspend function. Collect the Flow within a coroutine scope, with `.catch { }` before `collect` (collection throws `ApplicationLifecycleException`). The Flow emits whenever a new launch intent is received, including during warm starts.
 
 2. **Call `getLaunchDetails()` after receiving a `launchIntentChanged()` event** -- the event only provides the intent type as a string. To get the full launch details (deeplink message, destination, session IDs, users), call `getLaunchDetails()` in response to the event.
 
@@ -420,8 +428,8 @@ suspend fun handleInviteLaunch(): InviteResult {
 
 4. **`LaunchType.Coordinated` is deprecated** -- do not use this launch type. Handle it as a fallback case but do not design new flows around it.
 
-5. **The `users` field requires the Users SDK** -- if you need to access `LaunchDetails.users`, add the `horizon-platform-sdk-users-kotlin` dependency. Each `User` object contains `id`, `displayName`, `imageUrl`, and `oculusId`.
+5. **The `users` field requires the Users SDK** -- if you need to access `LaunchDetails.users`, add the `com.meta.horizon.platform.sdk:users-kotlin` dependency. Each `User` object contains `id`, `displayName`, `imageUrl`, and `oculusId`.
 
-6. **Requires HzOS v78+** -- `getLaunchDetails()` and `launchIntentChanged()` require HzOS v78 or later. `logDeeplinkResult()` requires HzOS v83 or later. On older OS versions, they return status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+6. **Requires HzOS v78+** -- `getLaunchDetails()` and `launchIntentChanged()` require HzOS v78 or later. `logDeeplinkResult()` requires HzOS v83 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
 7. **No pagination or sessions** -- this is a simple request/response and event-based API. `getLaunchDetails()` and `logDeeplinkResult()` are one-shot calls. `launchIntentChanged()` is a long-lived event stream.

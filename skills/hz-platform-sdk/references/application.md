@@ -1,9 +1,9 @@
 # Application API
 
 - **Kotlin Package**: `horizon.platform.application`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-platform-sdk-application
-- **Minimum OS**: HzOS v78 (core API); v85 for download/install APIs
-- **Maven Artifact**: `horizon-platform-sdk-application-kotlin`
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-platform-sdk-application
+- **Minimum OS**: HzOS v79 for `getVersion()`/`launchOtherApp()`; v85 for the download/install APIs
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:application-kotlin`
 
 > For setup, initialization, and common status codes, see [common-setup.md](common-setup.md).
 
@@ -18,7 +18,7 @@ The Application API is part of the Horizon Platform SDK. It provides operations 
 5. **`cancelAppDownload()`** -- Cancel an app download that is in progress
 6. **`installAppUpdateAndRelaunch(deeplinkOptions)`** -- Install a previously downloaded update and relaunch the app
 
-The typical self-update flow is: `getVersion()` to check for updates, `startAppDownload()` to begin downloading, `checkAppDownloadProgress()` to monitor progress, and `installAppUpdateAndRelaunch()` to apply the update.
+The typical self-update flow is: `getVersion()` to check for updates, `startAppDownload()` to download (it suspends until the download finishes) while a concurrent coroutine polls `checkAppDownloadProgress()`, and `installAppUpdateAndRelaunch()` to apply the update.
 
 ## API Usage
 
@@ -71,12 +71,12 @@ try {
     val result: String = application.launchOtherApp("<target-app-id>")
 
     // Launch with deeplink options
-    val options = ApplicationOptions().apply {
-        deeplinkMessage = "join-game-123"
-        destinationApiName = "multiplayer_lobby"
-        lobbySessionId = "lobby-456"
-        matchSessionId = "match-789"
-    }
+    val options = ApplicationOptions.builder()
+        .withDeeplinkMessage("join-game-123")
+        .withDestinationApiName("multiplayer_lobby")
+        .withLobbySessionId("lobby-456")
+        .withMatchSessionId("match-789")
+        .build()
     val resultWithOptions: String = application.launchOtherApp("<target-app-id>", options)
 
 } catch (e: ApplicationException) {
@@ -92,7 +92,7 @@ try {
 
 #### Start App Download
 
-Start downloading the latest app update. Monitor progress with `checkAppDownloadProgress()`:
+Start downloading the latest app update. `startAppDownload()` suspends until the download finishes; poll progress from a concurrent coroutine (see Example 2):
 
 ```kotlin
 import horizon.platform.application.Application
@@ -186,10 +186,10 @@ try {
     val result: AppDownloadResult = application.installAppUpdateAndRelaunch()
 
     // Install with deeplink options for relaunch
-    val options = ApplicationOptions().apply {
-        deeplinkMessage = "updated-successfully"
-        destinationApiName = "home"
-    }
+    val options = ApplicationOptions.builder()
+        .withDeeplinkMessage("updated-successfully")
+        .withDestinationApiName("home")
+        .build()
     val resultWithOptions: AppDownloadResult = application.installAppUpdateAndRelaunch(options)
 
 } catch (e: ApplicationException) {
@@ -219,7 +219,7 @@ try {
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `appInstallResult` | `AppInstallResult` | `UNKNOWN` | Result of the install/download/cancel operation |
+| `appInstallResult` | `AppInstallResult` | `Unknown` | Result of the install/download/cancel operation |
 | `timestamp` | `Long` | `0` | Timestamp in milliseconds when the operation finished |
 
 ### `AppDownloadProgressResult` Model (returned by `checkAppDownloadProgress()`)
@@ -228,9 +228,11 @@ try {
 |----------|------|---------|-------------|
 | `downloadBytes` | `Long` | `0` | Total number of bytes to download |
 | `downloadedBytes` | `Long` | `0` | Number of bytes already downloaded |
-| `statusCode` | `AppStatus` | `UNKNOWN` | Current download/install status |
+| `statusCode` | `AppStatus` | `Unknown` | Current download/install status |
 
 ### `ApplicationOptions` Model (used for deeplink configuration)
+
+Built with `ApplicationOptions.builder()`, one `withX(...)` per property, then `build()`; it has no public constructor.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
@@ -244,32 +246,32 @@ try {
 
 | Value | Code | Description |
 |-------|------|-------------|
-| `UNKNOWN` | 0 | Status is unknown |
-| `ENTITLED` | 1 | User has entitlement but app is not installed |
-| `DOWNLOAD_QUEUED` | 2 | Download is queued, waiting for prior downloads |
-| `DOWNLOADING` | 3 | App is currently being downloaded |
-| `INSTALLING` | 4 | App is currently being installed |
-| `INSTALLED` | 5 | App is installed and ready to use |
-| `UNINSTALLING` | 6 | App is being uninstalled |
-| `INSTALL_QUEUED` | 7 | Installation is queued, waiting for prior installs |
+| `Unknown` | 0 | Status is unknown |
+| `Entitled` | 1 | User has entitlement but app is not installed |
+| `DownloadQueued` | 2 | Download is queued, waiting for prior downloads |
+| `Downloading` | 3 | App is currently being downloaded |
+| `Installing` | 4 | App is currently being installed |
+| `Installed` | 5 | App is installed and ready to use |
+| `Uninstalling` | 6 | App is being uninstalled |
+| `InstallQueued` | 7 | Installation is queued, waiting for prior installs |
 
 ### `AppInstallResult` Enum
 
 | Value | Code | Description |
 |-------|------|-------------|
-| `UNKNOWN` | 0 | Unknown result |
-| `LOW_STORAGE` | 1 | Failed due to low storage |
-| `NETWORK_ERROR` | 2 | Failed due to a network error |
-| `DUPLICATE_REQUEST` | 3 | Another install request is already in progress |
-| `INSTALLER_ERROR` | 4 | Internal installer error |
-| `USER_CANCELLED` | 5 | User cancelled the operation |
-| `AUTHORIZATION_ERROR` | 6 | User authorization error |
-| `SUCCESS` | 7 | Operation succeeded |
-| `NO_NEW_BINARIES_AVAILABLE` | 8 | App is already up to date |
+| `Unknown` | 0 | Unknown result |
+| `LowStorage` | 1 | Failed due to low storage |
+| `NetworkError` | 2 | Failed due to a network error |
+| `DuplicateRequest` | 3 | Another install request is already in progress |
+| `InstallerError` | 4 | Internal installer error |
+| `UserCancelled` | 5 | User cancelled the operation |
+| `AuthorizationError` | 6 | User authorization error |
+| `Success` | 7 | Operation succeeded |
+| `NoNewBinariesAvailable` | 8 | App is already up to date |
 
 ## Error Handling
 
-All API methods throw `ApplicationException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
+All API methods throw `ApplicationException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch, and read the status code from `e.code` (compare with `ApplicationStatusCode.<Name>.value`, or with the number for a code SDK 0.2.2 has no constant for).
 
 ### Application-Specific Status Codes
 
@@ -283,6 +285,7 @@ All API methods throw `ApplicationException` (extends `HzPlatformSdkException`) 
 | `TargetAppNotFoundOrInstalled` | 2006 | Target app not found or not installed | Verify the target app ID is correct |
 | `FailToLaunch` | 2007 | Launch activity failed | Verify the target app is properly installed |
 | `GetVersionFailed` | 2009 | Version retrieval failed | Internal error; retry the operation |
+| `GetInstalledApplicationsFailed` | 2010 | Retrieving installed applications failed (package manager error) | Internal error; retry the operation |
 | `PackageNotFound` | 2012 | No active download for the package | Ensure `startAppDownload()` was called first |
 | `CancelAppDownloadFailed` | 2013 | Download cancellation failed | No active download to cancel or cancellation error |
 | `UnknownError` | 2014 | Unexpected error during download/install/launch | Retry or show generic error |
@@ -291,12 +294,12 @@ All API methods throw `ApplicationException` (extends `HzPlatformSdkException`) 
 | `UserCancelled` | 2017 | User cancelled the download or installation | No action needed; user-initiated |
 | `DuplicateRequest` | 2018 | Duplicate download or install request | A request is already in progress; wait for it |
 | `NetworkError` | 2019 | Network issue prevented download | Prompt user to check connectivity and retry |
-| `AuthorizationError` | 2020 | Authorization error during download/install | Re-authenticate or verify permissions |
+| `AuthorizationError` | 2020 | Authorization error during download/install (not signed in, not entitled, or a bad entitlement state on the device); also returned when a downloaded file fails the installer's verification, such as a checksum mismatch | Check the user is signed in and owns the app; if so, retry |
 | `NoNewBinariesAvailable` | 2021 | No new binaries available for installation | App is already up to date |
-| `InstalledAppSignatureMismatch` | 2022 | Signature mismatch between installed and new app | Installation source mismatch; contact support |
+| `InstalledAppSignatureMismatch` | 2022 | The installed copy is signed with a different certificate from the Store build, for example a debug-signed sideload or a modified build | Uninstall the installed copy and reinstall from the Store |
 | `IoError` | 2023 | I/O error during download or installation | Retry; check device storage health |
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+For common status codes, see [common-setup.md](common-setup.md).
 
 ## Examples
 
@@ -338,12 +341,13 @@ Download and install an app update with periodic progress checks.
 ```kotlin
 import horizon.platform.application.Application
 import horizon.platform.application.ApplicationException
-import horizon.platform.application.models.AppDownloadResult
-import horizon.platform.application.models.AppDownloadProgressResult
 import horizon.platform.application.enums.AppInstallResult
-import horizon.platform.application.enums.AppStatus
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
+// Throws ApplicationException if getVersion(), startAppDownload() or the install call fails
 suspend fun performSelfUpdate(onProgress: (Int) -> Unit): Boolean {
     val application = Application()
 
@@ -353,38 +357,26 @@ suspend fun performSelfUpdate(onProgress: (Int) -> Unit): Boolean {
         return false // Already up to date
     }
 
-    // Step 2: Start download
-    try {
-        application.startAppDownload()
-    } catch (e: ApplicationException) {
-        throw e
-    }
-
-    // Step 3: Poll download progress
-    var downloading = true
-    while (downloading) {
-        try {
-            val progress: AppDownloadProgressResult = application.checkAppDownloadProgress()
-            val percent = if (progress.downloadBytes > 0) {
-                (progress.downloadedBytes * 100 / progress.downloadBytes).toInt()
-            } else {
-                0
+    // Step 2: startAppDownload() suspends until the download finishes, so poll progress concurrently
+    return coroutineScope {
+        val poller = launch {
+            while (isActive) {
+                try { application.checkAppDownloadProgress() } catch (e: ApplicationException) { null }?.let { p ->
+                    if (p.downloadBytes > 0) onProgress((p.downloadedBytes * 100 / p.downloadBytes).toInt())
+                }
+                delay(1000)
             }
-            onProgress(percent)
+        }
+        val result = try { application.startAppDownload() } finally { poller.cancel() }
 
-            when (progress.statusCode) {
-                AppStatus.INSTALLED -> downloading = false
-                AppStatus.DOWNLOADING, AppStatus.DOWNLOAD_QUEUED -> delay(1000)
-                else -> delay(500)
-            }
-        } catch (e: ApplicationException) {
-            throw e
+        // Step 3: Install and relaunch (app will exit automatically)
+        if (result.appInstallResult == AppInstallResult.Success) {
+            application.installAppUpdateAndRelaunch()
+            true
+        } else {
+            false
         }
     }
-
-    // Step 4: Install and relaunch (app will exit automatically)
-    application.installAppUpdateAndRelaunch()
-    return true
 }
 ```
 
@@ -395,13 +387,14 @@ Launch a multiplayer game session in another app with deeplink parameters.
 ```kotlin
 import horizon.platform.application.Application
 import horizon.platform.application.ApplicationException
+import horizon.platform.application.enums.ApplicationStatusCode
 import horizon.platform.application.options.ApplicationOptions
 
-sealed class LaunchResult {
-    data class Success(val result: String) : LaunchResult()
-    data class AppBlocked(val reason: String) : LaunchResult()
-    data class NotFound(val appId: String) : LaunchResult()
-    data class Error(val message: String) : LaunchResult()
+sealed class OtherAppLaunchResult {
+    data class Success(val result: String) : OtherAppLaunchResult()
+    data class AppBlocked(val reason: String) : OtherAppLaunchResult()
+    data class NotFound(val appId: String) : OtherAppLaunchResult()
+    data class Error(val message: String) : OtherAppLaunchResult()
 }
 
 suspend fun launchMultiplayerSession(
@@ -409,29 +402,29 @@ suspend fun launchMultiplayerSession(
     lobbyId: String,
     matchId: String,
     message: String,
-): LaunchResult {
+): OtherAppLaunchResult {
     val application = Application()
-    val options = ApplicationOptions().apply {
-        deeplinkMessage = message
-        lobbySessionId = lobbyId
-        matchSessionId = matchId
-    }
+    val options = ApplicationOptions.builder()
+        .withDeeplinkMessage(message)
+        .withLobbySessionId(lobbyId)
+        .withMatchSessionId(matchId)
+        .build()
 
     return try {
         val result = application.launchOtherApp(targetAppId, options)
-        LaunchResult.Success(result)
+        OtherAppLaunchResult.Success(result)
     } catch (e: ApplicationException) {
         when {
-            e.message?.contains("2003") == true ->
-                LaunchResult.AppBlocked("Your app is blocked from launching other apps")
-            e.message?.contains("2004") == true ->
-                LaunchResult.AppBlocked("Target app is blocked")
-            e.message?.contains("2006") == true ->
-                LaunchResult.NotFound(targetAppId)
-            e.message?.contains("2007") == true ->
-                LaunchResult.Error("Failed to launch the target app")
+            e.code == ApplicationStatusCode.CurrentAppBlocked.value ->
+                OtherAppLaunchResult.AppBlocked("Your app is blocked from launching other apps")
+            e.code == ApplicationStatusCode.TargetAppBlocked.value ->
+                OtherAppLaunchResult.AppBlocked("Target app is blocked")
+            e.code == ApplicationStatusCode.TargetAppNotFoundOrInstalled.value ->
+                OtherAppLaunchResult.NotFound(targetAppId)
+            e.code == ApplicationStatusCode.FailToLaunch.value ->
+                OtherAppLaunchResult.Error("Failed to launch the target app")
             else ->
-                LaunchResult.Error(e.message ?: "Unknown error")
+                OtherAppLaunchResult.Error(e.message ?: "Unknown error")
         }
     }
 }
@@ -444,10 +437,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import horizon.platform.application.Application
 import horizon.platform.application.ApplicationException
-import horizon.platform.application.enums.AppStatus
+import horizon.platform.application.enums.AppInstallResult
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class UpdateUiState(
@@ -489,28 +484,33 @@ class UpdateManagerViewModel : ViewModel() {
             )
 
             try {
-                application.startAppDownload()
-
-                // Poll progress
-                var completed = false
-                while (!completed) {
-                    val progress = application.checkAppDownloadProgress()
-                    val percent = if (progress.downloadBytes > 0) {
-                        (progress.downloadedBytes * 100 / progress.downloadBytes).toInt()
-                    } else {
-                        0
+                // startAppDownload() suspends until the download finishes; poll progress concurrently
+                val result = coroutineScope {
+                    val poller = launch {
+                        while (isActive) {
+                            try { application.checkAppDownloadProgress() } catch (e: ApplicationException) { null }?.let { p ->
+                                if (p.downloadBytes > 0) {
+                                    _uiState.value = _uiState.value.copy(
+                                        downloadProgress = (p.downloadedBytes * 100 / p.downloadBytes).toInt(),
+                                    )
+                                }
+                            }
+                            delay(1000)
+                        }
                     }
-                    _uiState.value = _uiState.value.copy(downloadProgress = percent)
-
-                    if (progress.statusCode == AppStatus.INSTALLED) {
-                        completed = true
-                    } else {
-                        delay(1000)
-                    }
+                    try { application.startAppDownload() } finally { poller.cancel() }
                 }
 
-                // Install and relaunch
-                application.installAppUpdateAndRelaunch()
+                if (result.appInstallResult == AppInstallResult.Success) {
+                    // Install and relaunch (app will exit automatically)
+                    application.installAppUpdateAndRelaunch()
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isDownloading = false,
+                        downloadProgress = -1,
+                        error = "Download did not complete: ${result.appInstallResult}",
+                    )
+                }
 
             } catch (e: ApplicationException) {
                 _uiState.value = _uiState.value.copy(
@@ -545,6 +545,7 @@ Cancel an in-progress download and handle edge cases.
 ```kotlin
 import horizon.platform.application.Application
 import horizon.platform.application.ApplicationException
+import horizon.platform.application.enums.ApplicationStatusCode
 import kotlinx.coroutines.delay
 
 suspend fun cancelDownloadWithRetry(maxRetries: Int = 3): Boolean {
@@ -557,11 +558,11 @@ suspend fun cancelDownloadWithRetry(maxRetries: Int = 3): Boolean {
             return true // Successfully cancelled
         } catch (e: ApplicationException) {
             when {
-                e.message?.contains("2012") == true -> {
+                e.code == ApplicationStatusCode.PackageNotFound.value -> {
                     // PackageNotFound -- no active download to cancel
                     return true
                 }
-                e.message?.contains("2013") == true -> {
+                e.code == ApplicationStatusCode.CancelAppDownloadFailed.value -> {
                     // CancelAppDownloadFailed -- retry
                     attempt++
                     if (attempt < maxRetries) {
@@ -580,11 +581,11 @@ suspend fun cancelDownloadWithRetry(maxRetries: Int = 3): Boolean {
 
 1. **`installAppUpdateAndRelaunch()` exits the app** -- once the install begins, the application will exit automatically. After installation completes, the app relaunches with any deeplink options provided. Save any necessary state before calling this method.
 
-2. **Download flow is sequential** -- you must call `startAppDownload()` before `checkAppDownloadProgress()`. Calling `checkAppDownloadProgress()` without an active download returns status code 2012 (`PackageNotFound`).
+2. **`checkAppDownloadProgress()` reads a cached status** -- it is not a completion signal: with no download in progress it throws status code 2012 (`PackageNotFound`) on older OS builds or returns `AppStatus.Unknown` with zero byte counts on newer ones. Use `startAppDownload()`'s result to detect completion.
 
 3. **`checkAppDownloadProgress()` is a polling API** -- unlike event-based APIs, you need to call this method repeatedly to track download progress. Use a delay between polls (e.g., 1 second) to avoid excessive API calls.
 
-4. **`getVersion()` is available from HzOS v78** -- this is the earliest API in the package. Download and install APIs (`startAppDownload`, `cancelAppDownload`, `checkAppDownloadProgress`, `installAppUpdateAndRelaunch`) require HzOS v85. On older OS versions, they return status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+4. **`getVersion()` and `launchOtherApp()` are available from HzOS v79** -- download and install APIs (`startAppDownload`, `cancelAppDownload`, `checkAppDownloadProgress`, `installAppUpdateAndRelaunch`) require HzOS v85. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
 5. **`launchOtherApp()` navigates to the store if not installed** -- if the target app is not installed on the user's device, the user will be taken to that app's page in the Meta Horizon Store rather than receiving an error.
 

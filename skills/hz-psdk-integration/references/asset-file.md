@@ -3,9 +3,9 @@
 | Field | Value |
 |-------|-------|
 | **Kotlin Package** | `horizon.platform.assetfile` |
-| **Documentation** | https://developers.meta.com/horizon/documentation/android-apps/ps-sdk-sample-assetfile |
-| **Minimum OS** | HzOS v85 |
-| **Maven Artifact** | `horizon-platform-sdk-asset-file-kotlin` |
+| **Documentation** | https://developers.meta.com/vr/documentation/android-apps/ps-sdk-sample-assetfile |
+| **Minimum OS** | HzOS v201 |
+| **Maven Coordinate** | `com.meta.horizon.platform.sdk:asset-file-kotlin` |
 
 > For setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
@@ -17,7 +17,7 @@
 
 ## API Usage
 
-All methods are on `horizon.platform.assetfile.AssetFile`. All are suspend functions except `downloadUpdate()` (returns a `Flow`). All except `downloadUpdate()` throw `AssetFileException` on failure -- wrap in `try/catch` (see Error Handling). Most operations have both `ById` and `ByName` variants producing the same result; use `ById` with `AssetDetails.assetId`, `ByName` with the human-readable name.
+All methods are on `horizon.platform.assetfile.AssetFile`. All are suspend functions except `downloadUpdate()` (returns a `Flow`). The suspend functions throw `AssetFileException` on failure -- wrap in `try/catch` (see Error Handling); the `downloadUpdate()` Flow throws it out of `collect`. Most operations have both `ById` and `ByName` variants producing the same result; use `ById` with `AssetDetails.assetId`, `ByName` with the human-readable name.
 
 ```kotlin
 import horizon.platform.assetfile.AssetFile
@@ -78,17 +78,31 @@ val wasSuccessful = result.success
 
 #### `downloadUpdate(): Flow<AssetFileDownloadUpdate>`
 
-Returns a `Flow` (not a suspend function). Emits progress for all active downloads; collect it in a coroutine scope.
+Returns a `Flow` (not a suspend function). Emits progress for all active downloads; collect it in a coroutine scope. It throws `AssetFileException` out of `collect`, and an uncaught throw in `viewModelScope` / `lifecycleScope` crashes the app, so add `.catch { }`. It only delivers events sent after collection starts and never completes, so bound any wait for completion with `withTimeoutOrNull`. `completed` means downloaded, not installed: after a seen completion or a timeout, poll `statusById(assetId)` under a deadline until `downloadStatus` is `"installed"` (see the note below).
 
 ```kotlin
-assetFile.downloadUpdate().collect { update: AssetFileDownloadUpdate ->
-    val progressPercent = if (update.bytesTotal > 0u)
-        (update.bytesTransferred * 100 / update.bytesTotal.toLong()) else 0
-    if (update.completed) { /* downloaded; see note below */ }
-}
+import kotlinx.coroutines.flow.catch
+
+assetFile.downloadUpdate()
+    .catch { e -> /* AssetFileException; log it */ }
+    .collect { update: AssetFileDownloadUpdate ->
+        val progressPercent = if (update.bytesTotal > 0u)
+            (update.bytesTransferred * 100 / update.bytesTotal.toLong()).toInt() else 0
+        if (update.completed) { /* downloaded; see note below */ }
+    }
 ```
 
-**Note:** `completed == true` means the file is downloaded but may not yet be installed. After completion, call `statusById()` and poll until `downloadStatus` changes from `"available"` to `"installed"`.
+**Note:** `completed == true` means the file is downloaded but may not yet be installed. After completion (or a timeout), poll with a deadline (e.g. `withTimeoutOrNull`) until `downloadStatus` is `"installed"`:
+
+```kotlin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+
+val installed = withTimeoutOrNull(30_000L) {
+    while (assetFile.statusById(assetId).downloadStatus != "installed") delay(1000)
+    true
+} ?: false
+```
 
 ## Data Types
 
@@ -114,11 +128,11 @@ All default to `""` (String) / `false` (Boolean).
 
 ## Error Handling
 
-All methods (except `downloadUpdate()`, which returns a Flow) throw `AssetFileException` (extends `HzPlatformSdkException`) on failure.
+All suspend methods throw `AssetFileException` (extends `HzPlatformSdkException`) on failure; `downloadUpdate()` returns a Flow that throws it out of `collect` (use `.catch { }`). Compare `e.code` with `AssetFileStatusCode.<Name>.value` (`horizon.platform.assetfile.enums.AssetFileStatusCode`), or with the number for a code SDK 0.2.2 has no constant for.
 
 ### Package-Specific Status Codes (`AssetFileStatusCode`)
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+For common status codes, see [common-setup.md](common-setup.md).
 
 | Status Code | Value | Description | Recommended Action |
 |-------------|-------|-------------|---------------------|
@@ -131,6 +145,6 @@ For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setu
 ## Important Notes
 
 - **Batch downloads are all-or-nothing** -- `downloadByIdList()` / `downloadByNameList()` download all specified assets together (all succeed or fail). They return a session `Int`, or `-1` on failure.
-- **`completed` does not mean installed** -- after an `AssetFileDownloadUpdate.completed == true`, call `statusById()` and poll until `downloadStatus` changes from `"available"` to `"installed"`.
+- **`completed` does not mean installed** -- after an `AssetFileDownloadUpdate.completed == true`, call `statusById()` and poll with a deadline (e.g. `withTimeoutOrNull`) until `downloadStatus` is `"installed"`.
 - **Check IAP entitlement before downloading paid assets** -- assets with `iapStatus == "not-entitled"` require the user to purchase them through the in-app purchase flow first.
-- **Requires HzOS v85+** -- on older OS versions all methods return status code 1003 (`ProviderOperationNotSupported`). Require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+- **Requires HzOS v201+** -- a call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.

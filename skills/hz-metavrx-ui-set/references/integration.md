@@ -12,7 +12,7 @@ BOM's own version is the only one you declare, and importing it adds no
 libraries by itself.
 
 > **BOM version:** `<metavrx-bom>` stands in for it below. Take the current value
-> from [Use the Meta VR UI Set SDK](https://developers.meta.com/horizon/documentation/android-apps/meta-vr-ui-set-sdk)
+> from [Use the Meta VR UI Set SDK](https://developers.meta.com/vr/documentation/android-apps/meta-vr-ui-set-sdk)
 > rather than hardcoding one from memory.
 
 ## Requirements
@@ -86,10 +86,10 @@ apps in a resizable window sized like a tablet, not a phone.
     <category android:name="com.oculus.intent.category.2D" />
   </intent-filter>
   <layout
-      android:defaultHeight="720dp"
-      android:defaultWidth="1280dp"
-      android:minHeight="480dp"
-      android:minWidth="720dp" />
+      android:defaultHeight="640dp"
+      android:defaultWidth="1024dp"
+      android:minWidth="720dp"
+      android:minHeight="500dp" />
 </activity>
 ```
 

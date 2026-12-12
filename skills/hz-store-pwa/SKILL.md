@@ -1,8 +1,8 @@
 ---
 name: hz-store-pwa
 license: Apache-2.0
-description: Guides shipping a web app to the Meta VR and Horizon OS Store as a PWA/TWA — both 2D windowed panels and immersive WebXR/VR. Covers building the web app (IWSDK for WebXR, any responsive PWA for 2D), Vercel deploy, web app manifest + icons, the WebXR-only auto-enter-session step, choosing 2D vs immersive mode in @meta-quest/bubblewrap-cli, keystore/Digital-Asset-Links, and ovr-platform-util Store upload. Use before any IWSDK/WebXR build, PWA packaging, bubblewrap, or Horizon Store upload work.
-allowed-tools: Bash(npx:*), Bash(npm:*), Bash(curl:*), Bash(bubblewrap:*)
+description: "Ships a web app to the Meta VR and Horizon OS Store as a PWA/TWA, 2D or immersive WebXR: hosting, web manifest and icons, bubblewrap packaging, Digital Asset Links, and ovr-platform-util upload. Use when deploying a web or WebXR app or packaging it for the Store."
+allowed-tools: Bash(npx:*), Bash(npm:*), Bash(curl:*), Bash(bubblewrap:*), Bash(metavr:*), Bash(./ovr-platform-util:*)
 ---
 
 # Store PWA/TWA Skill
@@ -26,7 +26,7 @@ Use this skill when you need to:
 - Build a WebXR app with IWSDK and wire up auto-enter-session for the installed PWA
 - Deploy a PWA to Vercel and produce a valid, installable web app manifest + icons
 - Package a live PWA into a signed Meta VR APK with `@meta-quest/bubblewrap-cli`
-- Configure the signing keystore and Digital Asset Links so the TWA will launch
+- Configure the signing keystore and Digital Asset Links for TWA verification
 - Upload a build to the Store with `ovr-platform-util`
 - Troubleshoot a 2D app stuck loading, an immersive app showing a URL bar, a TWA
   that won't launch, or an upload that's blocked
@@ -105,7 +105,7 @@ if ("getDigitalGoodsService" in window && nav.xr?.isSessionSupported) {
 }
 ```
 
-`getDigitalGoodsService` is device-only — validate this path on the headset.
+`getDigitalGoodsService` is device-only — validate this path on the device.
 
 ### 2D windowed app
 
@@ -205,7 +205,9 @@ to bypass it — **use the scripted path** below.
 
    A wrong value is the classic failure mode (Step 0). `applicationId` = numeric
    Horizon App ID (`"0"` builds & sideloads without IAP; set the real id before Store
-   work).
+   work). Horizon Billing is only for WebXR PWAs that use IAP. Follow the
+   packaging reference for the immersive WebXR settings and purchase-test
+   prerequisites; changing the app ID alone does not enable billing.
 
 3. **Build** — `update` regenerates gradle and bumps version; passwords go via env
    vars (no password CLI flags exist):
@@ -218,7 +220,8 @@ to bypass it — **use the scripted path** below.
    "$BT/apksigner" verify --print-certs app-release-signed.apk | grep -i SHA-256  # must == keystore
    ```
 
-4. **Digital Asset Links** — a TWA "will not launch" if this fails. Host
+4. **Digital Asset Links** — failed verification blocks immersive launch; a 2D
+   PWA instead shows custom-tab UI. Host
    `public/.well-known/assetlinks.json` on the same domain (and every trusted
    origin), with the package name and the colon-hex cert SHA-256. Redeploy, then
    `curl https://<DOMAIN>/.well-known/assetlinks.json` to confirm.
@@ -233,9 +236,10 @@ verification, and asset-link details are in
 
 ## Step 5: Upload to the Meta Horizon Store
 
-`hzdb` / `metavr` are device-only and cannot upload. Use `ovr-platform-util` — the
-same command works for 2D and WebXR builds. Before uploading, sanity-check the
-signed APK on a real headset (`metavr app install`, launch it, skim `metavr log`) —
+Upload with `ovr-platform-util` — the same command works for 2D and WebXR builds.
+(`metavr store dist upload` can also push an APK to a release channel with your
+`metavr auth login` session, but it has no `--age-group` option.) Before uploading, sanity-check the
+signed APK on a real device (`metavr app install`, launch it, skim `metavr log`) —
 Store review is a slow place to discover a launch crash:
 
 ```bash
@@ -266,7 +270,8 @@ and the DDA blocker.
   WebXR-only) and the `horizonOSAppMode` value (Step 4).
 - **Manifest + icons must be LIVE before `bubblewrap update`** — it fetches them from
   `<DOMAIN>`.
-- **Asset links must be live before the TWA will launch** — on every trusted origin.
+- **Asset links must be live for verified TWA behavior** — on every trusted origin.
+  Failed verification blocks immersive launch; a 2D PWA shows custom-tab UI.
 - **Web-only fixes need only a Vercel redeploy** — the installed TWA picks them up on
   the next launch. Rebuild and re-upload the APK only for native changes (id, name,
   icon, version, **app mode**, packaging).
@@ -284,13 +289,14 @@ and the DDA blocker.
 - **Auto-enter is immersive-only** — never add the `launchXR()` snippet to a 2D app,
   and always gate it on `getDigitalGoodsService` so it doesn't fire in a browser tab.
 - **`getDigitalGoodsService` is device-only** — auto-enter can't be validated in a
-  desktop browser or emulator; test on the headset.
+  desktop browser or emulator; test on the device.
 - **Use the canonical Vercel alias** — the hashed per-deploy URL returns 401 under
   deployment protection and can't be used as `<DOMAIN>`.
 - **The maskable icon must be full-bleed and opaque** — transparency or rounded
   corners produce visible artifacts after the platform applies its mask.
-- **Asset links gate launch** — a TWA "will not launch" until
-  `/.well-known/assetlinks.json` is live with a matching package name and cert SHA-256.
+- **Asset-link failure depends on mode** — immersive launch is blocked; a 2D PWA
+  shows custom-tab UI. Verify `/.well-known/assetlinks.json` is live with a matching
+  package name and cert SHA-256; a URL bar alone does not prove a wrong app mode.
 - **DDA blocks the first upload** — only an org admin can sign it; it's the most
   common first-time upload failure.
 

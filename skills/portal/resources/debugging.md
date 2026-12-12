@@ -29,8 +29,8 @@ If `am start` succeeds and the app runs, the install is fine — only the launch
 **Most common cause:** a hard GMS dependency hits the class loader. Check logcat for a `NoClassDefFoundError` on a `com.google.android.gms.*` class:
 
 ```bash
-metavr adb logcat *:E
-metavr adb logcat -s AndroidRuntime
+metavr adb logcat -l E
+metavr adb logcat -F "AndroidRuntime:E *:S"
 ```
 
 Fix: remove the GMS dependency, or guard the call site with a class-presence check and provide a fallback. See `app-requirements.md` § No Google Mobile Services.
@@ -45,7 +45,7 @@ Usually a `targetSdk` mismatch. If `targetSdk` is set higher than 29, behaviors 
 metavr capture screenshot -o screen.png
 ```
 
-Known issue: `metavr capture screenshot` defaults to `--method metacam` (a Quest capture path). On Portal that can fail with `No fresh screenshot file found after capture` — first try forcing the plain Android path:
+Known issue: `metavr capture screenshot` defaults to `--method metacam` (a Horizon OS capture path). On Portal that can fail with `No fresh screenshot file found after capture` — first try forcing the plain Android path:
 
 ```bash
 metavr capture screenshot --method screencap -o screen.png
@@ -89,8 +89,10 @@ metavr adb shell rm /sdcard/capture.mp4
 
 ## Wipe app data
 
+Clearing deletes the app's data: wait for the user's approval, then run:
+
 ```bash
-metavr adb shell pm clear com.example.myapp
+metavr app clear --yes com.example.myapp
 ```
 
 ## See what's running
@@ -108,7 +110,7 @@ metavr adb logcat | grep "$(metavr adb shell pidof com.example.myapp)"
 ## See logs from a Unity game
 
 ```bash
-metavr adb logcat -s Unity ActivityManager AndroidRuntime
+metavr adb logcat -F "Unity:V ActivityManager:V AndroidRuntime:V *:S"
 ```
 
 ## Get device info
@@ -135,10 +137,10 @@ metavr adb shell run-as com.example.myapp tar -cf - . | tar -xf -
 4. `metavr adb kill-server && metavr adb start-server && metavr adb devices`
 5. If it still says `unauthorized`, disconnect, reconnect, and tap **Allow** on the Portal when prompted.
 
-**"device not found" on install/shell even though `metavr device list` shows the Portal:** metavr is targeting the wrong (or a stale) device. metavr selects with its own global `-d <DEVICE>` flag (or the `HZDB_DEVICE` env var) — *not* raw adb's `-s <serial>`. Pass it explicitly, or clear a stale env var:
+**"device not found" on install/shell even though `metavr device list` shows the Portal:** metavr is targeting the wrong (or a stale) device. metavr selects with its own global `-d <DEVICE>` flag (or the `METAVR_DEVICE` env var; `HZDB_DEVICE` on metavr 1.8 and 1.9) — *not* raw adb's `-s <serial>`. Pass it explicitly, or clear a stale env var:
 
 ```bash
 metavr device list                                  # copy the DEVICE id
 metavr -d <DEVICE> adb install -r app-debug.apk     # -d is metavr's global flag — put it before the subcommand
-unset HZDB_DEVICE                                 # or clear a stale/wrong default
+unset METAVR_DEVICE HZDB_DEVICE                   # or clear a stale/wrong default
 ```

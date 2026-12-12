@@ -1,17 +1,19 @@
 # Unity MCP Fallback Reference
 
-**`unity-cli` is the primary way to run the code in this skill** — see "Running SDK code" in
+**`unity-cli` is the primary way to run the code in this skill** — see "Running SDK setup code" in
 [SKILL.md](../SKILL.md). This file exists only for projects still driven through a **Unity MCP
 server** (`Unity_RunCommand` scripts), whose compilation environment is more restrictive.
 
-If you are using `unity-cli`, ignore this file: `run_script` compiles against every loaded
-assembly, so SDK types resolve directly and full `System.Reflection` / `BindingFlags` work.
+When using the CLI, prefer `script run` and public typed SDK calls. If a type does not resolve,
+check package import and the compiler's assembly references before using runtime type lookup.
+Do not assume these MCP wrapper restrictions apply to CLI scripts.
 
 ## Constraints that do NOT apply to `unity-cli`
 
-Under Unity MCP, SDK classes (e.g. `OVRManifestPreprocessor`, `OVRProjectSetup`) live in assemblies
-that are **not directly referenceable**, so every call needs runtime reflection. The compilation
-environment also has quirks that cause silent crashes:
+This fallback is specific to the Unity AI Assistant `Unity_RunCommand`-style wrapper. Other
+Unity MCP servers may compile typed calls successfully; inspect advertised tools and compiler
+errors before applying these workarounds. Under the restrictive wrapper, SDK Editor classes
+may not be referenced by the dynamic script assembly, so reach them by runtime type lookup.
 
 1. **Never add `using System.Reflection;`** — it causes `UNEXPECTED_ERROR` crashes. Fully qualify
    reflection types instead (e.g. `System.Reflection.TargetInvocationException`).

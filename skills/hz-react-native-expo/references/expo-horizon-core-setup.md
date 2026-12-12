@@ -39,7 +39,7 @@ Add to `app.json` (or `app.config.js`/`app.config.ts`):
         "horizonAppId": "DEMO_APP_ID",
         "defaultHeight": "640dp",
         "defaultWidth": "1024dp",
-        "supportedDevices": "quest2|questpro|quest3|quest3s",
+        "supportedDevices": "quest2|questpro|quest3|quest3s|vrglasses",
         "disableVrHeadtracking": false,
         "orientation": "default"
       }]
@@ -50,9 +50,9 @@ Add to `app.json` (or `app.config.js`/`app.config.ts`):
 
 | Option | Meaning |
 |---|---|
-| `horizonAppId` | Your Meta Horizon App ID from https://developers.meta.com. Use a placeholder only for local iteration; set the real ID before Store work and for IAP/entitlements. |
+| `horizonAppId` | Your Meta Horizon App ID from https://developers.meta.com/vr/manage/. Use a placeholder only for local iteration; set the real ID before Store work and for IAP/entitlements. |
 | `defaultWidth` / `defaultHeight` | Initial 2D panel size in `dp` (e.g. `1024dp` × `640dp`). |
-| `supportedDevices` | Pipe-separated device list, e.g. `quest2|questpro|quest3|quest3s`. |
+| `supportedDevices` | Pipe-separated device list. `quest2|questpro|quest3|quest3s|vrglasses` declares every current Meta VR device; `vrglasses` is Meta VR Glasses. |
 | `disableVrHeadtracking` | `false` keeps head-tracking; `true` disables it. |
 | `orientation` | Panel orientation; `default` is typical. For finer control use Expo's `expo-screen-orientation`. |
 
@@ -100,7 +100,7 @@ Add to `package.json`:
 
 ## Building and running
 
-With a headset connected and visible to `metavr device list`:
+With a device connected and visible to `metavr device list`:
 
 ```bash
 yarn quest         # builds the questDebug dev client, installs it, starts Metro
@@ -120,9 +120,9 @@ config change; JS-only edits Fast-Refresh with no rebuild.
 - **Android toolchain** — `expo run:android` needs a JDK and the Android SDK on the
   host. If you don't have them, see the toolchain setup in
   [`portal`](../../portal/SKILL.md) (`resources/android-sdk-setup.md`).
-- **Quest is ARM64** — never ship x86 native libs; they install but crash on launch.
+- **Meta VR devices are ARM64** — never ship x86 native libs; they install but crash on launch.
 - **API level** — Meta VR requires a modern Android API level; `expo-horizon-core`
-  and the Quest flavor set appropriate values. Don't override them lower.
+  and the `quest` flavor set appropriate values. Don't override them lower.
 - **Set the package name once** — changing `com.company.app` after the first
   install forces a reinstall and loses data.
 - **`horizonAppId` matters for platform features** — entitlements, IAP, and Store

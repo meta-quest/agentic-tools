@@ -1,9 +1,9 @@
 # Application Lifecycle API
 
 - **Kotlin Package**: `horizon.platform.applicationlifecycle`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-platform-sdk-application-lifecycle
-- **Minimum OS**: HzOS v78
-- **Maven Artifact**: `horizon-platform-sdk-application-lifecycle-kotlin`
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-platform-sdk-application-lifecycle
+- **Minimum OS**: HzOS v78 for `getLaunchDetails()`/`launchIntentChanged()`; v83 for `logDeeplinkResult()`
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:application-lifecycle-kotlin`
 
 > For setup, initialization, and common status codes, see [common-setup.md](common-setup.md).
 
@@ -38,15 +38,19 @@ import horizon.platform.applicationlifecycle.enums.LaunchResult
 
 ```kotlin
 val applicationLifecycle = ApplicationLifecycle()
-val details: LaunchDetails = applicationLifecycle.getLaunchDetails()
-val launchType = details.launchType           // LaunchType enum
-val deeplinkMsg = details.deeplinkMessage     // opaque deeplink string, nullable
-val destination = details.destinationApiName  // destination API name, nullable
-val launchSource = details.launchSource       // where the deeplink came from, nullable
-val lobbyId = details.lobbySessionId          // nullable
-val matchId = details.matchSessionId          // nullable
-val trackingId = details.trackingId           // deeplink tracking ID, nullable
-val users = details.users                     // List<User>, nullable
+try {
+    val details: LaunchDetails = applicationLifecycle.getLaunchDetails()
+    val launchType = details.launchType           // LaunchType enum
+    val deeplinkMsg = details.deeplinkMessage     // opaque deeplink string, nullable
+    val destination = details.destinationApiName  // destination API name, nullable
+    val launchSource = details.launchSource       // where the deeplink came from, nullable
+    val lobbyId = details.lobbySessionId          // nullable
+    val matchId = details.matchSessionId          // nullable
+    val trackingId = details.trackingId           // deeplink tracking ID, nullable
+    val users = details.users                     // List<User>, nullable
+} catch (e: ApplicationLifecycleException) {
+    // Handle error -- see Error Handling section
+}
 ```
 **Returns** `LaunchDetails` -- an immutable object describing how the application was launched.
 
@@ -55,12 +59,22 @@ val users = details.users                     // List<User>, nullable
 Detects a new launch intent received while the app is already running (warm start).
 
 ```kotlin
+import horizon.platform.applicationlifecycle.ApplicationLifecycleException
+import kotlinx.coroutines.flow.catch
+
 val applicationLifecycle = ApplicationLifecycle()
-applicationLifecycle.launchIntentChanged().collect { intentType: String ->
-    // A new launch intent was received -- call getLaunchDetails() for full details
-    val details = applicationLifecycle.getLaunchDetails()
-    // Handle the new launch intent
-}
+applicationLifecycle.launchIntentChanged()
+    .catch { e -> /* ApplicationLifecycleException; log it */ }
+    .collect { intentType: String ->
+        // A new launch intent was received -- call getLaunchDetails() for full details.
+        // .catch {} covers only the upstream Flow, so this call needs its own try/catch.
+        try {
+            val details = applicationLifecycle.getLaunchDetails()
+            // Handle the new launch intent
+        } catch (e: ApplicationLifecycleException) {
+            // Log; keep collecting
+        }
+    }
 ```
 **Returns** `Flow<String>` -- a Kotlin Flow emitting the type of launch intent received.
 
@@ -68,9 +82,13 @@ applicationLifecycle.launchIntentChanged().collect { intentType: String ->
 
 ```kotlin
 val applicationLifecycle = ApplicationLifecycle()
-val trackingId = applicationLifecycle.getLaunchDetails().trackingId
-if (trackingId != null) {
-    applicationLifecycle.logDeeplinkResult(trackingId, LaunchResult.Success)
+try {
+    val trackingId = applicationLifecycle.getLaunchDetails().trackingId
+    if (trackingId != null) {
+        applicationLifecycle.logDeeplinkResult(trackingId, LaunchResult.Success)
+    }
+} catch (e: ApplicationLifecycleException) {
+    // Handle error -- see Error Handling section
 }
 ```
 **Parameters**:
@@ -125,7 +143,7 @@ if (trackingId != null) {
 
 ## Error Handling
 
-All methods throw `ApplicationLifecycleException` (extends `HzPlatformSdkException`) on failure. Wrap calls in try/catch. The `launchIntentChanged()` Flow throws from within `collect`; use `.catch { }` for stream errors.
+All methods throw `ApplicationLifecycleException` (extends `HzPlatformSdkException`) on failure. Wrap calls in try/catch. The `launchIntentChanged()` Flow throws `ApplicationLifecycleException` from within `collect`, and an uncaught throw in `viewModelScope` / `lifecycleScope` crashes the app; use `.catch { }` for stream errors. `.catch { }` covers only the upstream Flow: a suspend call made inside the `collect { }` lambda (e.g. `getLaunchDetails()`) needs its own try/catch.
 
 ### Status Codes (`ApplicationLifecycleStatusCode`)
 
@@ -137,5 +155,5 @@ This API uses only the common status codes. See [common-setup.md](common-setup.m
 2. **Call `getLaunchDetails()` after a `launchIntentChanged()` event** -- the event only provides the intent type string; call `getLaunchDetails()` to get deeplink message, destination, session IDs, and users.
 3. **Always log deeplink results** -- when launched via `LaunchType.Deeplink` or `LaunchType.Invite`, call `logDeeplinkResult()` with the `trackingId` from `LaunchDetails` to report success/failure. This helps Meta track deeplink effectiveness.
 4. **`LaunchType.Coordinated` is deprecated** -- do not design new flows around it; handle it as a fallback case only.
-5. **The `users` field requires the Users SDK** -- to access `LaunchDetails.users`, add the `horizon-platform-sdk-users-kotlin` dependency. Each `User` contains `id`, `displayName`, `imageUrl`, and `oculusId`.
-6. **OS gating** -- `getLaunchDetails()` and `launchIntentChanged()` require HzOS v78+; `logDeeplinkResult()` requires v83+. On older OS they return 1003 (`ProviderOperationNotSupported`). Require a minimum OS in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle 1003 at runtime.
+5. **The `users` field requires the Users SDK** -- to access `LaunchDetails.users`, add the `com.meta.horizon.platform.sdk:users-kotlin` dependency. Each `User` contains `id`, `displayName`, `imageUrl`, and `oculusId`.
+6. **OS gating** -- `getLaunchDetails()` and `launchIntentChanged()` require HzOS v78+; `logDeeplinkResult()` requires v83+. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.

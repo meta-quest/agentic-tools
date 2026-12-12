@@ -1,7 +1,7 @@
 ---
 name: hz-unity-placement
 license: Apache-2.0
-description: Ensures accurate object placement in Unity projects targeting Meta VR and Horizon OS by using Renderer and Collider bounds when objects are added, moved, or positioned relative to other objects.
+description: Places objects in Unity scenes for Meta VR and Horizon OS by Renderer and Collider bounds, not pivots. Use when putting or stacking objects on, beside, behind, or a set distance from others.
 ---
 
 # Unity Object Placement with Bounding Boxes
@@ -47,20 +47,20 @@ Use this skill automatically whenever:
 ### Auto-Invoke Skill (Do These Immediately)
 
 **Example 1**: "Place all objects on the tables"
-- **Action**: Invoke unity-placement skill immediately
+- **Action**: Invoke hz-unity-placement skill immediately
 - **Why**: Multiple objects being placed relative to tables
 
 **Example 2**: "Put the mug on the table"
-- **Action**: Invoke unity-placement skill
+- **Action**: Invoke hz-unity-placement skill
 - **Why**: Single object placement with "on" relationship
 
 **Example 3**: "Place the lamp next to the clock"
-- **Action**: Invoke unity-placement skill
+- **Action**: Invoke hz-unity-placement skill
 - **Why**: "next to" indicates horizontal spatial relationship
 - **Process**: Get both bounds, place lamp beside clock using `refMax.x + targetExtents.x`
 
 **Example 4**: "Position the book 0.5 meters to the left of the pen"
-- **Action**: Invoke unity-placement skill
+- **Action**: Invoke hz-unity-placement skill
 - **Why**: Distance-based placement with spatial relationship
 - **Process**: Get bounds, calculate: `penMin.x - 0.5 - bookExtents.x`
 
@@ -87,7 +87,7 @@ invisible to the running Editor and easily hit the wrong scene.
 unity status --format json          # look for state "ready"
 ```
 
-See the **`unity-cli`** skill for connecting, `--project-path`, and Safe Mode recovery. On a Unity MCP
+See the **`unity-cli`** skill (if installed) for connecting, `--project-path`, and Safe Mode recovery. On a Unity MCP
 server instead, the same steps apply — use whatever scene-inspection and transform tools it exposes.
 
 ## Instructions
@@ -104,7 +104,7 @@ When the user requests object placement:
 For BOTH objects, locate them and read their bounds:
 
 ```bash
-unity command find_gameobjects --name Cube --format json
+unity --format json command find_gameobjects --name Cube
 ```
 
 `bounds` is a **computed** property, not a serialized field, so `get_component_properties` does not
@@ -168,8 +168,8 @@ public static class GetBounds
 ```
 
 ```bash
-unity command run_script --file AgentScripts/GetBounds.cs --entry GetBounds.Run \
-  --args '[["Cube","Table"]]' --format json
+unity --format json command run_script --file AgentScripts/GetBounds.cs --entry GetBounds.Run \
+  --args '[["Cube","Table"]]'
 ```
 
 **`--args` spreads the JSON array as positional parameters**, so a single `string[]` parameter needs a
@@ -201,14 +201,19 @@ extents = bounds.extents       // half of size
 
 **If using local bounds** (from `Renderer.localBounds` or manual component data):
 
-Convert to world space by adding the object's position:
-```
-worldCenter = position + localBounds.center
-worldMin = worldCenter - (localBounds.size / 2)
-worldMax = worldCenter + (localBounds.size / 2)
+Transform all eight corners with the Transform that owns the local bounds (the renderer's Transform for `Renderer.localBounds`). This includes rotation and scale from the full hierarchy:
+
+```text
+worldCorners = [owner.TransformPoint(x, y, z)
+                for each combination of x, y, z from localBounds.min and localBounds.max]
+worldMin = componentWiseMin(worldCorners)
+worldMax = componentWiseMax(worldCorners)
+worldCenter = (worldMin + worldMax) / 2
+size = worldMax - worldMin
+extents = size / 2
 ```
 
-**Note on rotation:** Local bounds ignore rotation. If converting from local bounds on a rotated object, the calculated AABB will not reflect the actual world-space footprint. Prefer world-space bounds whenever possible.
+This encloses the transformed local box; it can be conservative for rotated geometry. Prefer `Renderer.bounds` when available.
 
 Store these values for each object:
 - `worldCenter`: [x, y, z]
@@ -288,8 +293,8 @@ above produces a **world** position, so:
 - **Unparented object** — local and world are the same, apply the computed value directly:
 
   ```bash
-  unity command set_transform --target Cube --position "[0,1.05,2]" --format json
-  unity command save_scene --format json
+  unity --format json command set_transform --target Cube --position "[0,1.05,2]"
+  unity --format json command save_scene
   ```
 
   Array parameters take a **JSON array in one argument**. `--position 0 1.05 2` is rejected with
@@ -320,9 +325,9 @@ above produces a **world** position, so:
   ```
 
   ```bash
-  unity command run_script --file AgentScripts/SetWorldPosition.cs \
-    --entry SetWorldPosition.Run --args '["Cube", 0, 1.05, 2]' --format json
-  unity command save_scene --format json
+  unity --format json command run_script --file AgentScripts/SetWorldPosition.cs \
+    --entry SetWorldPosition.Run --args '["Cube", 0, 1.05, 2]'
+  unity --format json command save_scene
   ```
 
 The script returns both spaces, which is the only way to confirm what landed —
@@ -335,7 +340,7 @@ After placement, inform the user:
 - The calculated position
 - The bounds that were used
 - Any adjustments made
-- Suggest they check the Scene view — or `metavr capture screenshot` once it's running on a headset
+- Suggest they check the Scene view — or `metavr capture screenshot` once it's running on a device
 
 ## Common placement patterns
 

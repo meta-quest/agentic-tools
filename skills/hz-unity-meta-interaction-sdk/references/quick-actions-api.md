@@ -13,9 +13,12 @@ source    com.meta.xr.sdk.interaction/Editor/QuickActions/Scripts/QuickActionsAP
 Every method returns `List<GameObject>` - the root objects the wizard created. Every method
 takes the object you want to make interactive (or the hand/controller to equip) as `target`.
 
-> **The signatures below are a quick reference, not the contract.** The file named above is
-> authoritative for the version you have - methods, parameters, and defaults all change. Read it
-> when a call does not behave as described here, and before reporting that something is missing.
+> **Version boundary:** the signature tables describe the v207 API. In v205,
+> `AddGazeInteraction` and `AddGazeCanvasInteraction` are absent, and
+> `AddControllerInteractors` / `AddControllerHandInteractors` each take only `GameObject target`.
+> `AddHandInteractors` already accepts a mask in v205. Read the installed file **before** calling
+> an API, not only after a compile failure. These are API-entry differences, not proof that the
+> older SDK lacks every gaze-related component or menu workflow.
 
 ## Contents
 - [Interactables - make an object interactive](#interactables---make-an-object-interactive)
@@ -74,9 +77,8 @@ All four enums are declared at the top of `QuickActionsAPI.cs`, above the class.
 there** rather than trusting any list, including this one - members and flag values change
 between versions:
 
-Open `QuickActionsAPI.cs` (locate it via the filename pattern
-`**/com.meta.xr.sdk.interaction*/Editor/QuickActions/Scripts/QuickActionsAPI.cs`)
-and read the enum declarations at the top of the file, above the class.
+Resolve the installed Essentials package root, then read
+`Editor/QuickActions/Scripts/QuickActionsAPI.cs` and its enum declarations.
 
 | Enum | Passed to |
 |---|---|
@@ -86,8 +88,13 @@ and read the enum declarations at the top of the file, above the class.
 
 Two things to check in the source before you rely on a default, because both have bitten:
 
-- **What `QuickActionInteractorTypes.All` actually includes.** It is not every member - at least
-  one is opt-in and excluded. Never assume `All` means all; read the declaration.
+- **What `QuickActionInteractorTypes.All` includes.** The standard mask is
+  `Poke | Grab | Ray | DistanceGrab | Teleport`. In v207, `Gaze` is a separate, opt-in flag
+  **excluded from `All`**. Do not assume a gaze interactable has a matching runtime interactor
+  merely because the rig was equipped with the default mask. When needed, add it explicitly:
+  `QuickActionsAPI.AddHandInteractors(hand.gameObject, QuickActionInteractorTypes.Gaze)`.
+  Inspect the installed version's enum and verify that the intended runtime rig carries the
+  required active interactor; the v205 API does not expose the gaze calls in this table.
 - **Whether `Teleport` is in `All`.** If it is, `AddHandInteractors(hand)` with defaults installs
   a `LocomotionTurnerInteractor`, which needs locomotion wiring the rest of your scene may not
   have. Pass an explicit mask when you only want grabbing:
@@ -109,8 +116,8 @@ you will find in the scene, and Meta's doc label all differ - this table reconci
 
 Other providers exist (e.g. `AutoMoveTowardsTargetProvider`, which completes the pull even if
 selection is interrupted); swap the component after creation, or implement `IMovementProvider`. See
-[Movement Providers](https://developers.meta.com/horizon/documentation/unity/unity-isdk-movement-providers)
-and [Distance Hand Grab Interactions](https://developers.meta.com/horizon/documentation/unity/unity-isdk-distance-hand-grab-interaction).
+[Movement Providers](https://developers.meta.com/vr/documentation/unity/unity-isdk-movement-providers)
+and [Distance Hand Grab Interactions](https://developers.meta.com/vr/documentation/unity/unity-isdk-distance-hand-grab-interaction).
 
 ## What the grab calls actually build
 
@@ -138,7 +145,7 @@ auto-generate a collider if none exists under it.
 ## The snap zone you didn't ask for
 
 Calls create **Optional Components** as well as Required ones (wizard terms - see
-[Add Interactions with Quick Actions](https://developers.meta.com/horizon/documentation/unity/unity-isdk-quick-actions)).
+[Add Interactions with Quick Actions](https://developers.meta.com/vr/documentation/unity/unity-isdk-quick-actions)).
 `ISDK_SnapZone` is the case you will actually hit.
 
 `AddDistanceGrabInteraction` treats a *time-out snap zone* as optional and creates one: a
@@ -150,6 +157,6 @@ pulls the object back to that pose once the object has gone unpointed-at for the
 **Before calling an unfamiliar Quick Action, open its wizard once from the menu** to see the
 Required and Optional components it will add.
 
-Per-action Meta doc pages are indexed in
-[documentation.md](documentation.md#quick-actions--the-primary-reference). Grab not behaving?
-[Grab Interaction Troubleshooting](https://developers.meta.com/horizon/documentation/unity/unity-isdk-hand-grab-troubleshooting).
+Per-action Meta doc pages are indexed in the documentation map linked from
+[SKILL.md](../SKILL.md#references). Grab not behaving?
+[Grab Interaction Troubleshooting](https://developers.meta.com/vr/documentation/unity/unity-isdk-hand-grab-troubleshooting).

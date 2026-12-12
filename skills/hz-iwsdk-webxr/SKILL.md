@@ -1,8 +1,8 @@
 ---
 name: hz-iwsdk-webxr
 license: Apache-2.0
-description: Builds WebXR experiences for Meta VR and Horizon OS using the Immersive Web SDK (IWSDK) — ECS architecture, Three.js integration, spatial UI. Use when creating web-based VR/MR apps for Quest Browser.
-allowed-tools: Bash(metavr:*), Bash(hzdb:*)
+description: "Builds WebXR experiences for Meta VR and Horizon OS with the Immersive Web SDK (IWSDK): ECS, Three.js, and spatial UI. Use for web-based VR/MR apps in the Quest Browser, or when IWSDK MCP tools report readiness failures, runtime errors, or invalid input."
+allowed-tools: Bash(metavr:*)
 ---
 
 # IWSDK WebXR Skill
@@ -25,7 +25,7 @@ Use this skill when you need to:
 - Debug and test WebXR applications with IWSDK's Vite dev tooling and Quest
   Browser
 
-This skill applies to Meta VR Glasses with gaze-pinch input, and to all Meta Quest headsets with Quest Browser.
+This skill applies to Meta VR Glasses with gaze-pinch input, and to all Meta Quest devices with Quest Browser.
 
 ## What Is IWSDK
 
@@ -78,9 +78,26 @@ dependencies and initialize git for you.
 npm install
 ```
 
-If you are setting up manually, use `@iwsdk/core`, `three`,
-`@iwsdk/vite-plugin-dev`, and `vite-plugin-mkcert` instead of the old
-`@meta-quest/iwsdk` package.
+For manual setup, preserve the selected official starter's dependencies,
+overrides, and Vite `resolve.dedupe` settings. In IWSDK 1.2.0, `three` is the
+`npm:super-three@0.185.0` alias, not a separate plain Three.js installation:
+
+```json
+{
+  "dependencies": {
+    "@iwsdk/core": "1.2.0",
+    "three": "npm:super-three@0.185.0"
+  },
+  "overrides": { "three": "npm:super-three@0.185.0" }
+}
+```
+
+Use the matching starter's `@iwsdk/vite-plugin-dev` setup and dedupe `three`,
+`@pmndrs/uikit`, `@pmndrs/uikit-horizon`, and `@pmndrs/uikit-lucide` in Vite.
+Construct scene objects with the classes re-exported from `@iwsdk/core`, or
+with `three` only when it resolves to the same alias. Duplicate module graphs
+break runtime `instanceof` checks. This replaces the old `@meta-quest/iwsdk`
+package route; select a compatible release set when upgrading.
 
 ### 3. Start The Dev Server
 
@@ -96,13 +113,13 @@ replacement, and an emulator/dev browser workflow through
 
 There are two normal validation paths:
 
-- **Quest Browser**: open the secure dev URL on the headset and launch XR there
+- **Quest Browser**: open the secure dev URL on the device and launch XR there
 - **IWSDK dev tooling**: use the Vite plugin's emulator/dev browser path for
   quick desktop iteration
 
 Quest Browser testing requires HTTPS. If the app works on desktop but will not
-enter XR on-device, confirm that the dev server URL is secure and headset
-reachable. When XR still won't enter, `metavr log` from the headset often names
+enter XR on-device, confirm that the dev server URL is secure and reachable
+from the device. When XR still won't enter, `metavr log` from the device often names
 the failing check (HTTPS, WebXR flags, GPU process).
 
 ## AI-Assisted Development Loop
@@ -117,6 +134,10 @@ Recommended loop:
 3. Reload in Quest Browser or the IWSDK emulator/dev browser
 4. Observe logs, screenshots, and runtime state
 5. Iterate until runtime behavior matches the request
+
+Before the first `iwsdk-runtime` MCP tool call and after a reload or restart,
+follow [IWSDK MCP Readiness](references/ai-assisted-development.md#iwsdk-mcp-readiness)
+for startup waiting and recovery per tool error.
 
 If you are pairing a native Meta VR frontend with a host-side coding agent, keep
 the frontend thin. Let the host machine own the repository, file edits,
@@ -138,9 +159,8 @@ my-project/
     models/               # GLTF / GLB assets
     textures/             # Textures and images
     audio/                # Audio assets
-    ui/                   # Compiled UIKitML JSON output
-  ui/
-    welcome.uikitml       # Source UIKitML files
+    ui/                   # UIKitML source copied unchanged to the build
+      welcome.uikitml
   vite.config.ts
   package.json
   tsconfig.json
@@ -240,7 +260,8 @@ These are common pitfalls that cause unexpected failures or wasted debugging tim
 - **Draw call budget is much lower than native** -- Aim for under 50-80 draw calls on Quest 2 and under 100-120 on Quest 3. JavaScript overhead per draw call is higher than native. Batch geometries, use instanced rendering, and merge materials aggressively.
 - **Texture memory limits** -- Quest Browser has a lower GPU memory ceiling than native apps. Large uncompressed textures (4K+) can cause silent OOM crashes or visual corruption. Use compressed textures (KTX2 with Basis Universal or ETC2) and keep total texture memory under 256 MB.
 - **`requestAnimationFrame` vs. XR frame loop** -- Once an XR session starts, you must use `xrSession.requestAnimationFrame`, not `window.requestAnimationFrame`. Using the wrong one causes the scene to freeze or render at the wrong rate.
-- **Hand tracking pinch threshold** -- The WebXR hand tracking API reports pinch as a continuous value (0.0-1.0). Many developers threshold at 0.5, but on Meta VR devices the reliable activation threshold is closer to 0.7-0.8. Lower thresholds cause false positives, especially during pointing gestures.
+- **Hand selection is not a universal pinch-strength field** -- Standard WebXR supplies hand joint poses and select events; a hand source may have no Gamepad. In IWSDK 1.2.0, `world.input.xr.getSelectState('left')` reports the left side's primary source (hand or controller); use `'right'` for the other side. For hand-only actions, require `world.input.xr.isPrimary('hand', 'left')` for that side, or use built-in grabbing with `useHandPinchForGrab`. Treat any strength derived from joints as app-owned and calibrate it on-device, not as a platform-wide 0.7-0.8 threshold.
+- **`iwsdk-runtime` tools need a command-ready browser, not just a running server** -- Start the session without `--no-open` and wait until `npx iwsdk dev status` shows both `state.browserCommandReady` and `state.session.browser.commandReady` as `true`. Call `xr_accept_session` only when `xr_get_session_status` shows an offered, inactive session. On a tool error, follow [IWSDK MCP Readiness](references/ai-assisted-development.md#iwsdk-mcp-readiness) for recovery limits and session ownership checks.
 - **HMR can break XR sessions** -- Hot module replacement sometimes fails to properly tear down and recreate the WebXR session. If your scene goes black after an HMR update, do a full page reload rather than debugging phantom rendering issues.
 - **CORS blocks asset loading in VR** -- When loading GLTF/GLB models or textures from a CDN, ensure proper CORS headers are set. Quest Browser enforces CORS strictly. Missing headers cause silent asset load failures that are hard to diagnose without DevTools connected.
 - **Lighthouse cannot produce LCP-dependent results for a canvas-only WebXR page** -- `<canvas>` is never an LCP candidate, so Lighthouse's `largest-contentful-paint`, `interactive`/TTI, and `total-blocking-time` audits abort with `LanternError: NO_LCP`. Compute TTI yourself from CDP long-task and network data, and launch headless Chromium with a hardware ANGLE backend (`--use-angle=d3d11` on Windows, `--use-angle=gl` on Linux) or it silently profiles the SwiftShader software rasterizer at 10x the real frame time. See [Desktop Load Profiling](references/desktop-load-profiling.md).
@@ -264,7 +285,7 @@ These are common pitfalls that cause unexpected failures or wasted debugging tim
 
 ### Skill References
 
-- [AI-Assisted Development](references/ai-assisted-development.md) -- closed-loop edit/reload/observe workflows, Quest Browser testing, host-agent architecture
+- [AI-Assisted Development](references/ai-assisted-development.md) -- closed-loop edit/reload/observe workflows, IWSDK MCP readiness and recovery, Quest Browser testing, host-agent architecture
 - [ECS Architecture](references/ecs-architecture.md) -- Components, entities, systems, queries, and the World
 - [Spatial UI](references/spatial-ui.md) -- UIKitML, PanelUI, PanelDocument, layout, and UI best practices
 - [Input Handling](references/input-handling.md) -- Controllers, hands, pointers, grabbing, and locomotion

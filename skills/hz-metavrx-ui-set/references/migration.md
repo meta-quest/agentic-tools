@@ -76,9 +76,28 @@ Three exceptions worth knowing before you start:
 | `SpatialTooltip`                  | `Tooltip`                                          |
 | `darkSpatialColorScheme()`        | `darkColorScheme()`                                |
 | `lightSpatialColorScheme()`       | `lightColorScheme()`                               |
+| `PrimaryButton`, `SecondaryButton`, `BorderedButton`, `BorderlessButton`, `DestructiveButton` | `LabelButton(style = ButtonStyle.Primary/Secondary/Bordered/Borderless/Destructive)` |
+| The `*IconButton` and `*CircleButton` variants, except the one below | `IconButton(style = ButtonStyle.*, contentDescription = …)` |
+| `BorderlessSecondaryCircleButton` | `IconButton(style = ButtonStyle.Secondary, contentDescription = …)` |
+| `LocalColorScheme.current.panel`  | `UiSetTheme.colorScheme.background.container.brush` |
+| `LocalColorScheme.current.primaryAlphaBackground` / `secondaryAlphaBackground` | `UiSetTheme.colorScheme.background.content.primary` / `.secondary` |
+| `SpatialShapeSizes`               | `UiSetTheme.dimensions.spacing` (the names shift; see below) |
 
 Identifiers now treat acronyms as words: `UiSetTheme` (not `UISetTheme`), `Api`,
 `Url`, `Uri`.
+
+Buttons are one component per kind, with the emphasis as a parameter. `LabelButton`
+takes the label, an optional `leadingIcon` (formerly `leading`) and `enabled`
+(formerly `isEnabled`). `IconButton` replaces the icon-only and circle buttons; it is
+always circular and requires a `contentDescription`. `BorderlessSecondaryCircleButton`
+has no matching style; `ButtonStyle.Secondary` is the closest by colors.
+
+`SpatialShapeSizes` and `UiSetTheme.dimensions.spacing` use different scales under
+similar names, and they don't map one-to-one. For each use, look up the Spatial
+token's dp value in `SpatialShapeSizes`, then use the UI Set spacing token with the
+same dp if there is one, or a literal `Dp` if not. Don't round to a nearby token: for
+example, Spatial's `small` is 12dp, the UI Set's `medium`, but Spatial's `large` is
+20dp, which has no UI Set token, so it becomes `20.dp`. `none` is `0.dp`.
 
 ## 4. Typography
 
@@ -110,7 +129,7 @@ runtime and layout differences:
   shows for as long as it is composed, so wrap the call in your own condition.
 - **Component customization is immutable values**: `*Colors` data classes, themed
   dimension groups, and semantic shapes — copy them rather than mutating.
-- **`Spacing.xLarge` (the 20dp rung) was removed.** Use `large` (16dp) or
+- **The pre-release `Spacing.xLarge` 20dp rung was removed.** Use `large` (16dp) or
   `twoXLarge` (24dp) depending on the intended emphasis.
 
 Component defaults now derive from semantic `ColorScheme` roles rather than a

@@ -8,6 +8,7 @@ On Horizon OS, there is no physical touchscreen. Instead, input is provided via:
 2. **Hand tracking** (pinch gestures in the air)
 3. **Bluetooth keyboard and mouse**
 4. **Bluetooth gamepad**
+5. **Look and Pinch** (look at a target and pinch to select; the default input on Meta VR Glasses)
 
 The system translates these inputs into standard Android `MotionEvent` and `KeyEvent` objects, so most touch-based code works without modification. However, the interaction model is fundamentally different and requires attention.
 
@@ -19,14 +20,13 @@ The system translates these inputs into standard Android `MotionEvent` and `KeyE
 | Trigger press | `ACTION_DOWN` | Tap down |
 | Trigger release | `ACTION_UP` | Tap up |
 | Trigger press + move | `ACTION_MOVE` | Drag |
-| Thumbstick up/down | Scroll event | Vertical swipe / fling |
-| Thumbstick left/right | Horizontal scroll event | Horizontal swipe / fling |
-| Grip button | Secondary action | Long press (context-dependent) |
-| B / Back button | `KEYCODE_BACK` | System back |
+| Thumbstick up/down | `ACTION_SCROLL` (`AXIS_VSCROLL`) | Vertical swipe / fling |
+| Thumbstick left/right | `ACTION_SCROLL` (`AXIS_HSCROLL`) | Horizontal swipe / fling |
+| B or Y button | `KEYCODE_BACK` | System back |
 
 ## Hover States
 
-Unlike mobile, Meta VR users **hover** over UI elements before clicking. Standard Material components already provide useful hover and focus indications. For custom Compose components, connect an interaction source to an indication:
+Unlike mobile, Meta VR users **hover** over UI elements before clicking with a controller or hand ray. Hover feedback must only decorate: under Look and Pinch the app receives no hover events, so a menu, tooltip, or control that appears only on hover never appears. Standard Material components already provide useful hover and focus indications. For custom Compose components, connect an interaction source to an indication:
 
 ```kotlin
 @Composable
@@ -82,6 +82,8 @@ view.setOnGenericMotionListener { _, event ->
 ```
 
 For hand tracking, users perform a pinch-and-drag gesture to scroll. This is translated into the same scroll events.
+
+Thumbstick events come from one controller at a time, and only while its ray hovers your panel. A `KEYCODE_DPAD_*` key listener never receives them.
 
 ## Text Input
 
@@ -148,15 +150,45 @@ override fun onGenericMotionEvent(event: MotionEvent): Boolean {
 }
 ```
 
+## Back Navigation
+
+The B and Y buttons act as Android Back, but hands have no Back gesture and many users don't know the buttons. Show an on-screen back control wherever back navigation matters.
+
+## Look and Pinch
+
+On Meta VR Glasses, Look and Pinch is the default input: the user looks at a target and pinches to select. Horizon OS infers what is interactive from the view hierarchy and accessibility semantics, draws the hover highlight itself, and sends standard touch events on pinch. **The app receives no hover events and no gaze data.**
+
+Make every interactive element discoverable to the system:
+
+| Need | Android Views | Jetpack Compose | React Native |
+|---|---|---|---|
+| Mark an element interactive | `setOnClickListener`, or `Checkable` | `Modifier.clickable`, `combinedClickable`, `toggleable` | `Pressable` with `onPress` |
+| Custom-drawn control | Make the View clickable and handle the click (`performClick()`), and set `isClickable = true` in `onInitializeAccessibilityNodeInfo` | Expose semantics instead of a bare `Canvas` | Use a `Pressable` wrapper |
+| Highlight matches the shape | `setOutlineProvider()` with a rounded or path outline | A `shape` on the clickable element | `borderRadius` |
+| A card highlights as one target | Click listener on the container, not the children | Same | Same |
+
+Also:
+
+- Remove click listeners from static text and decorative images; the system highlights anything it thinks is clickable.
+- A full-screen video that is always clickable keeps a highlight over it. Make it interactive only while its controls are showing.
+- `state_hovered` selectors and native tooltips never trigger under gaze. Style the pressed and selected states instead.
+- Use Jetpack Compose 1.10.0 or later (earlier versions highlight a rectangle around rounded elements) and React Native 0.85 or later.
+- The system scales the window so 48dp spans about 3 degrees, then resizes it to fit the field of view. Support widths from about 360dp to 1280dp.
+- Don't request eye tracking permissions; see the Compatibility Requirements reference.
+
+Test Look and Pinch in Meta Spatial Simulator's Look and Pinch mode, and on a Meta VR Glasses device if you have one. The simulator's Look and Pinch mode is on by default, and its **Show Interactive Elements** overlay shows what the system treats as interactive.
+
+When standard semantics can't express what you need (excluding an element, grouping descendants, a gaze tooltip), use the Meta VR Gaze SDK. Run `metavr docs search "Gaze SDK"` for the current API.
+
 ## Best Practices
 
 1. **Tap targets**: Minimum 48dp x 48dp for all interactive elements. Controller pointer is less precise than a finger.
-2. **Hover states**: Implement visual hover feedback on all interactive elements (buttons, list items, links).
+2. **Hover states**: Implement visual hover feedback on all interactive elements (buttons, list items, links), as decoration only.
 3. **Keyboard navigation**: Support `Tab` key navigation and visible focus indicators. Meta VR users with keyboards expect this.
 4. **Avoid multi-touch**: Pinch-to-zoom and two-finger gestures do not work. Provide alternative controls (zoom buttons, sliders).
 5. **Avoid long press**: Long press is unreliable with controller input. Use explicit secondary actions (menu buttons, swipe actions) instead.
 6. **Avoid swipe gestures for critical actions**: Swipe-to-delete and swipe-to-dismiss are hard with a controller. Provide button alternatives.
-7. **Test all input methods**: Verify with controller, hand tracking, and Bluetooth keyboard.
+7. **Test all input methods**: Verify with controller, hand tracking, and Bluetooth keyboard, and with Look and Pinch in Meta Spatial Simulator.
 
 ## Testing Input
 
@@ -168,4 +200,4 @@ adb shell am start -n com.example.yourapp/.MainActivity
 adb logcat -s InputDispatcher:D
 ```
 
-The Meta Spatial Simulator provides desktop iteration for panel layout and basic input. Always finish by testing controller, hand, and keyboard input on a headset.
+The Meta Spatial Simulator provides desktop iteration for panel layout and basic input. Always finish by testing controller, hand, and keyboard input on a Meta VR device.

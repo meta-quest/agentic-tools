@@ -1,28 +1,25 @@
 # Group Presence API
 
 - **Kotlin Package**: `horizon.platform.grouppresence`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-platform-sdk-group-presence
-- **Minimum OS**: HzOS v78
-- **Maven Artifact**: `horizon-platform-sdk-group-presence-kotlin`
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-platform-sdk-group-presence
+- **Minimum OS**: HzOS v79 for `set()`, `clear()`, `setIsJoinable()`, `getInvitableUsers()` and `joinIntentReceived()`; v201 for `getDestinations()`; v85 for the rest
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:group-presence-kotlin`
 
 ## Overview
+
+Rich Presence: do not use. `rich-presence-kotlin` is deprecated and every call fails; use Group Presence (`GroupPresence.set(options)` / `clear()`). Migrate `RichPresence.set()` / `clear()` / `getDestinations()` to `GroupPresence.set()` / `clear()` / `getDestinations()` (HzOS v201), `RichPresenceOptions` to `GroupPresenceOptions`, `RichPresenceException` to `GroupPresenceException`, and `richpresence.enums.RichPresenceStatusCode` to `grouppresence.enums.GroupPresenceStatusCode`. `withApiName` becomes `withDestinationApiName`, `richpresence.models.Destination` becomes `grouppresence.models.Destination`, and `getDestinations(coroutineScope)` keeps its shape and returns `PagedResults<Destination>`.
 
 The Group Presence API is part of the Horizon Platform SDK. It provides operations for Meta VR Android applications to manage multiplayer presence, invitations, and social interactions:
 
 1. **`set(options)`** -- Set all group presence parameters at once (recommended)
 2. **`clear()`** -- Clear the current group presence
-3. **`setDestination(apiName)`** -- Set the user's current destination
-4. **`setIsJoinable(isJoinable)`** -- Set whether the user is joinable
-5. **`setLobbySession(id)`** -- Set the user's lobby session ID
-6. **`setMatchSession(id)`** -- Set the user's match session ID
-7. **`setDeeplinkMessageOverride(deeplinkMessage)`** -- Override the deeplink message
-8. **`getInvitableUsers(options)`** -- Get users who can be invited to the current lobby
-9. **`getSentInvites()`** -- Get invites previously sent by the user
-10. **`sendInvites(userIds)`** -- Send invites to specific users
-11. **`launchInvitePanel(options)`** -- Launch the system invite dialog
-12. **`launchRosterPanel(options)`** -- Launch the roster/party panel
-13. **`launchRejoinDialog(lobbySessionId, matchSessionId, destinationApiName)`** -- Launch the rejoin dialog
-14. **`launchMultiplayerErrorDialog(options)`** -- Launch a predefined error dialog
+3. **`setIsJoinable(isJoinable)`** -- Set whether the user is joinable
+4. **`getInvitableUsers(coroutineScope, options)`** -- Get users who can be invited to the current lobby (paged: returns `PagedResults<User>`)
+5. **`getSentInvites(coroutineScope)`** -- Get invites previously sent by the user (paged: returns `PagedResults<ApplicationInvite>`)
+6. **`getDestinations(coroutineScope)`** -- List the app's destinations (paged: returns `PagedResults<Destination>`; HzOS v201)
+7. **`sendInvites(userIds)`** -- Send invites to specific users
+8. **`launchInvitePanel(options)`** -- Launch the system invite dialog
+9. **`launchMultiplayerErrorDialog(options)`** -- Launch a predefined error dialog
 
 **Events (Flow-based):**
 1. **`joinIntentReceived()`** -- Emitted when a user chooses to join a destination/lobby/match
@@ -47,13 +44,13 @@ val groupPresence = GroupPresence()
 
 try {
     groupPresence.set(
-        GroupPresenceOptions(
-            destinationApiName = "my_battle_arena",
-            lobbySessionId = "lobby-abc-123",
-            matchSessionId = "match-xyz-789",
-            isJoinable = true,
-            deeplinkMessageOverride = "{\"level\":5,\"mode\":\"ranked\"}",
-        )
+        GroupPresenceOptions.builder()
+            .withDestinationApiName("my_battle_arena")
+            .withLobbySessionId("lobby-abc-123")
+            .withMatchSessionId("match-xyz-789")
+            .withIsJoinable(true)
+            .withDeeplinkMessageOverride("{\"level\":5,\"mode\":\"ranked\"}")
+            .build()
     )
     // Group presence set successfully
 } catch (e: GroupPresenceException) {
@@ -61,7 +58,7 @@ try {
 }
 ```
 
-**Parameter**: `GroupPresenceOptions` -- an options object with the following properties:
+**Parameter**: `GroupPresenceOptions` -- built with `GroupPresenceOptions.builder()`, one `withX(...)` per property, then `build()`; it has no public constructor.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
@@ -81,44 +78,32 @@ try {
 }
 ```
 
-#### Set Individual Presence Parameters
+#### Change Joinability Only
 
-While `set()` is recommended, you can update individual parameters:
+`setIsJoinable()` is the one individual setter that is not deprecated; `setDestination()`, `setLobbySession()`, `setMatchSession()` and `setDeeplinkMessageOverride()` are deprecated in favor of `set(GroupPresenceOptions)`.
 
 ```kotlin
-// Set destination only
-groupPresence.setDestination("my_battle_arena")
-
-// Set joinability only
+// Mark the user as not joinable, for example when the lobby fills
 groupPresence.setIsJoinable(false)
-
-// Set lobby session only
-groupPresence.setLobbySession("lobby-abc-123")
-
-// Set match session only
-groupPresence.setMatchSession("match-xyz-789")
-
-// Set deeplink message override only
-groupPresence.setDeeplinkMessageOverride("{\"level\":5}")
 ```
 
 #### Get Invitable Users
 
-Retrieve users who can be invited to the current lobby, drawn from bidirectional followers and recently met users.
+Retrieve users who can be invited to the current lobby, drawn from bidirectional followers and recently met users. The method is paged: it takes a `CoroutineScope` first and returns `PagedResults<User>`; read every page with `collectAll()` from [common-setup.md](common-setup.md).
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.grouppresence.GroupPresence
-import horizon.platform.grouppresence.GroupPresenceException
 import horizon.platform.grouppresence.options.InviteOptions
 import horizon.platform.users.models.User
 
 val groupPresence = GroupPresence()
 
 try {
-    val options = InviteOptions(
-        suggestedUsers = listOf("user-id-1", "user-id-2"),
-    )
-    val invitableUsers: List<User> = groupPresence.getInvitableUsers(options)
+    val options = InviteOptions.builder()
+        .withSuggestedUsers(listOf("user-id-1", "user-id-2"))
+        .build()
+    val invitableUsers: List<User> = groupPresence.getInvitableUsers(scope, options).collectAll()
 
     for (user in invitableUsers) {
         val userId = user.id
@@ -126,8 +111,8 @@ try {
         val imageUrl = user.imageUrl             // Nullable
         val presenceStatus = user.presenceStatus // Nullable
     }
-} catch (e: GroupPresenceException) {
-    // Handle error
+} catch (e: PageFetchException) {
+    // Handle error -- e.cause is the GroupPresenceException
 }
 ```
 
@@ -170,9 +155,9 @@ import horizon.platform.grouppresence.models.InvitePanelResultInfo
 val groupPresence = GroupPresence()
 
 try {
-    val options = InviteOptions(
-        suggestedUsers = listOf("user-id-1"),
-    )
+    val options = InviteOptions.builder()
+        .withSuggestedUsers(listOf("user-id-1"))
+        .build()
     val result: InvitePanelResultInfo = groupPresence.launchInvitePanel(options)
 
     if (result.invitesSent) {
@@ -185,17 +170,17 @@ try {
 
 #### Get Sent Invites
 
-Retrieve invites that the current user has already sent.
+Retrieve invites that the current user has already sent. Like `getInvitableUsers()`, this method is paged.
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.grouppresence.GroupPresence
-import horizon.platform.grouppresence.GroupPresenceException
 import horizon.platform.grouppresence.models.ApplicationInvite
 
 val groupPresence = GroupPresence()
 
 try {
-    val sentInvites: List<ApplicationInvite> = groupPresence.getSentInvites()
+    val sentInvites: List<ApplicationInvite> = groupPresence.getSentInvites(scope).collectAll()
 
     for (invite in sentInvites) {
         val inviteId = invite.id
@@ -205,36 +190,8 @@ try {
         val lobbySessionId = invite.lobbySessionId   // Nullable
         val matchSessionId = invite.matchSessionId   // Nullable
     }
-} catch (e: GroupPresenceException) {
-    // Handle error
-}
-```
-
-#### Launch Rejoin Dialog
-
-Launch a dialog asking the user if they want to rejoin a previous lobby or match.
-
-```kotlin
-import horizon.platform.grouppresence.GroupPresence
-import horizon.platform.grouppresence.GroupPresenceException
-import horizon.platform.grouppresence.models.RejoinDialogResult
-
-val groupPresence = GroupPresence()
-
-try {
-    val result: RejoinDialogResult = groupPresence.launchRejoinDialog(
-        lobbySessionId = "lobby-abc-123",
-        matchSessionId = "match-xyz-789",
-        destinationApiName = "my_battle_arena",
-    )
-
-    if (result.rejoinSelected) {
-        // User chose to rejoin -- navigate them to the session
-    } else {
-        // User declined to rejoin
-    }
-} catch (e: GroupPresenceException) {
-    // Handle error
+} catch (e: PageFetchException) {
+    // Handle error -- e.cause is the GroupPresenceException
 }
 ```
 
@@ -252,38 +209,14 @@ val groupPresence = GroupPresence()
 
 try {
     groupPresence.launchMultiplayerErrorDialog(
-        MultiplayerErrorOptions(
-            errorKey = MultiplayerErrorErrorKey.GROUP_FULL,
-        )
+        MultiplayerErrorOptions.builder()
+            .withErrorKey(MultiplayerErrorErrorKey.GroupFull)
+            .build()
     )
 } catch (e: GroupPresenceException) {
     // Handle error
 }
 ```
-
-#### Launch Roster Panel
-
-Display the panel showing current users in the roster/party.
-
-```kotlin
-import horizon.platform.grouppresence.GroupPresence
-import horizon.platform.grouppresence.GroupPresenceException
-import horizon.platform.grouppresence.options.RosterOptions
-
-val groupPresence = GroupPresence()
-
-try {
-    groupPresence.launchRosterPanel(
-        RosterOptions(
-            suggestedUsers = listOf("user-id-1", "user-id-2"),
-        )
-    )
-} catch (e: GroupPresenceException) {
-    // Handle error
-}
-```
-
-**Note:** The roster panel is not recommended for most use cases because the list of current users is already surfaced in the Destination UI when the Meta Quest button is pressed.
 
 #### Listen for Join Intent Events
 
@@ -292,17 +225,20 @@ Listen for events when a user accepts an invitation to join a destination/lobby/
 ```kotlin
 import horizon.platform.grouppresence.GroupPresence
 import horizon.platform.grouppresence.models.GroupPresenceJoinIntent
+import kotlinx.coroutines.flow.catch
 
 val groupPresence = GroupPresence()
 
-groupPresence.joinIntentReceived().collect { intent: GroupPresenceJoinIntent ->
-    val destination = intent.destinationApiName   // Nullable
-    val lobbySession = intent.lobbySessionId      // Nullable
-    val matchSession = intent.matchSessionId      // Nullable
-    val deeplink = intent.deeplinkMessage          // Nullable
+groupPresence.joinIntentReceived()
+    .catch { e -> /* GroupPresenceException */ }
+    .collect { intent: GroupPresenceJoinIntent ->
+        val destination = intent.destinationApiName   // Nullable
+        val lobbySession = intent.lobbySessionId      // Nullable
+        val matchSession = intent.matchSessionId      // Nullable
+        val deeplink = intent.deeplinkMessage          // Nullable
 
-    // Navigate the user to the requested destination/session
-}
+        // Navigate the user to the requested destination/session
+    }
 ```
 
 #### Listen for Invitations Sent Events
@@ -312,18 +248,21 @@ Listen for events when the user finishes sending invitations from the invite pan
 ```kotlin
 import horizon.platform.grouppresence.GroupPresence
 import horizon.platform.grouppresence.models.LaunchInvitePanelFlowResult
+import kotlinx.coroutines.flow.catch
 
 val groupPresence = GroupPresence()
 
-groupPresence.invitationsSent().collect { result: LaunchInvitePanelFlowResult ->
-    val invitedUsers = result.invitedUsers  // List<User>
+groupPresence.invitationsSent()
+    .catch { e -> /* GroupPresenceException */ }
+    .collect { result: LaunchInvitePanelFlowResult ->
+        val invitedUsers = result.invitedUsers  // List<User>
 
-    for (user in invitedUsers) {
-        // Process each invited user
-        val userId = user.id
-        val displayName = user.displayName
+        for (user in invitedUsers) {
+            // Process each invited user
+            val userId = user.id
+            val displayName = user.displayName
+        }
     }
-}
 ```
 
 ## Data Types
@@ -344,34 +283,28 @@ groupPresence.invitationsSent().collect { result: LaunchInvitePanelFlowResult ->
 |----------|------|---------|-------------|
 | `suggestedUsers` | `List<String>` | `[]` | User IDs to add to the suggested invitable users list |
 
-### `RosterOptions` (passed to `launchRosterPanel()`)
-
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `suggestedUsers` | `List<String>` | `[]` | User IDs to add to the suggested invitable users list |
-
 ### `MultiplayerErrorOptions` (passed to `launchMultiplayerErrorDialog()`)
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `errorKey` | `MultiplayerErrorErrorKey` | `UNKNOWN` | Predefined error key for the error message to display |
+| `errorKey` | `MultiplayerErrorErrorKey` | `Unknown` | Predefined error key for the error message to display |
 
 ### `MultiplayerErrorErrorKey` Enum
 
 | Value | Integer | Description |
 |-------|---------|-------------|
-| `UNKNOWN` | 0 | Unknown error |
-| `DESTINATION_UNAVAILABLE` | 1 | Travel destination is no longer available |
-| `DLC_REQUIRED` | 2 | Downloadable content is required |
-| `GENERAL` | 3 | General error not covered by other keys |
-| `GROUP_FULL` | 4 | The group/session is full |
-| `INVITER_NOT_JOINABLE` | 5 | The inviter's presence is not set to joinable |
-| `LEVEL_NOT_HIGH_ENOUGH` | 6 | User's level is not high enough |
-| `LEVEL_NOT_UNLOCKED` | 7 | Required level has not been unlocked |
-| `NETWORK_TIMEOUT` | 8 | Network timeout occurred |
-| `NO_LONGER_AVAILABLE` | 9 | Content is no longer available |
-| `UPDATE_REQUIRED` | 10 | An update is required |
-| `TUTORIAL_REQUIRED` | 11 | A tutorial must be completed first |
+| `Unknown` | 0 | Unknown error |
+| `DestinationUnavailable` | 1 | Travel destination is no longer available |
+| `DlcRequired` | 2 | Downloadable content is required |
+| `General` | 3 | General error not covered by other keys |
+| `GroupFull` | 4 | The group/session is full |
+| `InviterNotJoinable` | 5 | The inviter's presence is not set to joinable |
+| `LevelNotHighEnough` | 6 | User's level is not high enough |
+| `LevelNotUnlocked` | 7 | Required level has not been unlocked |
+| `NetworkTimeout` | 8 | Network timeout occurred |
+| `NoLongerAvailable` | 9 | Content is no longer available |
+| `UpdateRequired` | 10 | An update is required |
+| `TutorialRequired` | 11 | A tutorial must be completed first |
 
 ### `ApplicationInvite` Model (returned by `getSentInvites()`, nested in `SendInvitesResult`)
 
@@ -383,6 +316,15 @@ groupPresence.invitationsSent().collect { result: LaunchInvitePanelFlowResult ->
 | `isActive` | `Boolean?` | `null` | Whether the invite is still active |
 | `lobbySessionId` | `String?` | `null` | The lobby session the recipient is invited to |
 | `matchSessionId` | `String?` | `null` | The match session the recipient is invited to |
+
+### `Destination` Model (returned by `getDestinations()`, nested in `ApplicationInvite`)
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `apiName` | `String` | — | Pass to `GroupPresenceOptions.builder().withDestinationApiName(...)` for `set()` |
+| `displayName` | `String` | — | Displayable destination name |
+| `deeplinkMessage` | `String?` | `null` | Arrives as `LaunchDetails.deeplinkMessage` when a user enters through a deeplink, and as `User.presenceDeeplinkMessage` while presence is set |
+| `shareableUri` | `String?` | `null` | URI that deeplinks the user straight to this destination |
 
 ### `GroupPresenceJoinIntent` Model (emitted by `joinIntentReceived()`)
 
@@ -404,12 +346,6 @@ groupPresence.invitationsSent().collect { result: LaunchInvitePanelFlowResult ->
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `invitedUsers` | `List<User>` | `[]` | List of users who were sent an invitation |
-
-### `RejoinDialogResult` Model (returned by `launchRejoinDialog()`)
-
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `rejoinSelected` | `Boolean` | `false` | Whether the user chose to rejoin |
 
 ### `SendInvitesResult` Model (returned by `sendInvites()`)
 
@@ -435,7 +371,7 @@ groupPresence.invitationsSent().collect { result: LaunchInvitePanelFlowResult ->
 
 ## Error Handling
 
-All suspend methods throw `GroupPresenceException` (extends `HzPlatformSdkException`) on failure. Event methods (`joinIntentReceived()`, `invitationsSent()`) return `Flow` and do not throw -- errors are delivered through the Flow's error channel. Always wrap suspend calls in try/catch.
+All suspend methods throw `GroupPresenceException` (extends `HzPlatformSdkException`) on failure. The paged methods (`getInvitableUsers()`, `getSentInvites()`, `getDestinations()`) instead surface failures as `PageFetchException` from `collectAll()`, with the `GroupPresenceException` as its cause; see [common-setup.md](common-setup.md). Event methods (`joinIntentReceived()`, `invitationsSent()`) return a cold `Flow` that throws `GroupPresenceException` out of `collect`; an uncaught throw in `viewModelScope`/`lifecycleScope` crashes the app, so add `.catch { }` before `collect` (or wrap the collection in try/catch). Always wrap suspend calls in try/catch. Compare `e.code` with `GroupPresenceStatusCode.<Name>.value` (`horizon.platform.grouppresence.enums.GroupPresenceStatusCode`), or with the number for a code SDK 0.2.2 has no constant for.
 
 ### Group Presence-Specific Status Codes
 
@@ -480,7 +416,7 @@ All suspend methods throw `GroupPresenceException` (extends `HzPlatformSdkExcept
 | `SetRichPresencePushTokenNull` | 2204 | Push token is null | Check push notification setup |
 | `SetRichPresenceHeartbeatDisabled` | 2205 | Heartbeat is disabled | Check service configuration |
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+For common status codes, see [common-setup.md](common-setup.md).
 
 ## Examples
 
@@ -501,12 +437,12 @@ suspend fun enterMultiplayerSession(
     val client = GroupPresence()
     try {
         client.set(
-            GroupPresenceOptions(
-                destinationApiName = destinationApiName,
-                lobbySessionId = lobbySessionId,
-                matchSessionId = matchSessionId,
-                isJoinable = true,
-            )
+            GroupPresenceOptions.builder()
+                .withDestinationApiName(destinationApiName)
+                .withLobbySessionId(lobbySessionId)
+                .withMatchSessionId(matchSessionId)
+                .withIsJoinable(true)
+                .build()
         )
     } catch (e: GroupPresenceException) {
         // Log and handle error
@@ -522,6 +458,7 @@ Listen for join intents and navigate the user accordingly.
 import horizon.platform.grouppresence.GroupPresence
 import horizon.platform.grouppresence.models.GroupPresenceJoinIntent
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 class MultiplayerSessionManager(private val scope: CoroutineScope) {
@@ -529,9 +466,11 @@ class MultiplayerSessionManager(private val scope: CoroutineScope) {
 
     fun startListening() {
         scope.launch {
-            groupPresence.joinIntentReceived().collect { intent ->
-                handleJoinIntent(intent)
-            }
+            groupPresence.joinIntentReceived()
+                .catch { e -> /* GroupPresenceException: log it */ }
+                .collect { intent ->
+                    handleJoinIntent(intent)
+                }
         }
     }
 
@@ -544,12 +483,12 @@ class MultiplayerSessionManager(private val scope: CoroutineScope) {
         // Then update their group presence
         try {
             groupPresence.set(
-                horizon.platform.grouppresence.options.GroupPresenceOptions(
-                    destinationApiName = destination,
-                    lobbySessionId = lobbyId ?: "",
-                    matchSessionId = matchId ?: "",
-                    isJoinable = true,
-                )
+                horizon.platform.grouppresence.options.GroupPresenceOptions.builder()
+                    .withDestinationApiName(destination)
+                    .withLobbySessionId(lobbyId ?: "")
+                    .withMatchSessionId(matchId ?: "")
+                    .withIsJoinable(true)
+                    .build()
             )
         } catch (e: Exception) {
             // Handle error
@@ -563,10 +502,12 @@ class MultiplayerSessionManager(private val scope: CoroutineScope) {
 Attempt to launch the invite panel; fall back to programmatic invites if the panel fails.
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.grouppresence.GroupPresence
 import horizon.platform.grouppresence.GroupPresenceException
 import horizon.platform.grouppresence.options.InviteOptions
 import horizon.platform.grouppresence.models.InvitePanelResultInfo
+import kotlinx.coroutines.CoroutineScope
 
 sealed class InviteResult {
     data class PanelSuccess(val invitesSent: Boolean) : InviteResult()
@@ -574,9 +515,9 @@ sealed class InviteResult {
     data class Error(val message: String) : InviteResult()
 }
 
-suspend fun inviteUsers(suggestedUserIds: List<String>): InviteResult {
+suspend fun inviteUsers(scope: CoroutineScope, suggestedUserIds: List<String>): InviteResult {
     val client = GroupPresence()
-    val options = InviteOptions(suggestedUsers = suggestedUserIds)
+    val options = InviteOptions.builder().withSuggestedUsers(suggestedUserIds).build()
 
     // Try the system invite panel first (recommended)
     return try {
@@ -585,7 +526,7 @@ suspend fun inviteUsers(suggestedUserIds: List<String>): InviteResult {
     } catch (e: GroupPresenceException) {
         // Fall back to programmatic invites
         try {
-            val invitableUsers = client.getInvitableUsers(options)
+            val invitableUsers = client.getInvitableUsers(scope, options).collectAll()
             val userIds = invitableUsers.map { it.id }
             if (userIds.isNotEmpty()) {
                 val sendResult = client.sendInvites(userIds)
@@ -593,6 +534,8 @@ suspend fun inviteUsers(suggestedUserIds: List<String>): InviteResult {
             } else {
                 InviteResult.Error("No invitable users found")
             }
+        } catch (fallbackError: PageFetchException) {
+            InviteResult.Error(fallbackError.message ?: "Failed to fetch invitable users")
         } catch (fallbackError: GroupPresenceException) {
             InviteResult.Error(fallbackError.message ?: "Failed to send invites")
         }
@@ -611,6 +554,7 @@ import horizon.platform.grouppresence.options.GroupPresenceOptions
 import horizon.platform.grouppresence.models.GroupPresenceJoinIntent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 data class GroupPresenceUiState(
@@ -643,12 +587,12 @@ class GroupPresenceViewModel : ViewModel() {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
                 groupPresence.set(
-                    GroupPresenceOptions(
-                        destinationApiName = destinationApiName,
-                        lobbySessionId = lobbySessionId,
-                        matchSessionId = matchSessionId,
-                        isJoinable = isJoinable,
-                    )
+                    GroupPresenceOptions.builder()
+                        .withDestinationApiName(destinationApiName)
+                        .withLobbySessionId(lobbySessionId)
+                        .withMatchSessionId(matchSessionId)
+                        .withIsJoinable(isJoinable)
+                        .build()
                 )
                 _uiState.value = _uiState.value.copy(
                     isPresenceSet = true,
@@ -684,11 +628,13 @@ class GroupPresenceViewModel : ViewModel() {
 
     private fun listenForJoinIntents() {
         viewModelScope.launch {
-            groupPresence.joinIntentReceived().collect { intent ->
-                _uiState.value = _uiState.value.copy(
-                    pendingJoinIntent = intent,
-                )
-            }
+            groupPresence.joinIntentReceived()
+                .catch { e -> _uiState.value = _uiState.value.copy(error = e.message) }
+                .collect { intent ->
+                    _uiState.value = _uiState.value.copy(
+                        pendingJoinIntent = intent,
+                    )
+                }
         }
     }
 
@@ -712,18 +658,18 @@ suspend fun showMultiplayerError(errorType: String) {
     val client = GroupPresence()
 
     val errorKey = when (errorType) {
-        "full" -> MultiplayerErrorErrorKey.GROUP_FULL
-        "unavailable" -> MultiplayerErrorErrorKey.DESTINATION_UNAVAILABLE
-        "dlc" -> MultiplayerErrorErrorKey.DLC_REQUIRED
-        "timeout" -> MultiplayerErrorErrorKey.NETWORK_TIMEOUT
-        "update" -> MultiplayerErrorErrorKey.UPDATE_REQUIRED
-        "not_joinable" -> MultiplayerErrorErrorKey.INVITER_NOT_JOINABLE
-        else -> MultiplayerErrorErrorKey.GENERAL
+        "full" -> MultiplayerErrorErrorKey.GroupFull
+        "unavailable" -> MultiplayerErrorErrorKey.DestinationUnavailable
+        "dlc" -> MultiplayerErrorErrorKey.DlcRequired
+        "timeout" -> MultiplayerErrorErrorKey.NetworkTimeout
+        "update" -> MultiplayerErrorErrorKey.UpdateRequired
+        "not_joinable" -> MultiplayerErrorErrorKey.InviterNotJoinable
+        else -> MultiplayerErrorErrorKey.General
     }
 
     try {
         client.launchMultiplayerErrorDialog(
-            MultiplayerErrorOptions(errorKey = errorKey)
+            MultiplayerErrorOptions.builder().withErrorKey(errorKey).build()
         )
     } catch (e: GroupPresenceException) {
         // Fall back to custom in-app error UI
@@ -733,9 +679,9 @@ suspend fun showMultiplayerError(errorType: String) {
 
 ## Important Notes
 
-1. **Use `set()` instead of individual setters** -- the `set()` method updates all group presence parameters atomically. Using individual setters like `setDestination()`, `setIsJoinable()`, etc. can lead to inconsistent presence state between calls. Only use individual setters when you specifically need to update a single parameter.
+1. **Use `set()` to update presence** -- the `set()` method updates all group presence parameters atomically. `setDestination()`, `setLobbySession()`, `setMatchSession()` and `setDeeplinkMessageOverride()` are deprecated in favor of `set()`; use `setIsJoinable()` only to change joinability on its own.
 
-2. **Event methods return `Flow`** -- `joinIntentReceived()` and `invitationsSent()` return `Flow` objects. Collect them in a coroutine scope to receive events. These do not throw exceptions directly.
+2. **Event methods return `Flow`** -- `joinIntentReceived()` and `invitationsSent()` return `Flow` objects. Collect them in a coroutine scope to receive events. Collection throws `GroupPresenceException` on an error message; add `.catch { }` before `collect` so the throw does not crash the scope.
 
 3. **Respond to join intents immediately** -- when a `joinIntentReceived()` event fires, navigate the user to the requested destination as quickly as possible. Users expect immediate feedback when accepting an invitation.
 
@@ -749,8 +695,10 @@ suspend fun showMultiplayerError(errorType: String) {
 
 8. **Immersive apps only** -- the Group Presence API is currently supported only for immersive VR apps. Regular Android panel apps and 2D experiences are not yet supported.
 
-9. **Requires HzOS v78+** -- the core set/clear operations require HzOS v78 or later. Invite panel, roster panel, rejoin dialog, and error dialog operations require HzOS v83+. On older OS versions, they return status code 1003 (`ProviderOperationNotSupported`).
+9. **Requires HzOS v79+** -- `set()`, `clear()`, `setIsJoinable()`, `getInvitableUsers()` and `joinIntentReceived()` require HzOS v79 or later. Invite panel, error dialog, `sendInvites()`, `getSentInvites()` and `invitationsSent()` require HzOS v85+. `getDestinations()` requires HzOS v201+. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
-10. **`setDeeplinkMessageOverride()` requires a destination** -- the deeplink message override can only be set if the user's destination is already set. If no destination has been set, use `set()` to configure the destination and deeplink message together.
+10. **No rejoin dialog or roster panel** -- `launchRejoinDialog()` is deprecated with no replacement, so don't build a rejoin prompt on it. `launchRosterPanel()` is deprecated in favor of `launchInvitePanel()`.
 
-11. **Cross-package dependency for User model** -- the `User` model returned by `getInvitableUsers()` and event flows comes from the Users SDK package (`horizon-platform-sdk-users-kotlin`). Add this dependency if you need to access User properties.
+11. **Cross-package dependency for User model** -- the `User` model returned by `getInvitableUsers()` and event flows comes from the Users SDK package (`com.meta.horizon.platform.sdk:users-kotlin`). Add this dependency if you need to access User properties.
+
+12. **Data Use Checkup (DUC)** -- `getInvitableUsers()`, `getSentInvites()` and `sendInvites()` need the Invites grant and fail without it. The users they return also need User ID and User Profile (without them, IDs come back as `"0"` and profile fields are empty) and Deep Linking (without it, their lobby and match session IDs are silently omitted). Without User ID, `sendInvites()` also fails after creating the invites; don't retry, because the invites were already sent. Request grants at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`. See [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/) for the review process.

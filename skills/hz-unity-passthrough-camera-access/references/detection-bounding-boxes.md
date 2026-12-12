@@ -126,19 +126,20 @@ unit (1 meter):
 
 - `Canvas.renderMode = RenderMode.WorldSpace`
 - `Canvas.worldCamera = null` (no override needed)
-- `CanvasScaler.referencePixelsPerUnit = 1`
-- `CanvasScaler.dynamicPixelsPerUnit = 1`
-- `CanvasScaler.uiScaleMode = ConstantPixelSize` (or any mode where the
-  scaler does not introduce a multiplier)
 - The Canvas's `RectTransform.localScale = (1, 1, 1)` and no ancestor
   introduces a non-unit scale.
 
-If any of these change, `sizeDelta` no longer equals meters and quads will
-be the wrong physical size — usually visibly tiny (default
-`dynamicPixelsPerUnit = 100` makes them 100× too small).
+In World Space, `CanvasScaler.uiScaleMode` is not used. `dynamicPixelsPerUnit`
+controls pixel density for dynamically generated UI bitmaps such as text, and
+`referencePixelsPerUnit` affects sprite pixel mapping. Neither value turns the
+assigned `RectTransform` size into a 100× smaller quad. If an ancestor scale
+changes, `sizeDelta` no longer equals meters.
 
 The box prefab itself is typically an `Image` for the outline/fill plus a
-child `Text`/`TMP_Text` for the label, parented under this canvas.
+child `Text`/`TMP_Text` for the label, parented under this canvas. For a sliced
+outline sprite, tune `Image.pixelsPerUnitMultiplier` to set the border and
+padding of that image. The canvas-wide `referencePixelsPerUnit` also affects
+those values. Neither setting changes the outline’s `RectTransform` size.
 
 ## Step 4: anchor the canvas in world space
 
@@ -161,7 +162,7 @@ positions computed against an untracked anchor will be visibly wrong.
 All of these must hold each frame for placement to be valid:
 
 - `PassthroughCameraAccess.IsPlaying == true`.
-- Headset pose at the camera timestamp is reliable
+- Device pose at the camera timestamp is reliable
   (`ovrp_GetNodePoseStateAtTime(captureTime, Node.Head)` succeeds).
 - `EnvironmentRaycastManager.IsSupported`.
 - The `OVRSpatialAnchor` parent of the canvas exists and is tracked.
@@ -194,9 +195,9 @@ Hardware:
    rays.** If you build the plane from the original (unflipped) center
    but the corner rays from the flipped rect (or vice versa), asymmetric
    boxes will be skewed. Use the same source for both.
-6. **Canvas units.** If `RenderMode != WorldSpace`,
-   `DynamicPixelsPerUnit != 1`, or any ancestor has non-unit `localScale`,
-   `sizeDelta = sizeMeters` no longer equals meters.
+6. **Canvas units.** If `RenderMode != WorldSpace` or any ancestor has
+   non-unit `localScale`, `sizeDelta = sizeMeters` no longer equals meters.
+   `DynamicPixelsPerUnit` changes generated bitmap density, not this quad size.
 7. **No depth hit.** When the raycast misses (pointing at empty space, or
    scene mesh missing in that direction), there is no defensible "true"
    depth. Either skip the box, or fall back to a fixed plane distance —
@@ -233,7 +234,7 @@ When porting to a new project:
 1. **Identify and normalize your model's output convention** (Step 0).
 2. **Wire the runtime dependencies**: `PassthroughCameraAccess`,
    `EnvironmentRaycastManager`, an `OVRSpatialAnchor`-parented World
-   Space Canvas with the canvas-scaler values from Step 3.
+   Space Canvas with the unit-scale requirements from Step 3.
 3. **Cache the camera pose at the moment of texture capture**; thread it
    into the placement function (Step 1).
 4. **For each detection**: normalize → Y-flip → viewport ray →

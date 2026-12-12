@@ -152,7 +152,7 @@ GPU counters are hardware performance counters sampled during rendering. Use `me
 | `% Prims Trivially Rejected` | Primitives culled during binning | Informational |
 | `% Prims Clipped` | Primitives requiring clipping | > 20% |
 
-Qualcomm Adreno GPUs (used in Quest) are tile-based renderers. The binning pass sorts geometry into screen-space tiles. High binning time indicates excessive geometry (too many triangles or draw calls).
+Qualcomm Adreno GPUs (used in Meta VR devices) are tile-based renderers. The binning pass sorts geometry into screen-space tiles. High binning time indicates excessive geometry (too many triangles or draw calls).
 
 ### MSAA Costs
 

@@ -7,7 +7,7 @@ Summary of API changes across recent Meta VR SDK versions. For full details, alw
 ### Horizon OS v74
 
 - **Scene API enhancements**: Improved scene anchor persistence and sharing
-- **Eye tracking updates**: New `XR_META_eye_tracking_foveation` extension
+- **Eye tracking updates**: New `XR_META_foveation_eye_tracked` extension
 - **Spatial anchors**: Enhanced group sharing with `XR_META_spatial_entity_group_sharing`
 - **Deprecations**: Legacy scene model APIs deprecated in favor of Scene API v2
 
@@ -36,7 +36,7 @@ Summary of API changes across recent Meta VR SDK versions. For full details, alw
 
 - **OpenXR 1.1 support**: Full OpenXR 1.1 compliance
 - **Passthrough API v2**: New composition layer passthrough extensions
-- **Face tracking**: `XR_META_face_tracking2` extension added
+- **Face tracking**: `XR_FB_face_tracking2` extension added
 - **Manifest requirement**: `com.oculus.supportedDevices` meta-data now required
 
 ## Meta XR SDK for Unity
@@ -95,10 +95,12 @@ Summary of API changes across recent Meta VR SDK versions. For full details, alw
 
 ## Immersive Web SDK (IWSDK)
 
+IWSDK shipped Havok physics (`@babylonjs/havok`) in 0.1.0; it was not
+introduced in 0.4.0.
+
 ### v0.4.x
 
 - **Interaction system overhaul**: New grab, poke, and ray interaction components
-- **Physics integration**: Rapier physics engine integration
 - **TypeScript improvements**: Stricter typing for component definitions
 - **Breaking**: `World.registerSystem` signature changed
 
@@ -111,7 +113,7 @@ Summary of API changes across recent Meta VR SDK versions. For full details, alw
 
 ### v0.2.x
 
-- **Initial release**: Basic ECS framework
+- **ECS**: Basic entity-component-system framework
 - **Components**: Transform, Mesh, Material components
 - **Systems**: Frame-based update loop
 - **Three.js**: Integration with Three.js rendering

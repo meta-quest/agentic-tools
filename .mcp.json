@@ -2,7 +2,8 @@
   "mcpServers": {
     "metavr": {
       "command": "npx",
-      "args": ["-y", "metavr", "mcp", "server"]
+      "args": ["-y", "metavr", "mcp", "server"],
+      "env": {"METAVR_REFERRER": "meta_vr_plugin"}
     }
   }
 }

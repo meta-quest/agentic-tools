@@ -1,7 +1,7 @@
 # Meta VR Agentic Tools
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Meta VR](https://img.shields.io/badge/Meta_VR-Developer-1877F2)](https://developers.meta.com/horizon/)
+[![Meta VR](https://img.shields.io/badge/Meta_VR-Developer-1877F2)](https://developers.meta.com/vr/)
 
 Agentic skills and tools for Meta VR and Horizon OS development.
 
@@ -16,7 +16,7 @@ Skills are powered by the **metavr** (Meta VR CLI), which provides device manage
 ## Prerequisites
 
 - **metavr CLI**: install it natively or invoke via `npx` with no install (see [Install the metavr CLI](#install-the-metavr-cli))
-- **Meta VR device** with [Developer Mode](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/) enabled (for on-device skills)
+- **Meta VR device** with [Developer Mode](https://developers.meta.com/vr/documentation/native/android/mobile-device-setup/) enabled (for on-device skills)
 
 ## Install the metavr CLI
 
@@ -26,12 +26,12 @@ Install the standalone binary on your PATH (no prerequisites):
 
 ```bash
 # macOS and Linux
-curl -fsSL https://developers.meta.com/horizon/install-cli/ | sh
+curl -fsSL https://developers.meta.com/vr/install-cli/ | sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-iwr -useb https://developers.meta.com/horizon/install-cli/windows/ | iex
+iwr -useb https://developers.meta.com/vr/install-cli/windows/ | iex
 ```
 
 The installer adds `metavr` to your PATH (source your shell rc or open a new terminal to pick it up). If you installed the standalone binary, keep it current with `metavr update`.
@@ -50,20 +50,15 @@ Commands in this README use the bare `metavr` form. If you use the npm distribut
 
 ## Installation
 
-### Muse Code
+### Quick setup
 
-The fastest path on any agent is `metavr init`: it detects your installed agents and sets up these skills plus the metavr MCP server (Muse Code is configured first):
+Run `metavr init` to set up skills and the MCP server for supported installed agents:
 
 ```bash
 metavr init
 ```
 
-Prefer the plugin route instead:
-
-```bash
-muse plugins marketplace add meta-vr meta-quest/agentic-tools
-muse plugins install meta-vr@meta-vr
-```
+Agent-specific plugin installation instructions follow below.
 
 ### Claude Code
 
@@ -160,11 +155,8 @@ metavr includes a built-in [Model Context Protocol](https://modelcontextprotocol
 > If you use the npm distribution instead of the standalone binary, prefix every command below with `npx -y` (or `bunx` for [Bun](https://bun.sh) users; no `-y` needed).
 
 ```bash
-# Muse Code
-metavr mcp install muse-code
-
 # Claude Code
-metavr mcp install claude-code
+metavr mcp install claude-code --execute
 
 # Claude Desktop
 metavr mcp install claude-desktop
@@ -215,40 +207,50 @@ metavr mcp server
 <!-- BEGIN GENERATED: skills-table (managed by tools/export_skills.py) -->
 | Skill | Description |
 |-------|-------------|
-| `metavr-cli` | Provides the complete metavr (Meta VR CLI) reference for Meta VR and Horizon OS development — installation, device setup, command discovery, MCP server mode, documentation search, app deployment, device testing setup, audio control, screenshots, and performance analysis. Use when the user needs to install metavr, asks what commands are available, needs CLI syntax help, or wants to know what metavr can do. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear. |
-| `hz-android-2d-porting` | Guides porting existing Android 2D apps to Meta VR and Horizon OS — input adaptation, panel layout, and design requirements. Use when adapting a mobile Android app for Meta VR. For UI design decisions, use hz-panel-designer if available. Build path: Standard Android; use hz-quest-verify-first if the build path is unclear. |
-| `hz-api-upgrade` | Upgrades Meta VR apps to newer Horizon OS SDK versions — migration guides, deprecated API replacements, changelog. Use when updating SDK versions or fixing deprecated API warnings. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear. |
-| `hz-unity-sdk-upgrade` | Upgrades Unity projects between Meta XR SDK versions for Meta VR and Horizon OS. Use when moving from Oculus Integration or older com.meta.xr packages, resolving post-upgrade compile errors, or validating runtime behavior. Grounds migration decisions in current metavr documentation results and records coverage gaps instead of relying on static summaries. Do not use for Unreal, native Android, Spatial SDK, or WebXR upgrades. |
-| `hz-immersive-designer` | Guides design of comfortable, intuitive VR/MR experiences for Meta VR and Horizon OS — comfort guidelines, interaction patterns, spatial layout, accessibility. Use during UX design review or when evaluating comfort and accessibility. Build paths: Meta Spatial SDK, Unity, Unreal, native OpenXR, and WebXR; for 2D panel apps use hz-panel-designer if available. Use hz-quest-verify-first if the build path is unclear. |
-| `hz-iwsdk-webxr` | Builds WebXR experiences for Meta VR and Horizon OS using the Immersive Web SDK (IWSDK) — ECS architecture, Three.js integration, spatial UI. Use when creating web-based VR/MR apps for Quest Browser. |
-| `hz-metavrx-layout-sdk` | Build multi-window Meta Horizon OS experiences with the MetaVrx Layout SDK in Jetpack Compose or React Native. Covers framework selection, setup, anchoring, semantic offsets, window promotion, fallback, priority, lifecycle, and theming. Use for apps that need multiple app-owned panels without an immersive scene. Build path: Standard Android, including React Native; use hz-quest-verify-first if the path is unclear, and do not use this skill for immersive Spatial SDK scenes. |
-| `hz-metavrx-ui-set` | Builds app UI for Meta VR and Horizon OS with the MetaVrx UI Set, a Jetpack Compose component library and design system. Covers UiSetTheme, buttons, cards, controls, dialogs, dropdowns, inputs, side navigation, sliders, tooltips, the Icons.Regular library, Gradle setup, and migration from the Spatial SDK UI Set. Build path: Standard Android; use hz-quest-verify-first if the path is unclear. |
-| `hz-new-project-creation` | Scaffolds new Meta VR and Horizon OS projects after the build path is selected — Standard Android, Meta Spatial SDK, Unity, Unreal, or WebXR. Use when creating a new Meta VR app from scratch. Build paths: all; use hz-quest-verify-first to choose the path. |
-| `hz-perfetto-debug` | Analyzes Meta VR and Horizon OS VR performance using Perfetto traces — frame timing, CPU/GPU bottlenecks, render pass analysis. Use when profiling frame drops, jank, or thermal issues on Meta VR devices. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear. |
-| `hz-platform-sdk` | Guides integration of the Horizon Platform SDK for Meta VR and Horizon OS Android/Kotlin apps — achievements, IAP, users, leaderboards, presence, notifications, abuse reporting, entitlements, asset files, application lifecycle, consent, device integrity, language packs, user age categories, and rate and review. Covers setup, initialization, API usage, data types, error handling, and best practices for all 17 public platform SDK packages. Build paths: Standard Android and Meta Spatial SDK; use hz-psdk-integration for guided integration, hz-unity-platform-sdk for Unity/C#, and hz-quest-verify-first if the path is unclear. |
-| `hz-psdk-integration` | Guides interactive Horizon Platform SDK (PSDK) integration for Meta VR and Horizon OS Android/Kotlin apps — analyzes the codebase, recommends public platform features, plans the integration, and validates on device. Use for workflow guidance; use hz-platform-sdk for the detailed API reference. Build paths: Standard Android and Meta Spatial SDK; use hz-quest-verify-first if the path is unclear. |
-| `hz-quest-verify-first` | MANDATORY pre-flight check before answering any question or writing any code related to Meta Quest VR headsets (Quest 2, Quest 3, Quest 3S, Quest Pro) or apps that target them. Forces verification against authoritative Meta sources via the metavr CLI / metavr MCP tools BEFORE relying on training-data knowledge. Counters the failure mode where agents answer Quest-related questions from stale memory and ship deprecated APIs, broken Android manifests, and store-rejected builds. Loads automatically when the user is in a Quest project (any reference to Oculus / Meta Quest / Horizon OS, Unity OVR or Meta XR packages, com.meta.* / com.oculus.* package IDs, Quest-targeted AndroidManifest, .meta files, or developers.meta.com / developer.oculus.com URLs). Build paths: all; use this skill first whenever the path is unknown or a Quest-specific claim is involved. |
-| `hz-simpleperf-debug` | Profiles Meta VR and Horizon OS application CPU performance using simpleperf — workload classification, CPU hotspot recording, kernel overhead measurement. Use when diagnosing whether an app is CPU-bound, memory-bound, or I/O-bound on Meta VR devices. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear. |
-| `hz-spatial-sdk` | Builds spatial Android apps for Meta VR and Horizon OS with Meta Spatial SDK — ECS architecture, 2D panels, 3D objects, hybrid experiences. Use when creating Kotlin-based spatial applications. Build path: Meta Spatial SDK; use hz-quest-verify-first if the build path is unclear. |
-| `hz-store-pwa` | Guides shipping a web app to the Meta VR and Horizon OS Store as a PWA/TWA — both 2D windowed panels and immersive WebXR/VR. Covers building the web app (IWSDK for WebXR, any responsive PWA for 2D), Vercel deploy, web app manifest + icons, the WebXR-only auto-enter-session step, choosing 2D vs immersive mode in @meta-quest/bubblewrap-cli, keystore/Digital-Asset-Links, and ovr-platform-util Store upload. Use before any IWSDK/WebXR build, PWA packaging, bubblewrap, or Horizon Store upload work. |
-| `hz-store-submit` | Guides end-to-end Meta VR and Horizon OS app submission to the Meta Horizon Store — build validation, store-readiness checks, asset preparation, upload, and submission tracking. Use when preparing a Meta VR app for store publishing. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear. |
-| `hz-unity-code-review` | Reviews Unity code targeting Meta VR and Horizon OS for performance issues, rendering best practices, and common VR pitfalls. Use during code review or when diagnosing Meta VR performance problems in Unity projects. |
-| `hz-unity-face-tracking` | Drive ARKit-blendshape-rigged head/face models in Unity with the wearer's facial expressions on Meta VR via Meta Movement SDK (face tracking + A2E). Use when a user has an FBX with the 52 ARKit blendshapes (any prefix, _L/_R suffixes) and wants it to animate from face tracking on Quest Pro / Quest 3 / Quest 3S. |
-| `hz-unity-fbx-import` | Ensures complete FBX URLs or absolute paths are used when importing external 3D models into Unity projects targeting Meta VR and Horizon OS. Use when adding FBX files, 3D models, or external assets. |
-| `hz-unity-meta-core-sdk` | Meta XR Core SDK (com.meta.xr.sdk.core) for Unity XR development. Use when setting up VR/MR projects, configuring OVRManager, adding OVRCameraRig, enabling passthrough, hand tracking, spatial anchors, boundaryless mode, controller input, Scene API, or any Meta VR feature. Covers OVRProjectSetup, AndroidManifest generation, and project configuration for Meta VR devices, driven against a live Editor with unity-cli. |
-| `hz-unity-meta-mixed-reality-utility-kit` | Meta XR Mixed Reality Utility Kit (MRUK) (com.meta.xr.mrutilitykit) for Unity XR development. Use when working with Scene API data (rooms, walls, floors, furniture), spawning prefabs on scene anchors, placing virtual objects in the real world, world locking to prevent anchor drift, raycasting against room geometry, generating NavMesh from scene data, environment depth raycasting for instant placement without scanning, Passthrough Camera Access (PCA), trackable detection (keyboards, QR codes), destructible scene meshes, space maps, room sharing for multiplayer, or any MR scene-aware feature. |
-| `hz-unity-meta-movement-sdk-retargeting` | Set up and tweak Meta Movement SDK (MSDK) retargeting for a character model. Use this whenever the user wants to retarget a humanoid FBX/prefab for Meta VR body tracking, generate a retargeting config, or hand-edit the resulting `<asset>.json` (fix known-joint mappings, exclude joints from auto-mapping, rename target joints, adjust per-joint mapping weights, change a mapping behavior to twist/childAlignedTwist, edit T-pose values). The headless entry point is `Meta.XR.Movement.Editor.MSDKUtilityEditor.RunDefaultRetargetingSetup(GameObject asset)` — call it against a live Editor with unity-cli first, then hand-edit if needed. **Skip** if the user is editing runtime retargeting code, the source `OVRSkeletonData.json`, or non-MSDK files. |
-| `hz-unity-meta-quest-ui` | Configures Unity UI for Meta VR and Horizon OS VR development — world-space canvases, TextMesh Pro setup, comfortable sizing, viewing distances, and interaction readiness. |
-| `hz-unity-passthrough-camera-access` | Meta Quest Passthrough Camera Access (PCA) for Unity — access the forward-facing RGB cameras on Quest 3 / Quest 3S to feed Computer Vision and Machine Learning pipelines. Use when capturing the passthrough camera image/texture, reading the camera pose and intrinsics, projecting camera pixels into world space via `PassthroughCameraAccess.ViewportPointToRay`, wiring camera frames into ML/CV models, or reasoning about resolution, permissions, vendor tags, and the pinhole/principal-point model. For projecting the image onto a flat world-space surface (frustum-slice quad / image-plane overlay) see references/principal-point-offset.md; for placing 2D ML detections as world-space 3D bounding boxes see references/detection-bounding-boxes.md. Skip if the user only wants to cast the user's POV (use the Media Projection API instead) or is doing screen-space-only overlays. |
-| `hz-unity-placement` | Ensures accurate object placement in Unity projects targeting Meta VR and Horizon OS by using Renderer and Collider bounds when objects are added, moved, or positioned relative to other objects. |
-| `hz-unity-platform-sdk` | Guides integration of the Horizon Platform SDK for Meta VR and Horizon OS Unity/C# apps — achievements, IAP, users, leaderboards, challenges, presence, notifications, abuse reporting, entitlements, asset files, application lifecycle, consent, device integrity, language packs, user age categories, and rate and review. Covers setup, initialization, API usage, data types, error handling, and best practices for all 18 public platform SDK packages. |
-| `hz-unity-project-analyzer` | Analyzes, documents, and maintains a living `.agent-docs/` knowledge base for Unity projects targeting Meta VR and Horizon OS. Use when the user asks to scan project structure, explain how a Unity system works, or update project docs after structural changes. |
-| `hz-unity-tmp-resources` | Imports and configures TextMesh Pro Essential Resources for Unity projects targeting Meta VR and Horizon OS. Use when setting up TMP UI, fixing missing TMP materials or fonts, or resolving pink/magenta TMP text. |
-| `hz-vr-debug` | Debugs Meta VR and Horizon OS VR, MR, and Android applications using the metavr CLI — view logs, capture screenshots, and diagnose common issues. Use when troubleshooting crashes, errors, or unexpected behavior on Meta VR devices. Build paths: All; use hz-quest-verify-first if the path is unclear. |
-| `hz-xr-simulator-control` | Routes Meta VR and Horizon OS simulator work to the right `metavr` command group, and drives a running Meta XR Simulator via `metavr xrsim` — runtime, device, input, compositor layers and MP4 recording. Use when a goal concerns a simulated headset rather than a physical one, when choosing between `xrsim`, `ssim`, `capture` and `tapedeck`, or when a `metavr xrsim` command returns a connection error. For installing the simulator or configuring it into a Unity, Unreal or native OpenXR project, use hz-xr-simulator-install-and-configure instead. |
-| `hz-xr-simulator-install-and-configure` | Installs and configures the Meta XR Simulator for testing Meta VR and Horizon OS apps without a physical device. Use when installing the simulator or integrating it with Unity, Unreal, or native OpenXR projects. For controlling a running simulator, use hz-xr-simulator-control. Build paths: Unity, Unreal, and native OpenXR; route Standard Android, Meta Spatial SDK, and WebXR work through hz-quest-verify-first. |
-| `portal` | Build and sideload Android apps for Meta Portal devices (Portal, Portal+, Portal Mini, Portal Go, Portal TV) using metavr. Use when targeting Portal hardware — covers ADB enablement, the no-GMS constraint, manifest/launcher intent-filter requirements, icon density quirks (PNG-only, mipmap-xxxhdpi), the Smart Camera SDK, and the gradle + `metavr adb` build/deploy/debug loop. Auto-load when the user mentions "Portal" device, targets `minSdkVersion` 28-29 for a tabletop/TV form factor, or works with the `com.facebook.portal` package. |
-| `hz-unity-device-readiness` | Audits a Unity project for Meta VR Glasses readiness across input and field of view — finds controller-dependent interactions such as OVRInput usage, recommends hand-tracking and ISDK controller-to-hands migrations, produces a prioritized migration plan, and detects head-locked UI that a narrower FoV would clip. |
+| `metavr-cli` | Installs and uses metavr, the Meta VR CLI and MCP server for Meta VR and Horizon OS: device setup, app install, logs, screenshots, UI dumps/taps, perf capture, and docs search. Use when looking up a metavr command, flag, or capability, when scripting taps on a device, or when a device is not found, unauthorized, offline, or USB permissions fail. |
+| `hz-android-2d-porting` | Ports existing Android 2D phone or tablet apps to Meta VR and Horizon OS: input adaptation (including Look and Pinch), panel layout, and store design requirements. |
+| `hz-api-upgrade` | Upgrades Meta VR apps to newer Horizon OS SDK versions on any build path: migration guides, deprecated API replacements, and changelogs. Use when bumping SDK versions or fixing deprecation warnings. For Unity Meta XR SDK upgrades, use hz-unity-sdk-upgrade. |
+| `hz-unity-sdk-upgrade` | Upgrades Unity projects between Meta XR SDK versions for Meta VR and Horizon OS, including from Oculus Integration, grounded in current metavr docs. Use when moving to newer com.meta.xr packages or fixing post-upgrade compile or runtime errors. Unity only. |
+| `hz-immersive-designer` | Reviews immersive VR/MR designs for Meta VR and Horizon OS: comfort, interaction patterns, spatial layout, and accessibility. Use during UX design or comfort review of Spatial SDK, Unity, Unreal, OpenXR, or WebXR apps. For 2D panel apps, use hz-android-2d-porting. |
+| `hz-iwsdk-webxr` | Builds WebXR experiences for Meta VR and Horizon OS with the Immersive Web SDK (IWSDK): ECS, Three.js, and spatial UI. Use for web-based VR/MR apps in the Quest Browser, or when IWSDK MCP tools report readiness failures, runtime errors, or invalid input. |
+| `hz-metavrx-layout-sdk` | Builds multi-window Meta VR and Horizon OS apps with the MetaVrx Layout SDK in Jetpack Compose or React Native: anchoring, offsets, window promotion, and lifecycle. Use when an Android app needs several app-owned panels. Not for immersive Spatial SDK scenes. |
+| `hz-metavrx-ui-set` | Builds Jetpack Compose app UI for Meta VR and Horizon OS with the MetaVrx UI Set: UiSetTheme, buttons, cards, dialogs, inputs, navigation, and icons, plus Gradle setup and migration from the Spatial SDK UI Set. Use when building or restyling Android panel UI. |
+| `hz-new-project-creation` | Scaffolds new Meta VR and Horizon OS apps from scratch for Standard Android, Meta Spatial SDK, Unity, Unreal, or WebXR. Use once a build path is chosen; to choose, use hz-quest-verify-first. |
+| `hz-perfetto-debug` | Analyzes Meta VR and Horizon OS performance from Perfetto traces: frame timing, CPU/GPU bottlenecks, and render passes. Use when profiling frame drops, jank, or thermal issues on any build path. |
+| `hz-platform-sdk` | Provides the Horizon Platform SDK API reference for Meta VR and Horizon OS Android/Kotlin apps: achievements, IAP, users, leaderboards, presence, and more. Use when calling a platform API or debugging its errors. Guided integration: hz-psdk-integration. Unity: hz-unity-platform-sdk. |
+| `hz-psdk-integration` | Guides an interactive Horizon Platform SDK integration for Meta VR and Horizon OS Android/Kotlin apps. Use when adding IAP, achievements, or other platform features end to end. API details: hz-platform-sdk. |
+| `hz-quest-verify-first` | Verifies Meta Quest, Meta VR Glasses, and Horizon OS facts against current Meta docs via metavr, not training data. Meta VR Glasses is not Ray-Ban Meta. Use first for any Horizon OS question or code: Oculus/OVR/Meta XR packages, com.oculus.* or com.meta.* IDs, manifests, store rules, .meta files, developers.meta.com URLs, or an unclear build path. |
+| `hz-simpleperf-debug` | Profiles Meta VR and Horizon OS app CPU performance with simpleperf: CPU hotspots and kernel overhead. Use when deciding whether an app is CPU-, memory-, or I/O-bound on device. |
+| `hz-spatial-sdk` | Builds and updates spatial Android apps for Meta VR and Horizon OS with the Meta Spatial SDK in Kotlin: ECS, 2D panels, 3D objects, and hybrid experiences. |
+| `hz-store-pwa` | Ships a web app to the Meta VR and Horizon OS Store as a PWA/TWA, 2D or immersive WebXR: hosting, web manifest and icons, bubblewrap packaging, Digital Asset Links, and ovr-platform-util upload. Use when deploying a web or WebXR app or packaging it for the Store. |
+| `hz-store-share` | Shares a Meta VR and Horizon OS build or APK with testers or friends through one unlisted `metavr store share` link: uploads or updates an APK, reads the link, and explains tester install. Use to set up a playtest or beta testing link, or to replace a leaked link. Not for Store release (hz-store-submit). |
+| `hz-store-submit` | Guides Meta VR and Horizon OS app submission to the Meta Horizon Store for public release: store-readiness checks, assets, upload, and review tracking. For tester links, use `metavr store share`. |
+| `hz-unity-build-deploy` | Builds, installs, and launches a Unity APK on Meta VR and Horizon OS devices from Unity CLI or batchmode, outside the Editor UI, with a logcat loop. Use when batchmode fails while the Editor has the project open, or for Unity build or Editor.log errors. |
+| `hz-unity-code-review` | Reviews Unity code for Meta VR and Horizon OS: performance, rendering practices, and common VR pitfalls. Use during Unity code review or to diagnose Meta VR performance problems in Unity. |
+| `hz-unity-face-tracking` | Drives ARKit-blendshape face models in Unity on Meta VR and Horizon OS using camera-based face tracking on Quest Pro or audio-driven A2E on Quest 2, Quest 3, Quest 3S, and Meta VR Glasses. Use when an FBX has the 52 ARKit blendshapes and needs expression animation. |
+| `hz-unity-fbx-import` | Imports external FBX models into Unity projects for Meta VR and Horizon OS using complete URLs or absolute paths. Use when adding FBX files, 3D models, or other external assets. |
+| `hz-unity-meta-core-sdk` | Sets up and uses the Meta XR Core SDK (com.meta.xr.sdk.core) in Unity projects for Meta VR and Horizon OS via unity-cli: OVRManager, OVRCameraRig, passthrough, hand tracking, anchors, controller input, Scene API, and manifest generation. |
+| `hz-unity-meta-mixed-reality-utility-kit` | Builds scene-aware mixed reality in Unity for Meta VR and Horizon OS with MRUK: room and furniture data, spawning on anchors, world locking, raycasts, environment depth, Passthrough Camera Access, QR and keyboard tracking, and room sharing. Use for any MR feature that reads the real room. |
+| `hz-unity-meta-movement-sdk-retargeting` | Sets up and edits Meta Movement SDK body-tracking retargeting for a humanoid character in Unity on Meta VR and Horizon OS, starting from MSDKUtilityEditor.RunDefaultRetargetingSetup. Use when retargeting an FBX or prefab or hand-editing its retargeting JSON. Not for runtime retargeting code. |
+| `hz-unity-meta-quest-ui` | Configures Unity UI for Meta VR and Horizon OS: world-space canvases, TextMesh Pro, comfortable sizing and viewing distance, and interaction readiness. Use for UI, menus, or HUDs in a Unity VR project. |
+| `hz-unity-passthrough-camera-access` | Accesses the Quest 3 and 3S passthrough RGB cameras in Unity on Meta VR and Horizon OS for computer vision and ML: frames, camera pose, intrinsics, permissions, and pixel-to-world rays. Use when feeding camera frames to a model or placing detections in 3D. Not for casting; use Media Projection. |
+| `hz-unity-placement` | Places objects in Unity scenes for Meta VR and Horizon OS by Renderer and Collider bounds, not pivots. Use when putting or stacking objects on, beside, behind, or a set distance from others. |
+| `hz-unity-platform-sdk` | Guides Horizon Platform SDK integration for Meta VR and Horizon OS Unity/C# apps: achievements, IAP, entitlements, users, leaderboards, challenges, presence, and more. Use when adding or debugging platform features in Unity. For Android/Kotlin, use hz-platform-sdk. |
+| `hz-unity-project-analyzer` | Builds and maintains a `.agent-docs/` knowledge base for Unity projects targeting Meta VR and Horizon OS. Use when asked to scan project structure, explain how a Unity system works, or refresh project docs after structural changes. |
+| `hz-unity-tmp-resources` | Imports and configures TextMesh Pro Essential Resources in Unity projects for Meta VR and Horizon OS. Use when setting up TMP UI or fixing missing TMP fonts or materials and pink or magenta text. |
+| `hz-vr-debug` | Debugs Meta VR and Horizon OS apps with the metavr CLI: logs and screenshots. Use when troubleshooting crashes, errors, or unexpected behavior on a device, or when a device is not found, unauthorized, or offline. |
+| `hz-xr-simulator-control` | Drives a running Meta XR Simulator with `metavr xrsim` for Meta VR and Horizon OS (input, layers, runtime state) and picks between xrsim, ssim, capture, and tapedeck. Use when work targets a simulated device, xrsim fails to connect, or for Meta XR Operator issues in a simulator session. To install, use hz-xr-simulator-install-and-configure. |
+| `hz-xr-simulator-linux-vm` | Runs OpenXR apps for Meta VR and Horizon OS on Meta XR Simulator on Linux without a GPU or display. Installs with metavr, sets up lavapipe and Xvfb, and enables Meta XR Operator and the Web XRSim browser viewer. Use when running XR Simulator on a Linux host or VM. For Godot games, also use hz-godot-vr-on-xr-simulator. |
+| `hz-godot-vr-on-xr-simulator` | Builds Godot 4 OpenXR games for Meta VR and Horizon OS on Meta XR Simulator on Linux with software rendering. Installs Godot, starts from a VR template, playtests through Meta XR Operator, and shows the session in a browser. Use when building, running, testing, or showing a Godot VR game on XR Simulator. Requires hz-xr-simulator-linux-vm. |
+| `hz-xr-simulator-install-and-configure` | Installs the Meta XR Simulator and configures it into Unity, Unreal, or native OpenXR projects to test Meta VR and Horizon OS apps without a physical device. To control a running simulator, use hz-xr-simulator-control. |
+| `portal` | Builds and sideloads Android apps for Meta Portal devices with metavr, the Meta VR and Horizon OS development CLI: ADB enablement, no-GMS constraints, launcher manifest, PNG mipmap icons, camera capture, and the Gradle deployment loop. Use when targeting Portal, Portal+, Mini, Go, or Portal TV, or the com.facebook.portal package. |
+| `hz-unity-device-readiness` | Audits Unity projects for Meta VR Glasses readiness on Horizon OS: controller-only input (OVRInput, XR Interaction Toolkit) needing hand tracking, eye gaze opportunities, and head-locked UI a narrower FoV clips. Use when adding hand tracking, pinch gestures, or gaze to a Unity app, or porting a Meta Quest app to Meta VR Glasses. |
+| `hz-react-native-expo` | Builds and iterates on React Native apps for Meta VR and Horizon OS with Expo: Expo Go and Metro with Fast Refresh on the device, or development builds with expo-horizon-core and its `quest` product flavor. Use when building or running a React Native/Expo app on a device or setting up live reload. |
+| `hz-unity-meta-interaction-sdk` | Adds Meta XR Interaction SDK interactions in Unity for Meta VR and Horizon OS via QuickActionsAPI: grab (hand, distance, ray), poke, teleport, gaze, and UI canvases. Use when making an object grabbable, adding interactors or a rig, or baking interactions into a prefab. Defaults to the OVR backend. |
+| `hz-unity-vr-game-design` | Plans creative VR game design documents and build-task queues for Unity projects targeting Meta VR devices on Horizon OS, covering creative direction, player motivation and rewards, gameplay structure, optional narrative, and phase planning. Produces design artifacts only; never implements or validates the game. |
+| `hz-unity-vr-game-build` | Builds Unity VR games for Meta VR devices on Horizon OS from game_design_spec.md and build_tasks.md. Each invocation enriches or executes one phase task, verifies it, and exits. |
+| `hz-unity-vr-game-test` | Tests and iterates on Unity game phases for Meta VR and Horizon OS, records criterion evidence in the GDD, and routes creative changes back to the design skill. Use when the developer says 'test', 'run tests', 'iterate', 'fix', or provides gameplay feedback. |
+| `hz-unity-vr-game-bug-report` | Triages bug reports for Unity games targeting Meta VR and Horizon OS. Detects an active build orchestrator, logs problems for it, or guides direct fixes when none is running. Use when users report gameplay bugs or request fixes. |
 <!-- END GENERATED: skills-table -->
 
 ## metavr CLI quick reference
@@ -264,7 +266,7 @@ metavr organizes commands into groups:
 | `metavr asset` | Search Meta's 3D asset library for models |
 | `metavr audio` | Device audio volume and mute control |
 | `metavr capture` | Capture screenshots and screen recordings from the device |
-| `metavr casting` | Start or stop headset casting |
+| `metavr casting` | Start or stop device casting |
 | `metavr config` | Manage metavr configuration settings |
 | `metavr device` | List, connect, reboot, and query connected Meta VR devices |
 | `metavr store` | Meta Horizon Store operations — app distribution and test accounts |
@@ -295,12 +297,15 @@ Run `metavr --help` or `metavr <group> --help` for full usage details.
 
 ```
 .
+├── .plugin/                 # Vendor-neutral Open Plugins manifest + marketplace
+├── .agents/plugins/         # Codex / Open Plugins repo marketplace
 ├── .claude-plugin/          # Claude Code plugin configuration
 │   ├── plugin.json          # Plugin metadata (name, version, keywords)
 │   └── marketplace.json     # Marketplace listing
 ├── .cursor-plugin/          # Cursor plugin configuration
 │   ├── plugin.json          # Plugin manifest with skills paths
 │   └── marketplace.json     # Marketplace listing
+├── .codex-plugin/           # Codex plugin manifest
 ├── .github/plugin/          # GitHub Copilot CLI plugin configuration
 │   ├── plugin.json          # Plugin metadata with skills paths
 │   └── marketplace.json     # Marketplace listing
@@ -310,9 +315,10 @@ Run `metavr --help` or `metavr <group> --help` for full usage details.
 ├── gemini-extension.json    # Gemini-compatible MCP configuration
 ├── skills/                  # One directory per skill
 │   └── ...
+├── skills.sh.json           # skills.sh catalog groupings
 ├── LICENSE                  # Apache 2.0
 ├── AGENTS.md                # Agent navigation guide
-├── CLAUDE.md                # Symlink → AGENTS.md
+├── CLAUDE.md                # Same guide for Claude Code
 ├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md
 ├── SECURITY.md

@@ -14,7 +14,7 @@ VrApi is deprecated and no longer receives new features. All native Meta VR appl
 | `vrapi_GetSystemPropertyFloat` | `xrGetSystemProperties` with extension structs |
 | `vrapi_SubmitFrame2` | `xrEndFrame` with `XrFrameEndInfo` |
 | `vrapi_GetPredictedDisplayTime` | `xrWaitFrame` returns `XrFrameState.predictedDisplayTime` |
-| `vrapi_GetTrackingSpace` | `xrGetReferenceSpaceBoundsRect` |
+| `vrapi_GetTrackingSpace` | Retain the app-selected reference-space type and `XrSpace` handle from `xrCreateReferenceSpace`. `xrGetReferenceSpaceBoundsRect` takes a type and returns its bounds, not the current tracking space. |
 | `vrapi_SetTrackingSpace` | `xrCreateReferenceSpace` with desired type |
 | `vrapi_GetInputTrackingState` | `xrLocateSpace` on controller action spaces |
 | `vrapi_EnterVrMode` | `xrCreateSession` + `xrBeginSession` |
@@ -144,7 +144,7 @@ Newer Horizon OS versions require updated manifest entries:
 
 ```xml
 <!-- Required for Horizon OS v69+ -->
-<meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />
+<meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s|vrglasses" />
 
 <!-- Required for hand tracking -->
 <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />

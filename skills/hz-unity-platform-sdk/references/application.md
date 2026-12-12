@@ -1,7 +1,7 @@
 # Application API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developer.oculus.com/documentation/unity/ps-application/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-in-app-update-apis/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -98,7 +98,7 @@ private IEnumerator PollDownloadProgress()
         {
             if (msg.IsError) return;
             AppDownloadProgressResult p = msg.Data;
-            Debug.Log($"Download status: {p.StatusCode}, {p.DownloadBytes} bytes");
+            Debug.Log($"Download status: {p.StatusCode}, {p.DownloadedBytes}/{p.DownloadBytes} bytes");
             UpdateProgressBar(p);
         });
     }
@@ -174,7 +174,17 @@ If the user doesn't have the target app installed, the platform **automatically 
 | Field | Type | Description |
 |-------|------|-------------|
 | `StatusCode` | `AppStatus` | Current download/install status |
-| `DownloadBytes` | `long` | Bytes downloaded so far |
+| `DownloadBytes` | `long` | Total number of bytes to download |
+| `DownloadedBytes` | `long` | Bytes transferred so far |
+
+For an active download, guard an unknown/zero total before calculating progress:
+
+```csharp
+if (p.StatusCode == AppStatus.Downloading && p.DownloadBytes > 0 && p.DownloadedBytes >= 0)
+{
+    float fraction = (float)p.DownloadedBytes / p.DownloadBytes;
+}
+```
 
 ### `ApplicationOptions`
 
@@ -276,6 +286,6 @@ public class ApplicationHelper : MonoBehaviour
 
 ## Useful Links
 
-- [Meta VR Application Documentation (Unity)](https://developer.oculus.com/documentation/unity/ps-application/)
-- [App-to-App Travel](https://developers.meta.com/horizon/documentation/unity/ps-app-to-app-travel/)
+- [In-App Update APIs (Unity)](https://developers.meta.com/vr/documentation/unity/ps-in-app-update-apis/)
+- [App-to-App Travel](https://developers.meta.com/vr/documentation/unity/ps-app-to-app-travel/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)

@@ -51,7 +51,12 @@ val model = Entity.create(
 
 ### Grab Constraints
 
-Use `IsdkGrabConstraints` to control how an entity behaves when grabbed:
+Use `IsdkGrabConstraints` for transform locks and min/max bounds. This example
+locks rotation; `scaleMinMax`, `verticalMinMax`, `depthMinMax`, and `lateralMinMax`
+are `Vector2` ranges. With the legacy `Grabbable` component, set vertical
+bounds with `minHeight` and `maxHeight`: the bridge copies them into
+`verticalMinMax`, replacing any value set there. Do not infer per-axis lock
+vectors from these fields:
 
 ```kotlin
 val model = Entity.create(
@@ -59,76 +64,129 @@ val model = Entity.create(
   Transform(Pose(Vector3(0f, 1f, 1.5f))),
   Grabbable(),
   IsdkGrabConstraints(
-    constrainPosition = true,   // Lock position axes
-    constrainRotation = true,   // Lock rotation axes
-    positionAxisLock = Vector3(1f, 0f, 0f),  // Only allow movement on X axis
-    rotationAxisLock = Vector3(0f, 0f, 0f)    // Lock all rotation
+    lockFlagsValue = IsdkGrabConstraints.LockFlags.ROTATION.value
   )
 )
 ```
 
 ### Two-Hand Grab
 
-Entities can be grabbed with both hands simultaneously for scaling and rotation:
+Use direct ISDK movement for two-hand scaling and hand-driven rotation. The
+legacy `Grabbable()` defaults to facing the user rather than rotating with the
+hands, so do not attach it alongside this `IsdkGrabbable`:
 
 ```kotlin
 val resizable = Entity.create(
   Mesh(Uri.parse("apk:///models/photo_frame.glb")),
   Transform(Pose(Vector3(0f, 1.2f, 2f))),
-  Grabbable(
-    twoHandGrab = true,
-    allowScaling = true,
-    minScale = 0.5f,
-    maxScale = 3.0f
-  )
+  Scale(), // Required for ISDK to write scale changes.
+  IsdkGrabbable(movementType = IsdkGrabMovementType.Direct),
+  IsdkGrabConstraints(maxGrabbers = 2, scaleMinMax = Vector2(0.5f, 3.0f))
 )
 ```
 
+`maxGrabbers` defaults to one. Set it to `2` to allow both hands to manipulate
+the same entity.
+Avoid scaling entities with Physics, whose simulation does not support it.
+
 ## Input Events
 
-Use `InputListener` to respond to pointer events on entities:
+### Prefer ISDK observers
+
+With the default `VRFeature` input system, use the ISDK-native observer API for
+new pointer handling. Register for the interactable entity rather than waiting
+for its `SceneObject`. This single-pointer example uses app-owned
+`isBindingActive`, `onActivate`, and `onHoverChanged` callbacks:
 
 ```kotlin
-class ButtonInteractionSystem : SystemBase() {
-  override fun execute() {
-    val query = Query.where { has(InteractiveButton.id, InputListener.id) }
-    for (entity in query.eval()) {
-      val listener = entity.getComponent<InputListener>()
-      for (event in listener.getPointerEvents()) {
-        when (event.type) {
-          PointerEventType.HOVER_ENTER -> highlightButton(entity)
-          PointerEventType.HOVER_EXIT -> unhighlightButton(entity)
-          PointerEventType.SELECT -> activateButton(entity)
-          PointerEventType.RELEASE -> deactivateButton(entity)
-        }
-      }
-    }
+import com.meta.spatial.isdk.IsdkSystem
+import com.meta.spatial.runtime.PointerEventType
+import com.meta.spatial.runtime.SemanticType
+
+val isdkSystem = systemManager.findSystem<IsdkSystem>()
+val observerHandle = isdkSystem.registerInteractableObserver(buttonEntity) { event ->
+  if (!isBindingActive()) return@registerInteractableObserver
+
+  val isSelect = event.semanticType == SemanticType.Select.id
+  val isSelectOrGrab = isSelect || event.semanticType == SemanticType.Grab.id
+  when {
+    isSelectOrGrab && event.type == PointerEventType.Hover.id -> onHoverChanged(true)
+    isSelectOrGrab && event.type == PointerEventType.Unhover.id -> onHoverChanged(false)
+    isSelect && event.type == PointerEventType.Unselect.id -> onActivate()
+    else -> Unit
   }
 }
 ```
 
-### Pointer Event Types
+`event.type` is the event phase; `event.semanticType` is the intent. To match
+ISDK's compatibility callbacks, treat `Select` with `SemanticType.Select` as
+click-down and `Unselect` with that same intent as click-up. `Hover` and `Unhover`
+with `SemanticType.Select` or `SemanticType.Grab` start and stop hover. A grab
+release or `Cancel` is not a click; if you track a press, clear it on `Cancel`
+without activating.
 
-| Event Type      | Description                                           |
-| --------------- | ----------------------------------------------------- |
-| `HOVER_ENTER`   | Pointer ray enters the entity's collision volume       |
-| `HOVER_EXIT`    | Pointer ray leaves the entity's collision volume       |
-| `SELECT`        | User performs a select action (trigger press, pinch)   |
-| `RELEASE`       | User releases the select action                       |
-| `MOVE`          | Pointer moves while hovering over the entity           |
+The observer is keyed by entity ID, not by `SceneObject`. It stays registered
+when a `Mesh` update replaces the `SceneObject` on the same entity. If you
+replace the entity itself, register on the new entity. Keep the returned handle
+and call `isdkSystem.unregisterInteractableObserver(observerHandle)` when the
+owner is disposed.
 
-### Adding InputListener to Entities
+### Legacy SceneObject listeners
+
+`InputListener` is a callback interface on `SceneObject`, not an ECS component.
+Use it for existing listener-based code or when ISDK is not enabled. Under ISDK,
+`onPointerEvent` and its click/hover callbacks are a compatibility path.
 
 ```kotlin
-val button = Entity.create(
-  Mesh(Uri.parse("apk:///models/button.glb")),
-  Transform(Pose(Vector3(0f, 1f, 1.5f))),
-  Collider(ColliderShape.BOX),  // Required for raycasting
-  InputListener()
-)
+fun attachButtonInput(
+  sceneObject: SceneObject,
+  isBindingActive: () -> Boolean,
+  onActivate: () -> Unit,
+  onHoverChanged: (Boolean) -> Unit,
+): Long = sceneObject.addInputListener(object : InputListener {
+  override fun onClick(receiver: SceneObject, hitInfo: HitInfo, sourceOfInput: Entity) {
+    if (isBindingActive()) onActivate()
+  }
+
+  override fun onHoverStart(receiver: SceneObject, sourceOfInput: Entity) {
+    if (isBindingActive()) onHoverChanged(true)
+  }
+
+  override fun onHoverStop(receiver: SceneObject, sourceOfInput: Entity) {
+    if (isBindingActive()) onHoverChanged(false)
+  }
+})
 ```
 
-A `Collider` component is required for an entity to receive pointer events, as the ray must intersect a collision shape.
+Get the current object with `systemManager.findSystem<SceneObjectSystem>()`
+and `getSceneObject(entity)?.thenAccept { ... }`. If a mesh swap replaces the
+object, mark the old binding inactive and clear its hover state immediately
+with `onHoverChanged(false)`; the old object might not send `onHoverStop`.
+Remove the old listener with `removeInputListener(handle)` on the old object.
+Look up the replacement after its new future is registered, then attach once it
+completes. Keep the receiver and handle together; ignore late results from
+superseded lookups or after owner disposal, and remove the current listener when
+the owner is disposed.
+
+For both APIs, serialize registration and cleanup on the SDK thread outside
+input dispatch. If a callback closes its own UI, mark that binding disposed
+immediately so `isBindingActive()` returns false before any queued work runs.
+Callbacks must check this per-binding state before acting: a disposed or
+superseded binding can still receive events until removal. Queue SDK removal
+on the same thread after dispatch returns. Removing inline can throw
+`ConcurrentModificationException` on SDK versions that iterate the live
+listener or observer list.
+
+Mesh ray hits use `Mesh.hittable` (default `MeshCollision.LineTest`); a separate
+`Collider` is not required for the pointer-only button above. For touch-grabbing
+a grabbable entity, prefer a toolkit shape such as
+`Box(min = Vector3(-0.05f, -0.05f, -0.05f), max = Vector3(0.05f, 0.05f, 0.05f))`,
+which the bridge maps to an ISDK grab volume. Set `max` above `min` on each
+axis; the default corners are both zero. A raw `IsdkBoxCollider` needs an
+`IsdkGrabbable` on the entity (including one created from `Grabbable`) or a
+resolving `IsdkGrabProxy`.
+A mesh alone does not provide touch-grabbing, and grab volumes do not configure
+physics collision.
 
 ## Pointer Types
 
@@ -148,123 +206,66 @@ A proximity-based interaction zone around the hand or controller. Entities withi
 
 ## Controller Input
 
-Access raw controller state for custom input handling:
+In the owning activity, get the registered system with
+`systemManager.findSystem<PlayerBodyAttachmentSystem>()` and pass it to the
+polling system. Do not construct a separate attachment system or cache a hand
+entity. Read the current hand on each `execute()` because `AvatarBody` can
+point to a different entity when the user switches between controllers and
+tracked hands. This example polls the right side only (`ButtonA` / `ButtonB`).
+With tracked hands, a right index pinch sets `ButtonA` and a right ring pinch
+sets `ButtonB`, so they can invoke these same callbacks. Use ISDK pointer
+callbacks instead when the action is tied to interacting with a target:
 
 ```kotlin
-class ControllerInputSystem : SystemBase() {
+class ControllerInputSystem(
+  private val playerBody: PlayerBodyAttachmentSystem,
+  private val onPrimaryHeld: () -> Unit,
+  private val onSecondaryPressed: () -> Unit,
+) : SystemBase() {
   override fun execute() {
-    val controller = getController(Handedness.RIGHT)
-
-    // Buttons
-    if (controller.isButtonPressed(ControllerButton.A)) {
-      // A button is currently held down
-    }
-    if (controller.isButtonJustPressed(ControllerButton.B)) {
-      // B button was pressed this frame
-    }
-
-    // Trigger (analog 0.0 to 1.0)
-    val triggerValue = controller.getTriggerValue()
-    if (triggerValue > 0.8f) {
-      // Trigger is mostly pressed
-    }
-
-    // Grip (analog 0.0 to 1.0)
-    val gripValue = controller.getGripValue()
-
-    // Thumbstick (Vector2, range -1 to 1 on each axis)
-    val thumbstick = controller.getThumbstickValue()
-    movePlayer(thumbstick.x, thumbstick.y)
+    val rightHand = playerBody.tryGetLocalPlayerAvatarBody()?.rightHand ?: return
+    val controller = rightHand.tryGetComponent<Controller>() ?: return
+    if (!controller.isActive) return
+    if (controller.isDown(ButtonBits.ButtonA)) onPrimaryHeld()
+    if (controller.isPressed(ButtonBits.ButtonB)) onSecondaryPressed()
   }
 }
 ```
 
-### Controller Button Reference
-
-| Button             | Description                          |
-| ------------------ | ------------------------------------ |
-| `A` / `X`          | Primary face buttons (right / left)  |
-| `B` / `Y`          | Secondary face buttons               |
-| `TRIGGER`          | Index finger trigger (analog)        |
-| `GRIP`             | Side grip button (analog)            |
-| `THUMBSTICK`       | Thumbstick press (click)             |
-| `MENU`             | Menu button (left controller only)   |
+`Controller.buttonState` and `changedButtons` are integer bitfields.
+`isDown`, `isPressed`, and `isReleased` accept `com.meta.spatial.runtime.ButtonBits`
+masks. `ControllerButton` is a separate event enum, not a `ButtonBits` mask.
+`Controller` does not expose `getTriggerValue`, `getGripValue`, or
+`getThumbstickValue` in the checked 0.11 API.
 
 ## Hand Tracking
 
-Access hand tracking data for gesture-based interactions:
-
-```kotlin
-class HandGestureSystem : SystemBase() {
-  override fun execute() {
-    val hand = getHand(Handedness.RIGHT)
-
-    if (hand.isTracked) {
-      // Get individual joint positions
-      val indexTip = hand.getJointPose(HandJoint.INDEX_TIP)
-      val thumbTip = hand.getJointPose(HandJoint.THUMB_TIP)
-
-      // Detect pinch gesture
-      val pinchDistance = Vector3.distance(indexTip.position, thumbTip.position)
-      if (pinchDistance < 0.02f) {
-        onPinchDetected(hand)
-      }
-
-      // Get pinch strength (0.0 to 1.0)
-      val pinchStrength = hand.getPinchStrength()
-    }
-  }
-}
-```
-
-### Hand Joints
-
-The hand skeleton provides access to 26 joints per hand, including fingertips, knuckles, palm, and wrist. Key joints:
-
-| Joint               | Description                    |
-| -------------------- | ------------------------------ |
-| `WRIST`             | Base of the hand               |
-| `PALM`              | Center of the palm             |
-| `THUMB_TIP`         | Tip of the thumb               |
-| `INDEX_TIP`         | Tip of the index finger        |
-| `MIDDLE_TIP`        | Tip of the middle finger       |
-| `RING_TIP`          | Tip of the ring finger         |
-| `LITTLE_TIP`        | Tip of the pinky finger        |
-
-### Microgestures
-
-ISDK can detect high-level gestures beyond simple pinch:
-
-- **Pinch**: thumb and index finger touch
-- **Point**: index finger extended, others curled
-- **Open hand**: all fingers extended
-- **Fist**: all fingers curled
+Use ISDK pointer callbacks for hand interactions. The input entity's `Controller`
+component reports index pinches through `ButtonBits.ButtonX` (left) and
+`ButtonBits.ButtonA` (right). Do not assume generic `getHand`, `getJointPose`, or
+`getPinchStrength` helpers exist on `SystemBase`. Verify raw joint and analog APIs
+against the selected released SDK before implementing a custom gesture detector.
 
 ## Haptics
 
-Trigger haptic feedback on controllers to provide tactile responses:
+Trigger haptics through `SpatialInterface`, not the `Controller` component.
+Pass the activity's `spatial` interface to application helpers explicitly.
+`duration` is a `Long` in nanoseconds: 50ms is `50_000_000L`:
 
 ```kotlin
-class HapticFeedbackSystem : SystemBase() {
-
-  fun playHapticClick(handedness: Handedness) {
-    val controller = getController(handedness)
-    controller.playHaptic(
-      amplitude = 0.5f,    // Vibration strength (0.0 to 1.0)
-      duration = 0.05f,    // Duration in seconds
-      frequency = 160f     // Vibration frequency in Hz
-    )
+class HapticFeedback(private val spatial: SpatialInterface) {
+  fun playHapticClick(hand: Hand) {
+    spatial.applyHapticFeedback(hand, 0.5f, 50_000_000L, 160f)
   }
 
-  fun playHapticBuzz(handedness: Handedness) {
-    controller.playHaptic(
-      amplitude = 0.8f,
-      duration = 0.2f,
-      frequency = 320f
-    )
+  fun playHapticBuzz(hand: Hand) {
+    spatial.applyHapticFeedback(hand, 0.8f, 200_000_000L, 320f)
   }
 }
 ```
+
+Select `Hand.LEFT` or `Hand.RIGHT`. Amplitude is 0–1 and frequency is in Hz;
+convert seconds to nanoseconds exactly once before calling the SDK.
 
 ### Haptic Guidelines
 
@@ -304,6 +305,6 @@ releases.
 - **Support both controllers and hands**: test your interactions with both input modalities. Use ISDK abstractions rather than checking specific device types.
 - **Provide visual feedback**: highlight objects on hover, animate on select, show grab affordances. Users need spatial feedback to understand what is interactive.
 - **Use large interaction targets**: minimum 4 cm for touch targets, minimum 2 cm for ray-based targets. Small targets are difficult to interact with in spatial environments.
-- **Add colliders**: every entity that should receive input events needs a `Collider` component. Without it, rays and touches will pass through.
+- **Configure hit geometry for the interaction**: use `Mesh.hittable` for mesh ray hits and a supported grab volume for touch-grabbable entities. Do not require a separate generic `Collider` for every entity.
 - **Handle input gracefully**: always check for null or missing input data. Hand tracking may lose visibility, controllers may disconnect.
 - **Prefer ray interaction for distant objects**: direct touch requires reaching, which causes fatigue over time. Use ray pointers for objects beyond arm's reach.

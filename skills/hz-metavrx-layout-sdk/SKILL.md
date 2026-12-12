@@ -1,7 +1,7 @@
 ---
 name: hz-metavrx-layout-sdk
 license: Apache-2.0
-description: "Build multi-window Meta Horizon OS experiences with the MetaVrx Layout SDK in Jetpack Compose or React Native. Covers framework selection, setup, anchoring, semantic offsets, window promotion, fallback, priority, lifecycle, and theming. Use for apps that need multiple app-owned panels without an immersive scene. Build path: Standard Android, including React Native; use hz-quest-verify-first if the path is unclear, and do not use this skill for immersive Spatial SDK scenes."
+description: "Builds multi-window Meta VR and Horizon OS apps with the MetaVrx Layout SDK in Jetpack Compose or React Native: anchoring, offsets, window promotion, and lifecycle. Use when an Android app needs several app-owned panels. Not for immersive Spatial SDK scenes."
 ---
 
 # MetaVrx Layout SDK
@@ -44,9 +44,12 @@ setContent {
 React Native:
 
 ```jsx
-import {SpatialSceneProvider, SpatialWindow} from '@metavr/layout-compat';
+import {SpatialSceneProvider} from '@metavr/layout-compat';
+import {SpatialWindow, createWindowScene} from '@metavr/layout-window-compat';
 
-<SpatialSceneProvider>
+const windowScene = createWindowScene();
+
+<SpatialSceneProvider initializer={windowScene}>
   <MainScreen />
   <SpatialWindow
     label="details"
@@ -80,8 +83,5 @@ behavior.
 - [Placement and fallback](references/react-native-placement-and-fallback.md)
 - [Lifecycle](references/react-native-lifecycle.md)
 - [Package setup](references/react-native-getting-started.md)
-
-An installed partner or internal tier may provide additional reference files.
-Use one only when its filename directly matches the requested capability.
 
 For exact signatures and version-specific availability, use the SDK types and documentation shipped with the dependency, or `metavr docs api-search "<Class>"` for the indexed API reference.

@@ -44,7 +44,43 @@ internal class CommandScript : IRunCommand
 
 ## Step 2: Import TMP Essential Resources
 
-The import dialog is modal and cannot be dismissed from MCP — the user must click **Import**.
+Two routes, same split as the main skill. **Default to 2a**, the importer API; the menu item is modal
+and cannot be dismissed from MCP.
+
+### 2a. Default: the importer API (no dialog)
+
+`TMP_PackageResourceImporter.ImportResources(..., interactive: false)` opens no dialog, so
+nothing blocks. Use this whenever there is no user to ask.
+
+```csharp
+using UnityEngine;
+using UnityEditor;
+using TMPro;
+
+internal class CommandScript : IRunCommand
+{
+    public void Execute(ExecutionResult result)
+    {
+        // Subscribe BEFORE importing: completion arrives on this callback, not on
+        // return from ImportResources.
+        AssetDatabase.importPackageCompleted += name =>
+            Debug.Log("TMP import complete: " + name);
+
+        // (importEssentials, importExamples, interactive)
+        TMP_PackageResourceImporter.ImportResources(true, false, false);
+        result.Log("TMP essential resources import started (non-interactive). Verify in a SEPARATE call.");
+    }
+}
+```
+
+The import is ASYNCHRONOUS, so Step 3 must be its own command. Verifying in the same call reads the
+project before the assets land and reports a failure that has not happened.
+
+### 2b. Only when a human is at the Editor: the menu item
+
+`ExecuteMenuItem` reaches `TMP_PackageUtilities.ImportEssentialResources()`, which calls
+`AssetDatabase.ImportPackage(path, interactive: true)`. The dialog cannot be dismissed from MCP, so
+the user must click **Import**.
 
 ```csharp
 using UnityEngine;

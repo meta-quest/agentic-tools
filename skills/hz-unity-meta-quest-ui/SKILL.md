@@ -1,7 +1,7 @@
 ---
 name: hz-unity-meta-quest-ui
 license: Apache-2.0
-description: Configures Unity UI for Meta VR and Horizon OS VR development — world-space canvases, TextMesh Pro setup, comfortable sizing, viewing distances, and interaction readiness.
+description: "Configures Unity UI for Meta VR and Horizon OS: world-space canvases, TextMesh Pro, comfortable sizing and viewing distance, and interaction readiness. Use for UI, menus, or HUDs in a Unity VR project."
 ---
 
 # Meta VR UI Setup
@@ -22,7 +22,7 @@ applies changes to the actual active scene.
 
 ```bash
 unity status --format json          # look for state "ready"
-unity command run_script --file AgentScripts/BuildUI.cs --entry BuildUI.Run --format json
+unity --format json command run_script --file AgentScripts/BuildUI.cs --entry BuildUI.Run
 ```
 
 Canvas construction is multi-component work, so it belongs in a `run_script` `.cs` file (kept
@@ -30,30 +30,30 @@ Canvas construction is multi-component work, so it belongs in a `run_script` `.c
 Add `--dry_run true` to compile-check a script before it mutates the scene — but read the verdict
 from **`data.result.success`**: a compile failure still returns outer `success: true` and exit code
 `0`, with the errors in `data.result.diagnostics`. Connecting, `--project-path`, and Safe Mode
-recovery are in the **`unity-cli`** skill; MCP equivalents are in
+recovery are in the **`unity-cli`** skill (if installed); MCP equivalents are in
 [references/unity-mcp-fallback.md](references/unity-mcp-fallback.md).
 
 Single-property reads and writes are cheaper as direct commands than as a script:
 
 ```bash
-unity command get_component_properties --target MenuUI --type Canvas --format json
-unity command set_transform --target MenuUI --position "[0,1.5,2]" --format json
-unity command find_gameobjects --name MenuUI --format json
+unity --format json command get_component_properties --target MenuUI --type Canvas
+unity --format json command set_transform --target MenuUI --position "[0,1.5,2]"
+unity --format json command find_gameobjects --name MenuUI
 ```
 
 Array parameters take a **JSON array in one argument** (`--position "[0,1.5,2]"`). Space- or
 comma-separated components are rejected with `INVALID_COMMAND_ARGS`. Note `set_transform` writes
-**local** position — see the **unity-placement** skill for parented canvases.
+**local** position — see the **hz-unity-placement** skill for parented canvases.
 
 ## Prerequisite: TMP Essential Resources
 
 Before creating ANY VR UI, verify TMP resources are imported:
 
 ```bash
-unity command find_assets --name "LiberationSans SDF" --format json
+unity --format json command find_assets --name "LiberationSans SDF"
 ```
 
-A `data.result.count` of `0` means they are missing — use the **tmp-resources** skill before
+A `data.result.count` of `0` means they are missing — use the **hz-unity-tmp-resources** skill before
 proceeding.
 
 ## Step 1: Create World Space Canvas
@@ -84,7 +84,22 @@ public static class BuildUI
         var rt = go.GetComponent<RectTransform>();
         rt.localScale = new Vector3(0.001f, 0.001f, 0.001f);
         rt.sizeDelta = new Vector2(1920f, 1080f);
-        rt.position = new Vector3(0f, 1.5f, 2f);
+
+        // 2m IN FRONT OF THE CAMERA, not 2m from the world origin. Those are the
+        // same thing only when the camera happens to sit near the origin, and in a
+        // real scene it usually does not -- Unity's own default SampleScene puts it
+        // at z = -10, where a hardcoded (0, 1.5, 2) lands the canvas 12m away.
+        var cam = Camera.main;
+        if (cam != null)
+        {
+            var eye = cam.transform;
+            rt.position = eye.position + eye.forward * 2f;
+            rt.rotation = Quaternion.LookRotation(rt.position - eye.position);
+        }
+        else
+        {
+            rt.position = new Vector3(0f, 1.5f, 2f);
+        }
 
         Undo.RegisterCreatedObjectUndo(go, "Create VR Canvas");
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
@@ -96,15 +111,18 @@ public static class BuildUI
 Persist it when the shape is right:
 
 ```bash
-unity command save_scene --format json
+unity --format json command save_scene
 ```
 
 ### Canvas rules
 
-- **Render Mode**: Always World Space. Screen Space modes break stereo rendering.
+- **Render Mode**: Use World Space for spatial UI and the interactive setup below. For a camera-relative HUD, Screen Space - Camera can render through the assigned XR camera; set the Canvas Render Camera and verify the result in both eyes on the target. Screen Space - Overlay does not use that camera, so do not use it as a drop-in substitute for XR output.
 - **Scale**: 0.001 on all axes (1 unit in canvas = 1mm in world).
 - **CanvasScaler**: Remove it. Physical size is controlled by world scale, not screen adaptation.
 - **Distance**: Place 1.5-3m from user. Never closer than 0.5m. Max 5m for readable text.
+  Measure from the **camera**, not the world origin: query `Camera.main.transform.position`
+  and offset along its forward, or the number you compute is only correct in a scene whose
+  camera happens to sit at the origin.
 - **Physical size formula**: `Canvas sizeDelta * scale = meters`. Example: 1920 * 0.001 = 1.92m wide.
 
 ## Step 2: Create child UI elements
@@ -183,16 +201,16 @@ public static class BuildPanel
 Spot-check the canvas itself with a direct command:
 
 ```bash
-unity command get_component_properties --target MenuUI --type Canvas --format json
-unity command get_scene_hierarchy --format json                # whole active scene, incl. children
+unity --format json command get_component_properties --target MenuUI --type Canvas
+unity --format json command get_scene_hierarchy                # whole active scene, incl. children
 ```
 
 `get_scene_hierarchy --path` takes an open **scene** path, not a GameObject — `--path MenuUI` fails
 with *"Scene 'MenuUI' is not open."* Omit it and read the `MenuUI` subtree out of the active scene.
 
-Editor checks only go so far — deploy the build and pull `metavr capture screenshot` from the headset to see the UI the way users will.
+Editor checks only go so far — deploy the build and pull `metavr capture screenshot` from the device to see the UI the way users will.
 
-To sweep every child and auto-fix, use a script:
+For the World Space layout above only, use this script to sweep and fix child transforms. Do not run it on a camera-relative HUD:
 
 ```csharp
 // AgentScripts/ValidateUI.cs
@@ -303,8 +321,8 @@ see [references/unity-mcp-fallback.md](references/unity-mcp-fallback.md).
 ### Verify interaction was added
 
 ```bash
-unity command get_component_properties --target MenuUI --type PointableCanvas --format json
-unity command find_gameobjects --name "Pointable Canvas Module" --format json
+unity --format json command get_component_properties --target MenuUI --type PointableCanvas
+unity --format json command find_gameobjects --name "Pointable Canvas Module"
 ```
 
 `get_component_properties` needs `--type` whenever `--target` is a GameObject (without it the call
@@ -317,7 +335,7 @@ there; a failure naming the type means it is not.
 check the serialized field instead:
 
 ```bash
-unity command get_serialized_fields --target <interactable> --field _pointableElement --format json
+unity --format json command get_serialized_fields --target <interactable> --field _pointableElement
 ```
 
 ### If buttons work in Editor but not on Meta VR device
@@ -383,7 +401,7 @@ Never use auto-sizing in VR. Never use legacy Text components — always TextMes
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Pink/magenta text | TMP resources not imported | Use **tmp-resources** skill |
+| Pink/magenta text | TMP resources not imported | Use **hz-unity-tmp-resources** skill |
 | Buttons not clickable in VR | Missing VR interaction on Canvas | `QuickActionsAPI.AddRayCanvasInteraction(go)` |
 | Buttons work in Editor, not on device | Missing interaction rig | `OVRQuickActionsAPI.AddOVRInteractionRig()` |
 | UI too small/large | Wrong canvas scale | Set to 0.001, verify with the validation script |
@@ -416,7 +434,9 @@ Never use auto-sizing in VR. Never use legacy Text components — always TextMes
 [ ] Scene saved (unity command save_scene)
 ```
 
-### Display-only UI (HUD, score, labels)
+### Display-only World Space UI (HUD, score, labels)
+
+For a Screen Space - Camera HUD, check the assigned XR camera, framing, and visibility in both eyes instead of applying the World Space scale checks below.
 
 ```text
 [ ] TMP Essential Resources imported
@@ -432,7 +452,7 @@ Never use auto-sizing in VR. Never use legacy Text components — always TextMes
 
 ## Integration with other skills
 
-- **tmp-resources**: Use first to import TMP Essential Resources before creating any UI.
+- **hz-unity-tmp-resources**: Use first to import TMP Essential Resources before creating any UI.
 - **hz-unity-meta-interaction-sdk**: Owns the Quick Actions APIs used in Step 4.
-- **unity-placement**: Use for positioning canvases relative to other scene objects.
-- **unity-cli**: Connecting to an Editor, `--project-path`, Safe Mode recovery.
+- **hz-unity-placement**: Use for positioning canvases relative to other scene objects.
+- **unity-cli** (if installed): Connecting to an Editor, `--project-path`, Safe Mode recovery.

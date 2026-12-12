@@ -22,7 +22,7 @@ metavr perf simpleperf record --app com.example.myapp --frequency 4000 --duratio
 | 4000 Hz | Default — good balance of accuracy and overhead | Low |
 | 8000 Hz | Short recordings (<5s), need precise attribution | Moderate |
 
-On Quest ARM SoCs, frequencies above 8000 Hz can measurably perturb the workload. Stick to 4000 Hz unless you need fine-grained attribution on a very short recording.
+On the ARM SoCs in Meta VR devices, frequencies above 8000 Hz can measurably perturb the workload. Stick to 4000 Hz unless you need fine-grained attribution on a very short recording.
 
 ## Interpreting Hotspot Results
 

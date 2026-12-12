@@ -2,7 +2,7 @@
 
 ## Minimum SDK Configuration
 
-Horizon OS requires a minimum SDK of API 29 (Android 10). For 2D panel apps, target API 34 or higher (required for all new 2D panel apps):
+Set `minSdk` to 29-34 and `targetSdk` to 34, as below ([full table](https://developers.meta.com/vr/resources/publish-mobile-manifest/#specs)). 2D-only apps can target 34 to 37. If you created your app before Jan 15, 2027, you can also target 32 or 33.
 
 ```kotlin
 // app/build.gradle.kts
@@ -17,8 +17,8 @@ android {
 
     defaultConfig {
         applicationId = "com.example.myquestapp"
-        minSdk = 29       // Android 10 -- required minimum for Horizon OS
-        targetSdk = 34    // API 34 or higher required for all new 2D panel apps
+        minSdk = 29       // the docs ask for 29-34
+        targetSdk = 34    // minimum for apps created on or after Jan 15, 2027
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -49,19 +49,11 @@ android {
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- installLocation="auto" is required for Store upload -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:installLocation="auto">
 
-    <!-- Target Meta Quest devices -->
-    <meta-data
-        android:name="com.oculus.supportedDevices"
-        android:value="quest2|questpro|quest3|quest3s" />
-
-    <!-- Declare this is a 2D panel app -->
-    <meta-data
-        android:name="com.oculus.application_type"
-        android:value="panel" />
-
-    <!-- Remove permissions carried over from your original 2D app that are prohibited on Meta VR devices. Full list: https://developers.meta.com/horizon/resources/permissions-prohibited/ -->
+    <!-- Remove permissions carried over from your original 2D app that are prohibited on Meta VR devices. Full list: https://developers.meta.com/vr/resources/permissions-prohibited/ -->
 
     <!-- Required permissions (request only what you need) -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -88,6 +80,11 @@ android {
         android:supportsRtl="true"
         android:theme="@style/Theme.MyQuestApp">
 
+        <!-- Target Meta VR devices -->
+        <meta-data
+            android:name="com.oculus.supportedDevices"
+            android:value="quest2|questpro|quest3|quest3s|vrglasses" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -106,7 +103,7 @@ android {
 
 ### Device Targeting Values
 
-The `com.oculus.supportedDevices` meta-data accepts these values:
+The `com.oculus.supportedDevices` meta-data accepts these values. Horizon OS reads it at launch: on a device the entry doesn't list, the app runs in compatibility mode.
 
 | Value | Device |
 |---|---|
@@ -114,8 +111,9 @@ The `com.oculus.supportedDevices` meta-data accepts these values:
 | `quest3` | Meta Quest 3 |
 | `quest3s` | Meta Quest 3S |
 | `questpro` | Meta Quest Pro |
+| `vrglasses` | Meta VR Glasses |
 
-Combine with pipe (`|`) to target multiple devices: `quest2|questpro|quest3|quest3s`.
+Combine with pipe (`|`) to target multiple devices. The Meta VR docs use `quest2|questpro|quest3|quest3s|vrglasses` as the default value, as the example above does. Before you submit, verify that the app meets the [Look and Pinch launch requirements](https://developers.meta.com/vr/documentation/android-apps/gaze-and-hands/) (summarized in the Compatibility Requirements reference) and passes in Meta Spatial Simulator's Look and Pinch mode.
 
 ### Debug-Only Local Networking
 
@@ -175,7 +173,7 @@ dependencies {
 
 ### Optional: Meta Spatial SDK
 
-If you want to enhance your 2D app with spatial features (multiple panels, spatial anchors), add the Meta Spatial SDK. Meta Spatial SDK is published to [Maven Central](https://central.sonatype.com/artifact/com.meta.spatial/meta-spatial-sdk) — no custom repository entry is needed. Make the following **additions** to your existing Gradle files; do not replace the files wholesale.
+If you want to add immersive or spatial features (spatial anchors, 3D content), add the Meta Spatial SDK. Multiple panels don't need it: anchor and place windows with the Meta VR Layout SDK (`hz-metavrx-layout-sdk`), or launch activities with `FLAG_ACTIVITY_LAUNCH_ADJACENT`, `FLAG_ACTIVITY_NEW_TASK`, and `FLAG_ACTIVITY_MULTIPLE_TASK` (see [panel-layout.md](panel-layout.md)). Meta Spatial SDK is published to [Maven Central](https://central.sonatype.com/artifact/com.meta.spatial/meta-spatial-sdk) — no custom repository entry is needed. Make the following **additions** to your existing Gradle files; do not replace the files wholesale.
 
 **`build.gradle.kts` (project-level)** — add to the existing `plugins { }` block:
 
@@ -208,11 +206,11 @@ See the `hz-spatial-sdk` skill for full Spatial SDK usage (ECS architecture, pan
 
 ### Optional: Meta Platform SDK
 
-For social features, achievements, in-app purchases, or user identity:
+For social features, achievements, in-app purchases, or user identity, add the Platform SDK from Maven Central (`mavenCentral()`): `core-kotlin` plus one artifact per feature, copying each coordinate from the feature's reference file in the `hz-platform-sdk` skill:
 
 ```kotlin
 dependencies {
-    implementation("com.meta.quest:platform-sdk:latest.release")
+    implementation("com.meta.horizon.platform.sdk:core-kotlin:<version>")
 }
 ```
 
@@ -234,7 +232,7 @@ android {
             dimension = "platform"
             minSdk = 29
             targetSdk = 34
-            // Quest-specific settings
+            // Horizon OS-specific settings
         }
     }
 }
@@ -248,8 +246,8 @@ app/
     main/          # Shared code
     mobile/        # Mobile-only code and resources
       AndroidManifest.xml   # Mobile-specific manifest entries
-    quest/         # Quest-only code and resources
-      AndroidManifest.xml   # Quest-specific manifest entries (supportedDevices, etc.)
+    quest/         # Horizon OS-only code and resources
+      AndroidManifest.xml   # Horizon OS-specific manifest entries (supportedDevices, etc.)
 ```
 
 ## ProGuard / R8 Configuration
@@ -343,7 +341,7 @@ The optional `metavr` CLI can also install and launch the APK.
 
 | Issue | Cause | Fix |
 |---|---|---|
-| `minSdk 21 is too low` | Horizon OS requires API 29+ | Set `minSdk = 29` |
+| Upload error: `The Android min SDK version is 35, but should be 34 or lower` | `minSdk` above 34 | Set `minSdk` to 29-34 |
 | Missing `supportedDevices` | Meta VR device targeting is incomplete | Add `com.oculus.supportedDevices` meta-data |
 | Google Play Services dependency | GMS not available on Meta VR devices | Remove or make optional with `compileOnly` |
 | `INSTALL_FAILED_NO_MATCHING_ABIS` | APK missing ARM64 native libs | Ensure `ndk.abiFilters` includes `arm64-v8a` |

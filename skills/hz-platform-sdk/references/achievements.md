@@ -1,28 +1,28 @@
 # Achievements API
 
 - **Kotlin Package**: `horizon.platform.achievements`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-achievements
-- **Minimum OS**: HzOS v85 (public), HzOS v83 (partner)
-- **Maven Artifact**: `horizon-platform-sdk-achievements-kotlin`
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-achievements
+- **Minimum OS**: HzOS v85
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:achievements-kotlin`
 
 ## Overview
 
-The Achievements API is part of the Horizon Platform SDK. It enables developers to create engaging experiences by awarding trophies, badges, and awards for reaching goals. The API provides six operations:
+The Achievements API is part of the Horizon Platform SDK. It enables developers to create engaging experiences by awarding trophies, badges, and awards for reaching goals. The API provides seven operations:
 
-1. **`addCount(name, count)`** -- Add a count value to a COUNT achievement
-2. **`addFields(name, fields)`** -- Unlock bits in a BITFIELD achievement
+1. **`addCount(name, count)`** -- Add a count value to a `Count` achievement
+2. **`addFields(name, fields)`** -- Unlock bits in a `Bitfield` achievement
 3. **`getAllDefinitions(coroutineScope)`** -- Retrieve all achievement definitions for the app
 4. **`getAllProgress(coroutineScope)`** -- Retrieve the user's progress on all achievements
 5. **`getDefinitionsByName(coroutineScope, names)`** -- Retrieve specific achievement definitions by API name
 6. **`getProgressByName(coroutineScope, names)`** -- Retrieve the user's progress on specific achievements by API name
 7. **`unlock(name)`** -- Unlock an achievement of any type (simple, count, or bitfield)
 
-The Meta Quest Platform supports three types of achievements:
+The Horizon Platform SDK supports three types of achievements:
 - **Simple** -- All-or-nothing; unlocked by a single event or objective completion
 - **Count** -- Unlocked when a counter reaches a defined target
 - **Bitfield** -- Unlocked when a target number of bits in a bitfield are set
 
-> For setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
+> For setup, initialization, client instantiation, and the `collectAll()` paging helper used below, see [common-setup.md](common-setup.md).
 
 ## API Usage
 
@@ -49,7 +49,7 @@ try {
 **Parameters**: `name: String` -- The `api_name` of the achievement as configured in the developer dashboard
 **Return type**: `AchievementUpdate` -- indicates whether the achievement was just unlocked
 
-#### Add Count to a COUNT Achievement
+#### Add Count to a `Count` Achievement
 
 ```kotlin
 import horizon.platform.achievements.Achievements
@@ -70,12 +70,12 @@ try {
 ```
 
 **Parameters**:
-- `name: String` -- The `api_name` of the COUNT achievement
+- `name: String` -- The `api_name` of the `Count` achievement
 - `count: ULong` -- The value to add to the counter (max: signed 64-bit integer max value)
 
 **Return type**: `AchievementUpdate`
 
-#### Unlock Fields of a BITFIELD Achievement
+#### Unlock Fields of a `Bitfield` Achievement
 
 ```kotlin
 import horizon.platform.achievements.Achievements
@@ -97,7 +97,7 @@ try {
 ```
 
 **Parameters**:
-- `name: String` -- The `api_name` of the BITFIELD achievement
+- `name: String` -- The `api_name` of the `Bitfield` achievement
 - `fields: String` -- A string of '0' and '1' characters; each '1' unlocks the bit at that position
 
 **Return type**: `AchievementUpdate`
@@ -105,24 +105,27 @@ try {
 #### Retrieve All Achievement Definitions
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.achievements.Achievements
-import horizon.platform.achievements.AchievementsException
 import horizon.platform.achievements.models.AchievementDefinition
-import horizon.core.android.common.pagination.PagedResults
 import kotlinx.coroutines.CoroutineScope
 
 val achievements = Achievements()
 
-val pagedResults: PagedResults<AchievementDefinition> =
-    achievements.getAllDefinitions(coroutineScope)
+suspend fun logDefinitions(coroutineScope: CoroutineScope) {
+    try {
+        // collectAll() is the paging helper from common-setup.md
+        val definitions: List<AchievementDefinition> =
+            achievements.getAllDefinitions(coroutineScope).collectAll()
 
-// Iterate through pages
-pagedResults.collect { definitions: List<AchievementDefinition> ->
-    for (def in definitions) {
-        val name = def.name                // API name
-        val type = def.type                // AchievementType enum
-        val target = def.target            // Target value for count/bitfield
-        val bitfieldLength = def.bitfieldLength  // Bitfield size (for BITFIELD type)
+        for (def in definitions) {
+            val name = def.name                // API name
+            val type = def.type                // AchievementType enum
+            val target = def.target            // Target value for count/bitfield
+            val bitfieldLength = def.bitfieldLength  // Bitfield size (for Bitfield type)
+        }
+    } catch (e: PageFetchException) {
+        // e.cause is the AchievementsException -- see Error Handling section
     }
 }
 ```
@@ -133,47 +136,58 @@ pagedResults.collect { definitions: List<AchievementDefinition> ->
 #### Retrieve All Achievement Progress
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.achievements.Achievements
-import horizon.platform.achievements.AchievementsException
 import horizon.platform.achievements.models.AchievementProgress
-import horizon.core.android.common.pagination.PagedResults
+import kotlinx.coroutines.CoroutineScope
 
 val achievements = Achievements()
 
-val pagedResults: PagedResults<AchievementProgress> =
-    achievements.getAllProgress(coroutineScope)
+suspend fun logProgress(coroutineScope: CoroutineScope) {
+    try {
+        val progressList: List<AchievementProgress> =
+            achievements.getAllProgress(coroutineScope).collectAll()
 
-pagedResults.collect { progressList: List<AchievementProgress> ->
-    for (progress in progressList) {
-        val name = progress.name              // API name
-        val isUnlocked = progress.isUnlocked  // Whether achievement is unlocked
-        val count = progress.count            // Current count (for COUNT type)
-        val bitfield = progress.bitfield      // Current bitfield state (for BITFIELD type)
-        val unlockTime = progress.unlockTime  // When it was unlocked (LocalDateTime)
+        for (progress in progressList) {
+            val name = progress.name              // API name
+            val isUnlocked = progress.isUnlocked  // Whether achievement is unlocked
+            val count = progress.count            // Current count (for Count type)
+            val bitfield = progress.bitfield      // Current bitfield state (for Bitfield type)
+            val unlockTime = progress.unlockTime  // When it was unlocked (LocalDateTime)
+        }
+    } catch (e: PageFetchException) {
+        // e.cause is the AchievementsException -- see Error Handling section
     }
 }
 ```
+
+**Parameters**: `coroutineScope: CoroutineScope` -- The coroutine scope for pagination
 
 **Return type**: `PagedResults<AchievementProgress>` -- a paginated result set
 
 #### Retrieve Definitions by Name
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.achievements.Achievements
 import horizon.platform.achievements.models.AchievementDefinition
-import horizon.core.android.common.pagination.PagedResults
+import kotlinx.coroutines.CoroutineScope
 
 val achievements = Achievements()
 
-val pagedResults: PagedResults<AchievementDefinition> =
-    achievements.getDefinitionsByName(
-        coroutineScope,
-        listOf("REACHED_LEVEL_10", "ENEMIES_DEFEATED", "COLLECT_ALL_ITEMS")
-    )
+suspend fun logDefinitionsByName(coroutineScope: CoroutineScope) {
+    try {
+        val definitions: List<AchievementDefinition> =
+            achievements.getDefinitionsByName(
+                coroutineScope,
+                listOf("REACHED_LEVEL_10", "ENEMIES_DEFEATED", "COLLECT_ALL_ITEMS")
+            ).collectAll()
 
-pagedResults.collect { definitions ->
-    for (def in definitions) {
-        println("${def.name}: type=${def.type}, target=${def.target}")
+        for (def in definitions) {
+            println("${def.name}: type=${def.type}, target=${def.target}")
+        }
+    } catch (e: PageFetchException) {
+        // e.cause is the AchievementsException -- see Error Handling section
     }
 }
 ```
@@ -182,24 +196,31 @@ pagedResults.collect { definitions ->
 - `coroutineScope: CoroutineScope` -- The coroutine scope for pagination
 - `names: List<String>` -- The `api_names` of the achievements to retrieve
 
+**Return type**: `PagedResults<AchievementDefinition>` -- a paginated result set
+
 #### Retrieve Progress by Name
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.achievements.Achievements
 import horizon.platform.achievements.models.AchievementProgress
-import horizon.core.android.common.pagination.PagedResults
+import kotlinx.coroutines.CoroutineScope
 
 val achievements = Achievements()
 
-val pagedResults: PagedResults<AchievementProgress> =
-    achievements.getProgressByName(
-        coroutineScope,
-        listOf("REACHED_LEVEL_10", "ENEMIES_DEFEATED")
-    )
+suspend fun logProgressByName(coroutineScope: CoroutineScope) {
+    try {
+        val progressList: List<AchievementProgress> =
+            achievements.getProgressByName(
+                coroutineScope,
+                listOf("REACHED_LEVEL_10", "ENEMIES_DEFEATED")
+            ).collectAll()
 
-pagedResults.collect { progressList ->
-    for (progress in progressList) {
-        println("${progress.name}: unlocked=${progress.isUnlocked}, count=${progress.count}")
+        for (progress in progressList) {
+            println("${progress.name}: unlocked=${progress.isUnlocked}, count=${progress.count}")
+        }
+    } catch (e: PageFetchException) {
+        // e.cause is the AchievementsException -- see Error Handling section
     }
 }
 ```
@@ -207,6 +228,8 @@ pagedResults.collect { progressList ->
 **Parameters**:
 - `coroutineScope: CoroutineScope` -- The coroutine scope for pagination
 - `names: List<String>` -- The `api_names` of the achievements to retrieve progress for
+
+**Return type**: `PagedResults<AchievementProgress>` -- a paginated result set
 
 ## Data Types
 
@@ -216,15 +239,15 @@ pagedResults.collect { progressList ->
 |----------|------|---------|-------------|
 | `type` | `AchievementType` | `AchievementType.Unknown` | The type of achievement (Simple, Count, or Bitfield) |
 | `name` | `String` | `""` | The API name of the achievement as set in the developer dashboard |
-| `bitfieldLength` | `Long` | `0` | The size of the bitfield (required for BITFIELD achievements) |
-| `target` | `ULong` | `0` | The target value to reach for unlocking (for COUNT and BITFIELD) |
+| `bitfieldLength` | `Long` | `0` | The size of the bitfield (required for `Bitfield` achievements) |
+| `target` | `ULong` | `0` | The target value to reach for unlocking (for `Count` and `Bitfield`) |
 
 ### `AchievementProgress` Interface (returned by `getAllProgress()` / `getProgressByName()`)
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `bitfield` | `String?` | `null` | Current bitfield state (for BITFIELD type achievements) |
-| `count` | `ULong` | `0` | Current counter value (for COUNT type achievements) |
+| `bitfield` | `String?` | `null` | Current bitfield state (for `Bitfield` type achievements) |
+| `count` | `ULong` | `0` | Current counter value (for `Count` type achievements) |
 | `isUnlocked` | `Boolean` | `false` | Whether the user has unlocked this achievement |
 | `name` | `String` | `""` | The API name of the achievement |
 | `unlockTime` | `LocalDateTime` | -- | When the achievement was unlocked (if unlocked) |
@@ -247,19 +270,9 @@ pagedResults.collect { progressList ->
 
 ## Error Handling
 
-All methods throw `AchievementsException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
+`unlock()`, `addCount()`, and `addFields()` throw `AchievementsException` (extends `HzPlatformSdkException`) on failure; read the status code from `e.code`. The four paged methods throw `PageFetchException` with the `AchievementsException` as `cause`. Always wrap calls in try/catch.
 
-This package **does** define its own status codes, in addition to the common ones. `AchievementsStatusCode` is `@Public` and covers 2001-2005:
-
-| Code | Name | Raised when |
-|---|---|---|
-| 2001 | `INVALID_REQUEST` | A required parameter is missing, such as `api_name`. |
-| 2002 | `PERMISSIONS_ERROR` | The user lacks permission for the requested operation. |
-| 2003 | `INVALID_FIELD_FOR_ACHIEVEMENT_TYPE` | A field is invalid for the achievement's type — for example setting `bitfield_progress` on a COUNT achievement. |
-| 2004 | `BITFIELD_LENGTH_MISMATCH` | The supplied bitfield length does not match the achievement definition's expected length. |
-| 2005 | `ACHIEVEMENT_NOT_CONFIGURED` | The requested achievement is not configured for this app. |
-
-Handle these alongside the common codes; see [common-setup.md](common-setup.md) for the common table. On the OVR-forwarded path these are normalised to OVR codes, but a native Platform SDK consumer sees the values above.
+This package defines no package-specific status codes in SDK 0.2.2; see [common-setup.md](common-setup.md).
 
 ## Examples
 
@@ -268,6 +281,7 @@ Handle these alongside the common codes; see [common-setup.md](common-setup.md) 
 Unlock a simple achievement when the player completes a specific milestone.
 
 ```kotlin
+import android.util.Log
 import horizon.platform.achievements.Achievements
 import horizon.platform.achievements.AchievementsException
 
@@ -291,6 +305,7 @@ suspend fun onPlayerReachedGoal(goalName: String) {
 Track incremental progress toward a count-based achievement.
 
 ```kotlin
+import android.util.Log
 import horizon.platform.achievements.Achievements
 import horizon.platform.achievements.AchievementsException
 
@@ -316,8 +331,6 @@ Fetch definitions and progress, then combine them for display.
 
 ```kotlin
 import horizon.platform.achievements.Achievements
-import horizon.platform.achievements.models.AchievementDefinition
-import horizon.platform.achievements.models.AchievementProgress
 import horizon.platform.achievements.enums.AchievementType
 import kotlinx.coroutines.CoroutineScope
 
@@ -332,20 +345,10 @@ suspend fun loadAchievementsForDisplay(
     coroutineScope: CoroutineScope
 ): List<AchievementDisplayItem> {
     val achievements = Achievements()
-    val definitions = mutableListOf<AchievementDefinition>()
-    val progressMap = mutableMapOf<String, AchievementProgress>()
 
-    // Collect all definitions
-    achievements.getAllDefinitions(coroutineScope).collect { page ->
-        definitions.addAll(page)
-    }
-
-    // Collect all progress
-    achievements.getAllProgress(coroutineScope).collect { page ->
-        for (p in page) {
-            progressMap[p.name] = p
-        }
-    }
+    // Collect all definitions and all progress (collectAll() throws PageFetchException on failure)
+    val definitions = achievements.getAllDefinitions(coroutineScope).collectAll()
+    val progressMap = achievements.getAllProgress(coroutineScope).collectAll().associateBy { it.name }
 
     // Combine definitions with progress
     return definitions.map { def ->
@@ -374,6 +377,7 @@ suspend fun loadAchievementsForDisplay(
 Wrap the Achievements API in a repository for clean architecture.
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.achievements.Achievements
 import horizon.platform.achievements.AchievementsException
 import horizon.platform.achievements.models.AchievementDefinition
@@ -396,7 +400,7 @@ class AchievementsRepository {
         } catch (e: AchievementsException) {
             AchievementResult.Error(
                 e.message ?: "Failed to unlock achievement",
-                e.statusCode
+                e.code
             )
         }
     }
@@ -408,7 +412,7 @@ class AchievementsRepository {
         } catch (e: AchievementsException) {
             AchievementResult.Error(
                 e.message ?: "Failed to add count",
-                e.statusCode
+                e.code
             )
         }
     }
@@ -420,7 +424,7 @@ class AchievementsRepository {
         } catch (e: AchievementsException) {
             AchievementResult.Error(
                 e.message ?: "Failed to add fields",
-                e.statusCode
+                e.code
             )
         }
     }
@@ -429,15 +433,12 @@ class AchievementsRepository {
         coroutineScope: CoroutineScope
     ): AchievementResult<List<AchievementDefinition>> {
         return try {
-            val allDefs = mutableListOf<AchievementDefinition>()
-            achievements.getAllDefinitions(coroutineScope).collect { page ->
-                allDefs.addAll(page)
-            }
+            val allDefs = achievements.getAllDefinitions(coroutineScope).collectAll()
             AchievementResult.Success(allDefs)
-        } catch (e: AchievementsException) {
+        } catch (e: PageFetchException) {
             AchievementResult.Error(
                 e.message ?: "Failed to get definitions",
-                e.statusCode
+                (e.cause as? AchievementsException)?.code ?: -1
             )
         }
     }
@@ -446,15 +447,12 @@ class AchievementsRepository {
         coroutineScope: CoroutineScope
     ): AchievementResult<List<AchievementProgress>> {
         return try {
-            val allProgress = mutableListOf<AchievementProgress>()
-            achievements.getAllProgress(coroutineScope).collect { page ->
-                allProgress.addAll(page)
-            }
+            val allProgress = achievements.getAllProgress(coroutineScope).collectAll()
             AchievementResult.Success(allProgress)
-        } catch (e: AchievementsException) {
+        } catch (e: PageFetchException) {
             AchievementResult.Error(
                 e.message ?: "Failed to get progress",
-                e.statusCode
+                (e.cause as? AchievementsException)?.code ?: -1
             )
         }
     }
@@ -466,6 +464,9 @@ class AchievementsRepository {
 ```kotlin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import horizon.platform.achievements.enums.AchievementType
+import horizon.platform.achievements.models.AchievementDefinition
+import horizon.platform.achievements.models.AchievementProgress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -553,9 +554,9 @@ class AchievementsViewModel(
 
 ## Important Notes
 
-1. **`getAllDefinitions()`, `getAllProgress()`, `getDefinitionsByName()`, and `getProgressByName()` return `PagedResults`** -- these are not suspend functions. They take a `CoroutineScope` parameter and return a `PagedResults<T>` object. Use `.collect { }` to iterate through pages. Pagination is handled automatically.
+1. **`getAllDefinitions()`, `getAllProgress()`, `getDefinitionsByName()`, and `getProgressByName()` return `PagedResults`** -- these are not suspend functions. They take a `CoroutineScope` parameter and return a `PagedResults<T>` object. Read every page with `collectAll()` from [common-setup.md](common-setup.md). A failed page fetch throws `PageFetchException` (the `AchievementsException` is its `cause`), so catch `PageFetchException` around these calls.
 
-2. **Three achievement types** -- achievements must be configured in the Meta Horizon Developer Dashboard before they can be used. Each type has a different unlock mechanism: `Simple` uses `unlock()`, `Count` uses `addCount()`, and `Bitfield` uses `addFields()`. You can also use `unlock()` directly on COUNT and BITFIELD achievements to immediately unlock them regardless of progress.
+2. **Three achievement types** -- achievements must be configured in the Meta Horizon Developer Dashboard before they can be used. Each type has a different unlock mechanism: `Simple` uses `unlock()`, `Count` uses `addCount()`, and `Bitfield` uses `addFields()`. You can also use `unlock()` directly on `Count` and `Bitfield` achievements to immediately unlock them regardless of progress.
 
 3. **`addCount()` clamps to signed 64-bit max** -- the `count` parameter is `ULong`, but the largest supported value is the max of a signed 64-bit integer. Values larger than that are clamped before being sent to the server.
 
@@ -563,6 +564,6 @@ class AchievementsViewModel(
 
 5. **Achievement names are API names** -- all methods that accept a `name` parameter expect the `api_name` as configured in the developer dashboard, not a display name. Retrieve valid API names via `getAllDefinitions()` or `getDefinitionsByName()`.
 
-6. **Requires HzOS v85+ (public) or v83+ (partner)** -- on older OS versions, API calls return status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+6. **Requires HzOS v85+** -- a call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
-7. **Achievements DOES define package-specific status codes** -- `AchievementsStatusCode` is `@Public` and declares 2001-2005 (`INVALID_REQUEST`, `PERMISSIONS_ERROR`, `INVALID_FIELD_FOR_ACHIEVEMENT_TYPE`, `BITFIELD_LENGTH_MISMATCH`, `ACHIEVEMENT_NOT_CONFIGURED`) on top of the common codes (0-6, 190, 1001-1005). See [Error Handling](#error-handling) above. Do not write error handling that assumes only common codes.
+7. **No package-specific status codes** -- this package defines no package-specific status codes in SDK 0.2.2; see [common-setup.md](common-setup.md).

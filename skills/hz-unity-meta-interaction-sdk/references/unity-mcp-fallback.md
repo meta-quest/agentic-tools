@@ -1,17 +1,27 @@
 # Unity MCP Fallback Reference
 
+## Contents
+
+- [Harness constraints](#harness-constraints)
+- [Reaching the Quick Actions APIs](#reaching-the-quick-actions-apis)
+- [Prefer menu items over wizard reflection](#prefer-the-menu-items-over-reflection-here)
+- [Meta Unity extension tools](#meta-unity-extension-tools)
+- [Command equivalences](#command-equivalences)
+
 **`unity-cli` is the primary way to run the Quick Actions calls** — see "Running the calls" in
 [SKILL.md](../SKILL.md). This file is for projects still driven through a **Unity MCP** server.
 
-Nothing here applies to `unity-cli`: its Roslyn `run_script` compiles against **every loaded
-assembly**, so `using Oculus.Interaction.Editor.QuickActions;` and
-`using Oculus.Interaction.OVR.Editor.QuickActions;` resolve directly and full `System.Reflection` /
-`BindingFlags` work.
+When using the CLI, prefer `script run` and public typed SDK calls. If a type does not resolve,
+check package import and the script compiler's assembly references before trying runtime type
+lookup. Do not assume the MCP wrapper's import/reflection restrictions apply to the CLI.
 
 ## Harness constraints
 
-Under MCP every script is wrapped in the harness type, and two things that are fine under
-`run_script` will crash the MCP framework:
+This fallback targets the Unity AI Assistant `Unity_RunCommand`-style wrapper, not every Unity
+MCP server. Check the connected server's advertised tools and compiler diagnostics; do not apply
+these harness-specific workarounds when direct typed calls already compile.
+
+Under that wrapper scripts are compiled in a harness type:
 
 ```csharp
 internal class CommandScript : IRunCommand
@@ -61,11 +71,16 @@ catch (System.Reflection.TargetInvocationException tie)
 Always catch `System.Reflection.TargetInvocationException` and log `InnerException` — reflection wraps
 the real error.
 
-**Optional parameters do not apply through reflection.** `Invoke` needs the full argument list, so
-pass the defaults explicitly. Both verified signatures that bite here:
+The APIs require their **declared parameter list** through reflection. Pass optional defaults
+explicitly; both verified signatures that bite here:
 
 - `AddOVRInteractionRig(Boolean generateAsEditableCopy = True)` — pass `true`, not `null`
 - `AddRayCanvasInteraction(GameObject target, Boolean fixPointableCanvasModule = True)` — pass both
+
+Do not pass a mask to v205 controller/controller-hand calls: they take only a `GameObject`.
+Inspect the installed methods/parameter types instead of applying a v207 argument list to v205.
+Check `qa`/`ovrQa` and the reflected method for null before invoking; log the missing API/version
+rather than converting it into an unhelpful `NullReferenceException`.
 
 ## Prefer the menu items over reflection here
 
@@ -94,13 +109,18 @@ scene has none. These have no command-catalog equivalent, so they are reachable 
 
 ## Command equivalences
 
-| `unity-cli` | MCP |
+| Workflow | MCP / CLI route |
 |---|---|
-| `unity command clear_console` | `Unity_ClearConsole` |
-| `unity command get_console_logs --severity error` | `Unity_GetConsoleLogs` with `logTypes: "Error"` |
-| `unity command editor_play` / `editor_stop` | the harness's play-mode tools |
-| `unity command package_add --identifier <id> --confirm true --wait true` | `Client.Add(id)` in a script, polling `request.IsCompleted` |
-| `unity command save_scene` | `EditorSceneManager.MarkSceneDirty` + `SaveScene` in a script |
+| Console clear/read | Discover the actual console commands or `Unity_ClearConsole` / `Unity_GetConsoleLogs` (with `logTypes: "Error"` for errors) if advertised |
+| Play Mode | Use the advertised play/stop tools and confirm the actual transition |
+| Package installation | Discovered package commands, or UPM `Client.Add`; verify after asynchronous resolution/reload |
+| Scene save | Run explicit-path `EditorSceneManager.SaveScene` and check its boolean result |
+
+Do not translate these workflows by guessing underscore aliases. Global `--format` and
+`--proxy-disable` precede `command`; command-scoped `--project-path` follows it, and the grouped
+name is one quoted argument, such as `"script run"`. Read the Editor catalog with
+`unity --proxy-disable --format json list`. Preserve other dirty scenes when reopening the
+result to verify it persisted.
 
 The Play-mode verification loop in [verification.md](verification.md) is unchanged in substance —
 clear the console, enter Play mode, read the log, exit. Only the transport differs.

@@ -1,25 +1,25 @@
 ---
 name: hz-react-native-expo
 license: Apache-2.0
-description: "Build and iterate on React Native apps for Meta VR / Horizon OS with Expo. Covers the fast dev loop — install Expo Go from the Meta Horizon Store, run a Metro dev server, load its bundle URL on the headset, and get live Fast Refresh — plus the full development-build path with the expo-horizon-core config plugin, prebuild, Quest product flavors, and the Horizon-forked libraries (location, notifications, IAP). Use when the user wants to build or run a Meta VR app in React Native/Expo, load a JS bundle URL on a headset, set up expo-horizon-core, or get live reload on device. Build path: Standard Android with React Native; use hz-quest-verify-first if the path is unclear."
-allowed-tools: Read, Bash(npx:*), Bash(npm:*), Bash(yarn:*), Bash(expo:*), Bash(metavr:*), Bash(hzdb:*)
+description: "Builds and iterates on React Native apps for Meta VR and Horizon OS with Expo: Expo Go and Metro with Fast Refresh on the device, or development builds with expo-horizon-core and its `quest` product flavor. Use when building or running a React Native/Expo app on a device or setting up live reload."
+allowed-tools: Read, Bash(npx:*), Bash(npm:*), Bash(yarn:*), Bash(expo:*), Bash(metavr:*)
 ---
 
 # React Native on Meta VR with Expo
 
 Build React Native apps for Meta VR / Horizon OS using Expo — the tooling Meta
 recommends for React Native on Meta VR. This skill focuses on the **development
-loop**: get your JS running on the headset and iterating with live reload, then
+loop**: get your JS running on the device and iterating with live reload, then
 graduate to a full Meta VR development build when you need native Horizon features.
 
 A Meta VR RN app renders as a **2D panel** in Horizon OS. This is Android app
-development, so the headset-setup, ADB, and device basics live in other skills —
+development, so the device setup, ADB, and other device basics live in other skills —
 this skill references them instead of repeating them (see
 [`hz-new-project-creation`](../hz-new-project-creation/SKILL.md) for developer-mode
 and dashboard setup, [`metavr-cli`](../metavr-cli/SKILL.md) for device/ADB
 commands, and [`portal`](../portal/SKILL.md) for the Android build toolchain).
 
-## Two ways to run on the headset
+## Two ways to run on the device
 
 There are two runtimes, and picking the right one is the most important decision.
 Both load a JS **bundle URL** from a Metro dev server and Fast-Refresh on save;
@@ -42,7 +42,7 @@ bundle-URL + Fast-Refresh loop is identical — you just rebuild native occasion
 
 ## Prerequisites
 
-- **Headset in developer mode**, USB (or Wi-Fi) debugging on, and visible to
+- **Device in developer mode**, USB (or Wi-Fi) debugging on, and visible to
   `metavr device list`. Full walkthrough: [`hz-new-project-creation`](../hz-new-project-creation/SKILL.md)
   and [`metavr-cli`](../metavr-cli/SKILL.md).
 - **Node.js 20+**, and the Expo CLI via `npx expo` (no global install needed).
@@ -56,16 +56,16 @@ metavr device list          # or: npx -y metavr device list
 
 ## Path A — Fast loop with Expo Go + a bundle URL
 
-The quickest way to see your app on the headset. Nothing to build.
+The quickest way to see your app on the device. Nothing to build.
 
-### 1. Install Expo Go on the headset
+### 1. Install Expo Go on the device
 
-Open the Meta Horizon Store on the headset (or the web store) and install **Expo Go**:
+Open the Meta Horizon Store on the device (or the web store) and install **Expo Go**:
 
 > https://www.meta.com/experiences/expo-go/25322546364000780/
 
 You can also open that link in the Meta Horizon phone app or on the web and click
-**Install** to push it to your headset.
+**Install** to push it to your device.
 
 ### 2. Start the Metro dev server (bundle URL)
 
@@ -73,7 +73,7 @@ In your Expo project on your dev machine:
 
 ```bash
 npx expo start                 # Metro on :8081; prints a QR + an exp:// bundle URL
-# If the headset is on a different network / LAN is blocked:
+# If the device is on a different network / LAN is blocked:
 npx expo start --tunnel        # bundle URL over the internet (exp://...exp.direct)
 ```
 
@@ -88,15 +88,15 @@ Three ways, easiest first:
   ```bash
   metavr adb shell am start -a android.intent.action.VIEW -d "exp://<LAN-IP>:8081"
   ```
-- **Type it in Expo Go** — launch Expo Go on the headset, choose **Enter URL
+- **Type it in Expo Go** — launch Expo Go on the device, choose **Enter URL
   manually**, and type the `exp://…` URL with the controller keyboard.
 - **Scan the QR** — if you have Expo Go / the camera handy.
 
 ### 4. Edit and watch it live
 
-Save a file → **Fast Refresh** repaints the headset with no reload. Press `r` in
+Save a file → **Fast Refresh** repaints the app on the device with no reload. Press `r` in
 the Metro terminal (or use the in-app dev menu) for a full reload. This is the
-"automatic updates / live display of changes" loop — the headset is just another
+"automatic updates / live display of changes" loop — the device is just another
 preview surface, like a browser tab for the web.
 
 **Expo Go caveats** (details in [`references/dev-loop.md`](references/dev-loop.md)):
@@ -133,7 +133,7 @@ Add the config plugin to `app.json` (or `app.config.js`/`.ts`):
         "horizonAppId": "DEMO_APP_ID",
         "defaultHeight": "640dp",
         "defaultWidth": "1024dp",
-        "supportedDevices": "quest2|questpro|quest3|quest3s",
+        "supportedDevices": "quest2|questpro|quest3|quest3s|vrglasses",
         "disableVrHeadtracking": false,
         "orientation": "default"
       }]
@@ -143,7 +143,7 @@ Add the config plugin to `app.json` (or `app.config.js`/`.ts`):
 ```
 
 Get a real `horizonAppId` from the developer dashboard
-(https://developers.meta.com). Full option reference and gotchas:
+(https://developers.meta.com/vr/manage/). Full option reference and gotchas:
 [`references/expo-horizon-core-setup.md`](references/expo-horizon-core-setup.md).
 
 ### 2. Prebuild and wire up product flavors
@@ -170,7 +170,7 @@ Add build scripts to `package.json`:
 
 ### 3. Build, install, and run the dev client
 
-With the headset connected:
+With the device connected:
 
 ```bash
 yarn quest        # builds the questDebug dev client, installs it, starts Metro,
@@ -188,7 +188,7 @@ A few libraries need Horizon-specific forks; guard platform-specific code with
 `isHorizonDevice()` from `expo-horizon-core`. Covered in
 [`references/horizon-libraries.md`](references/horizon-libraries.md):
 
-- `expo-horizon-location` — location (Quest has no GPS; limited)
+- `expo-horizon-location` — location (no GPS on Meta VR devices; limited)
 - `expo-horizon-notifications` — user notifications
 - `expo-iap` — in-app purchases via the Meta Horizon Billing SDK
 
@@ -221,11 +221,11 @@ scope for the dev loop).
 - **Expected too much from Expo Go** — config-plugin settings and Horizon-forked
   native libs need a development build (Path B). If the panel size or App ID
   "doesn't take", you're in Expo Go.
-- **LAN can't reach the headset** — use `npx expo start --tunnel`.
+- **LAN can't reach the device** — use `npx expo start --tunnel`.
 - **Fast Refresh loads but doesn't update** — the bundle can load while the HMR
   socket fails; confirm the URL scheme/host and see [`references/dev-loop.md`](references/dev-loop.md).
 - **Wrong flavor** — `mobileDebug` installs a phone build that won't behave as a
-  Quest panel; use `questDebug`/`questRelease` for the headset.
+  Horizon OS panel; use `questDebug`/`questRelease` for the device.
 - **Package name is permanent** — set `com.company.app` before the first install;
   changing it later causes reinstalls/data loss.
 
@@ -242,7 +242,7 @@ scope for the dev loop).
 ### External docs
 
 - Getting started with React Native apps on Meta Horizon OS —
-  https://developers.meta.com/horizon/documentation/android-apps/react-native-apps
+  https://developers.meta.com/vr/documentation/android-apps/react-native-apps
 - React Native for Meta Horizon OS (full reference) —
   https://oss.callstack.com/react-native-meta-horizon-os/docs/
 - `expo-horizon-core` — https://www.npmjs.com/package/expo-horizon-core

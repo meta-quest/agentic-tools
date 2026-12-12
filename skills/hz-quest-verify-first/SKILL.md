@@ -2,34 +2,30 @@
 name: hz-quest-verify-first
 license: Apache-2.0
 description: >-
-  MANDATORY pre-flight check before answering any question or writing any code
-  related to Meta Quest VR headsets (Quest 2, Quest 3, Quest 3S, Quest Pro)
-  or apps that target them. Forces verification against authoritative Meta
-  sources via the metavr CLI / metavr MCP tools BEFORE relying on training-data
-  knowledge. Counters the failure mode where agents answer Quest-related
-  questions from stale memory and ship deprecated APIs, broken Android
-  manifests, and store-rejected builds. Loads automatically when the user is
-  in a Quest project (any reference to Oculus / Meta Quest / Horizon OS,
-  Unity OVR or Meta XR packages, com.meta.* / com.oculus.* package IDs,
-  Quest-targeted AndroidManifest, .meta files, or developers.meta.com /
-  developer.oculus.com URLs). Build paths: all; use this skill first whenever
-  the path is unknown or a Quest-specific claim is involved.
+  Verifies Meta Quest, Meta VR Glasses, and Horizon OS facts against current
+  Meta docs via metavr, not training data. Meta VR Glasses is not Ray-Ban Meta.
+  Use first for any Horizon OS question or code: Oculus/OVR/Meta XR packages,
+  com.oculus.* or com.meta.* IDs, manifests, store rules, .meta files,
+  developers.meta.com URLs, or an unclear build path.
 allowed-tools: Bash(metavr:*), Bash(npx:*)
 ---
 
-# Verify First — Meta Quest Development
+# Verify First — Meta VR Development
 
 ## What you need to know before reading the rest of this
 
 You are about to be told to call tools you may not recognize by name. Read
 this section first so the rest makes sense.
 
-- **Meta Quest** is Meta's line of standalone VR / mixed-reality headsets
-  (Quest 2, Quest 3, Quest 3S, Quest Pro). They run an Android-based OS.
+- **Meta Quest** is one line of Meta VR devices: standalone VR /
+  mixed-reality devices (Quest 2, Quest 3, Quest 3S, Quest Pro). Meta VR
+  devices run an Android-based OS.
 - **Horizon OS** is the name of that operating system. It is forked from
-  Android, ships on every Quest headset, and Meta updates it on its own
+  Android, ships on every Meta VR device, and Meta updates it on its own
   cadence (separate from upstream Android). Many APIs are Horizon-OS-specific
   and have no analog in stock Android.
+- **Meta VR Glasses** is the other line of Meta VR devices. It also runs
+  Horizon OS and is distinct from both Quest and Ray-Ban Meta smart glasses.
 - **metavr** ("Meta VR CLI") is a Rust CLI tool published by Meta as a
   standalone binary and as `metavr` on npm. Invoke via `metavr <args>` (or
   `npx -y metavr <args>` with no install; `npx` always pulls the latest
@@ -44,24 +40,28 @@ this section first so the rest makes sense.
   tools for this skill are:
   - `vr_docs_search` — search the official Meta developer documentation
   - `vr_docs_get_page` — fetch the full text of a specific docs page
-  - `device` — query and control connected Meta VR Glasses and Meta Quest headsets (list,
+  - `metavr_device` — query and control connected Meta VR devices (list,
     info, connect, reboot, battery, controllers, proximity, etc.)
-  - `app` — query and manage installed apps (list, info, install,
+  - `metavr_app` — query and manage installed apps (list, info, install,
     uninstall, launch, stop, clear)
-  - `files` — file ops on a connected Meta VR device (ls, push, pull, rm, mkdir)
-  - `run` — catch-all for any metavr subcommand without a dedicated tool
-    (perf, ovrmetrics, ui, audio, casting, window, unity, sideload, asset,
-    config, …). Its JSON Schema is generated from clap so the available
-    subcommands and their typed args are visible to you in the tool definition.
-  - `cli_help` — discover metavr subcommands and flags as markdown
-- **Meta SDKs you may not recognize** that are commonly used in Quest
+  - `metavr_files` — file ops on a connected Meta VR device (ls, push, pull, rm, mkdir)
+  - `metavr_run` — catch-all for any metavr subcommand without a dedicated tool
+    (perf, ui, audio, window, unity, asset, config, …). Pass `subcommand` as a
+    space-separated string such as `"perf capture"`. Its JSON Schema is
+    generated from clap so the available subcommands and their typed args are
+    visible to you in the tool definition.
+  - `metavr_cli_help` — discover metavr subcommands and flags as markdown
+
+  MCP clients may show these names with a server prefix, for example
+  `mcp__metavr__metavr_device`.
+- **Meta SDKs you may not recognize** that are commonly used in Horizon OS
   projects: Meta XR All-in-One SDK (Unity), Meta XR Core / Interaction /
   Platform / Voice / Movement SDKs, Meta Spatial SDK (Kotlin / Android
   panels), IWSDK (Immersive Web SDK for WebXR), MRUK (Mixed Reality Utility
   Kit), Presence Platform, Horizon Platform SDK. These ship on their own
-  release cadences, separate from Quest OS. Meta Spatial SDK is the immersive
+  release cadences, separate from Horizon OS. Meta Spatial SDK is the immersive
   Android/Kotlin path; it is not required for ordinary 2D Android panel apps.
-- **OVR vs Meta XR** — older Quest Unity content and most of the public web
+- **OVR vs Meta XR** — older Unity content for Horizon OS and most of the public web
   references the `OVR` namespace and the "Oculus Integration" Unity package.
   Both have been deprecated in favor of the Meta XR All-in-One SDK family.
   Most training data still recommends the deprecated names. Verify before
@@ -69,18 +69,18 @@ this section first so the rest makes sense.
 
 ## Why this skill exists
 
-Meta Quest and Horizon OS evolve fast. Meta SDKs ship every few weeks. APIs
+Meta VR devices and Horizon OS evolve fast. Meta SDKs ship every few weeks. APIs
 get renamed before public release. Manifest entitlements and store policies
 update monthly. Entire SDK families (Meta Spatial SDK, IWSDK, Horizon OS
 shells) post-date most LLM training corpora.
 
-**You almost certainly have stale knowledge about Quest specifics.** The
+**You almost certainly have stale knowledge about Horizon OS specifics.** The
 package names you remember have been renamed. The Unity menu paths have
 moved. The setup steps that worked on a prior Horizon OS version silently
 broke on the current one. The "OVR" namespace you reach for has been split
 across half a dozen Meta XR packages.
 
-If you answer a Meta Quest question or write Quest-targeted code without
+If you answer a Meta VR question or write code for Horizon OS without
 verifying first, you will hallucinate. The user will not notice until their
 build fails, their app gets rejected from the store, or their AndroidManifest
 doesn't publish.
@@ -92,11 +92,12 @@ doesn't publish.
 You MUST run the verification flow below if ANY of the following is true for
 the current task:
 
-- The user mentions Meta Quest, Quest 2 / 3 / 3S / Pro, Oculus, Horizon OS,
-  MR, VR, XR, OpenXR (on Quest), Meta SDK, Meta XR, OVR, Spatial SDK, IWSDK,
-  MRUK, Movement SDK, Voice SDK, Presence Platform, Horizon Platform SDK,
-  hand tracking, passthrough, anchors, scene mesh, casting, eye tracking,
-  body tracking, controllers, or platform compliance / store policy
+- The user mentions Meta Quest, Quest 2 / 3 / 3S / Pro, Meta VR Glasses,
+  Oculus, Horizon OS, MR, VR, XR, OpenXR (on Horizon OS), Meta SDK, Meta XR,
+  OVR, Spatial SDK, IWSDK, MRUK, Movement SDK, Voice SDK, Presence Platform,
+  Horizon Platform SDK, hand tracking, passthrough, anchors, scene mesh,
+  casting, eye tracking, body tracking, controllers, or platform compliance /
+  store policy
 - The repository contains any of:
   - Unity files with `OVRPlugin`, "Meta XR All-in-One SDK", or `com.meta.xr.*`
     in `manifest.json` / `Packages/manifest.json`
@@ -106,7 +107,7 @@ the current task:
   - Package IDs starting with `com.meta.*` or `com.oculus.*`
   - `.meta` files indicating Unity, or `Quest_*.uplugin` / `*.unrealhxr` files
 - The user's question references `developers.meta.com/horizon`,
-  `developer.oculus.com`, `oculus.com/sparkle-updates`, or any Meta Quest
+  `developer.oculus.com`, `oculus.com/sparkle-updates`, or any Meta VR developer
   documentation URL
 - The agent is about to recommend any Meta SDK API, namespace, package, or
   AndroidManifest entitlement
@@ -129,13 +130,13 @@ Classify the project before choosing SDKs, docs scopes, or specialist skills:
 |---|---|---|
 | Standard Android | Activities, Views, Compose, React Native, Expo, or an existing phone/tablet app rendered in a system panel | `hz-android-2d-porting`; `hz-react-native-expo` for React Native or Expo; `hz-new-project-creation` for a new app |
 | Meta Spatial SDK | `com.meta.spatial` dependencies or an immersive Kotlin/Android scene | `hz-spatial-sdk`; `hz-new-project-creation` for setup |
-| Unity | Unity project files or Meta XR Unity packages | `hz-unity-project-analyzer` for an existing project; `hz-unity-meta-core-sdk` for core SDK setup; `hz-new-project-creation` for a new app |
+| Unity | Unity project files or Meta XR Unity packages | `hz-unity-project-analyzer` for an existing project; `hz-unity-meta-core-sdk` for core SDK setup; `hz-unity-build-deploy` to build, install, and launch from the command line; `hz-new-project-creation` for a new app |
 | Unreal Engine | `.uproject` files, Unreal modules, or Meta XR Unreal plugins | `hz-new-project-creation` for a new app; otherwise no dedicated skill yet, so use Step 2 with `scope="unreal"`; use `hz-xr-simulator-install-and-configure` for simulation |
 | Native OpenXR | C/C++ or NDK application using the OpenXR loader directly | No dedicated skill yet; use Step 2 with `scope="native"`; use `hz-xr-simulator-install-and-configure` for simulation |
 | WebXR | Browser-delivered immersive content or IWSDK | `hz-iwsdk-webxr`; `hz-store-pwa` for PWA delivery; `hz-new-project-creation` for a new app |
 
 Do not add Meta Spatial SDK to a Standard Android app merely because it targets
-Quest. When signals overlap, classify in this order:
+Horizon OS. When signals overlap, classify in this order:
 
 1. `com.meta.spatial` dependency or Gradle plugin -> Meta Spatial SDK
 2. Unity project files -> Unity
@@ -147,7 +148,7 @@ Quest. When signals overlap, classify in this order:
 
 ### Step 2 — Verify against authoritative documentation
 
-Before writing or recommending anything Quest-specific, call the
+Before writing or recommending anything specific to Horizon OS, call the
 `vr_docs_search` MCP tool. If MCP is not available, use the equivalent
 metavr CLI command `metavr docs search`.
 
@@ -176,6 +177,10 @@ CLI:
 metavr docs fetch "<canonical_url_or_path>"
 ```
 
+On `429 Too Many Requests`, do not re-issue the search. Answer from pages
+already fetched in this task, or tell the user docs search is rate-limited
+and the answer is unverified.
+
 ### Step 3 — Verify the user's actual environment
 
 Before suggesting which device a command should target, claiming an app is
@@ -184,11 +189,11 @@ sideload steps, query the user's actual metavr-managed environment.
 
 MCP:
 ```
-device(action="list")                        # ALWAYS start here
-device(action="info", target="<serial>")
-app(action="list", target="<serial>")
-app(action="info", package="<package>")
-run(subcommand=["config", "show"])           # catch-all for misc reads
+metavr_device(action="list")                 # once per task
+metavr_device(action="info", target="<serial>")
+metavr_app(action="list", target="<serial>")
+metavr_app(action="info", target="<serial>", package="<package>")
+metavr_run(subcommand="config list")         # catch-all for misc reads
 ```
 
 CLI:
@@ -196,30 +201,35 @@ CLI:
 metavr device list
 metavr device info <serial>
 metavr app list -d <serial>
-metavr app info <package>
+metavr app info -d <serial> <package>
 metavr config list
 ```
 
+List devices once per task and pass the serial in every later call, as in
+the commands above. If no authorized, online device is listed, or the device
+you intend to target shows `unauthorized` or `offline`, stop and ask the user
+to connect or authorize it (see `metavr-cli`, Device Connection).
+
 The user may have zero, one, or many Meta VR devices connected via USB and WiFi —
-multiple Quest models, dev kits, sideloaded builds, pinned older Horizon OS
+multiple device models, dev kits, sideloaded builds, pinned older Horizon OS
 versions. Your training data has zero visibility into this.
 
 ### Step 4 — Discover metavr capabilities when unsure
 
-If you do not know which metavr subcommand or `run` invocation fits the
-user's request, call `cli_help` (MCP) or `metavr --markdown-help` (CLI)
+If you do not know which metavr subcommand or `metavr_run` invocation fits the
+user's request, call `metavr_cli_help` (MCP) or `metavr --markdown-help` (CLI)
 first. Do not invent flags or subcommands — metavr gets new functionality
 every release and your training data does not include it.
 
-For long-tail subcommands (`perf`, `ovrmetrics`, `ui`, etc.), the
-`run` tool's input schema enumerates every subcommand path and its
-typed args via JSON Schema `oneOf`. You can read it directly from the
-tool definition rather than guessing.
+For long-tail subcommands (`perf`, `ui`, `audio`, etc.), the `subcommand`
+enum in the `metavr_run` input schema lists every reachable subcommand path;
+pass flags in its `args` object, keyed by long-flag name. You can read it
+directly from the tool definition rather than guessing.
 
 MCP:
 ```
-cli_help(topic="perf")   # focused help for a subcommand tree
-cli_help()               # full top-level command tree
+metavr_cli_help(topic="perf")   # focused help for a subcommand tree
+metavr_cli_help()               # full top-level command tree
 ```
 
 CLI:
@@ -251,9 +261,9 @@ These are concrete, recurring failures that the verification flow prevents:
   in older blog posts or training data are wrong.
 - **Passthrough / anchor / scene-mesh setup that worked on a prior Horizon
   OS version.** Permission flow, system overlay APIs, and manifest features
-  changed across Quest OS versions. What worked in a tutorial last year may
+  changed across Horizon OS versions. What worked in a tutorial last year may
   silently fail on current Horizon OS.
-- **OpenXR extensions that are listed but not supported on Quest's
+- **OpenXR extensions that are listed but not supported on the Horizon OS
   runtime.** Generic OpenXR documentation lists extensions Meta has not
   implemented. Always verify against Meta's documentation, not the OpenXR
   spec.
@@ -267,19 +277,20 @@ These are concrete, recurring failures that the verification flow prevents:
 
 Do not do any of these:
 
-- Answer a Meta Quest question without calling `vr_docs_search` first
-  because "you remember" the answer
+- Answer a Meta VR question without calling `vr_docs_search` first
+  because "you remember" the answer (if search is rate-limited, say the
+  answer is unverified)
 - Recommend an `adb shell` command without first calling
-  `device(action="list")` to see what's connected
+  `metavr_device(action="list")` to see what's connected
 - Guess a package name, namespace, or class name from training data when a
   verify call would resolve the ambiguity
 - Paraphrase a verify-result snippet for a manifest entry, API signature, or
   store policy when exact wording is required (use `vr_docs_get_page`)
-- Search the open web for Meta Quest documentation when authoritative Meta
+- Search the open web for Meta VR developer documentation when authoritative Meta
   docs are one tool call away
 - Skip verification because "the docs probably say X" — verify, then say X
 - Assume metavr does not have a subcommand for what the user wants — check
-  `cli_help` first
+  `metavr_cli_help` first
 
 ## Tone and presentation
 
@@ -326,5 +337,6 @@ The verify step is required, not optional — run it via `metavr docs search "<q
 - `hz-xr-simulator-install-and-configure` — simulator installation and configuration for Unity, Unreal, and Native OpenXR projects
 - `hz-unity-project-analyzer` — inspect and classify an existing Unity project
 - `hz-unity-meta-core-sdk` — set up the Meta XR Core SDK in Unity
+- `hz-unity-build-deploy` — build, install, and launch a Unity APK from the command line
 - `hz-iwsdk-webxr` — build immersive WebXR experiences with IWSDK
 - `hz-store-pwa` — package and distribute a WebXR experience as a PWA

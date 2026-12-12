@@ -1,7 +1,7 @@
 # Asset File API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-assets/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-assets/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -48,7 +48,7 @@ private void OnDownloadUpdate(Message<AssetFileDownloadUpdate> msg)
 {
     if (msg.IsError) return;
     var u = msg.Data;
-    Debug.Log($"Asset {u.AssetId}: {u.BytesTransferredLong}/{u.BytesTotalLong} bytes, status={u.TransferState}");
+    Debug.Log($"Asset {u.AssetId}: {u.BytesTransferred}/{u.BytesTotal} bytes, completed={u.Completed}");
 }
 ```
 
@@ -195,10 +195,10 @@ public async Task<AssetBundle> LoadAssetBundle(string assetName)
 |-------|------|-------------|
 | `AssetId` | `ulong` | Numeric asset ID |
 | `Filepath` | `string` | Local install path (when installed) -- your runtime loads from here |
-| `DownloadStatus` | `string` | `installed`, `available`, `in_progress`, etc. |
-| `IapStatus` | `string` | `free`, `entitled`, `not_entitled` (for paid DLC) |
+| `DownloadStatus` | `string` | `installed`, `available` or `in-progress` |
+| `IapStatus` | `string` | `free`, `entitled` or `not-entitled` (for paid DLC) |
 | `Metadata` | `string` | Developer-defined metadata string |
-| `AssetType` | `string` | `default`, `store`, `language_pack` |
+| `AssetType` | `string` | e.g. `default`, `store`, `language_pack` |
 
 ### `AssetFileDownloadResult` Model
 
@@ -212,9 +212,9 @@ public async Task<AssetBundle> LoadAssetBundle(string assetName)
 | Field | Type | Description |
 |-------|------|-------------|
 | `AssetId` | `ulong` | Numeric asset ID |
-| `BytesTransferredLong` | `long` | Bytes downloaded so far |
-| `BytesTotalLong` | `long` | Total download size in bytes |
-| `TransferState` | `string` | Current transfer state |
+| `BytesTransferred` | `long` | Bytes downloaded so far; `-1` before transfer starts |
+| `BytesTotal` | `ulong` | Total download size in bytes |
+| `Completed` | `bool` | Transfer completed; check asset status for installation |
 
 ### `AssetFileDeleteResult` Model
 
@@ -237,9 +237,9 @@ public async Task<AssetBundle> LoadAssetBundle(string assetName)
 | Mistake | Fix |
 |---------|-----|
 | Subscribing to download updates *after* starting downloads | Subscribe immediately after init so you don't miss early progress events. |
-| Polling `Status` instead of using the callback | The callback delivers progress in real time; polling is wasteful. |
+| Polling `StatusByName` instead of using the callback | The callback delivers progress in real time; polling is wasteful. |
 | Assuming partial success on batch downloads | All-or-nothing. If one asset fails, the whole batch fails. |
-| Hardcoding asset paths | Always call `Status` or `Download` to get the current `Filepath` -- it's not stable across reinstalls. |
+| Hardcoding asset paths | Always call `StatusByName` or `DownloadByName` to get the current `Filepath` -- it's not stable across reinstalls. |
 | Forgetting to handle `IapStatus` for paid DLC | If the asset is paid DLC, check `IapStatus == "entitled"` before attempting download. |
 | Mixing IDs and names | Use one consistently. Names are easier to read in code; IDs are more stable. |
 | Skipping cancel on user back-out | Without calling `DownloadCancelByName`, the download continues in the background. |
@@ -261,7 +261,7 @@ public class AssetFileManager : MonoBehaviour
 {
     [SerializeField] private string appId = "YOUR_APP_ID";
 
-    public event Action<ulong, long, long, string> ProgressUpdated; // (assetId, transferred, total, state)
+    public event Action<ulong, long, ulong, bool> ProgressUpdated; // (assetId, transferred, total, completed)
 
     private bool isInitialized;
 
@@ -278,7 +278,7 @@ public class AssetFileManager : MonoBehaviour
     {
         if (msg.IsError) return;
         var u = msg.Data;
-        ProgressUpdated?.Invoke(u.AssetId, u.BytesTransferredLong, u.BytesTotalLong, u.TransferState.ToString());
+        ProgressUpdated?.Invoke(u.AssetId, u.BytesTransferred, u.BytesTotal, u.Completed);
     }
 
     public async Task<List<AssetDetails>> ListAssetsAsync()
@@ -335,5 +335,5 @@ public class AssetFileManager : MonoBehaviour
 
 ## Useful Links
 
-- [Meta VR Asset Files Documentation (Unity)](https://developers.meta.com/horizon/documentation/unity/ps-assets/)
+- [Meta VR Asset Files Documentation (Unity)](https://developers.meta.com/vr/documentation/unity/ps-assets/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)

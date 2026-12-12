@@ -29,7 +29,7 @@ IPC = `instructions / cpu-cycles`. Measures how efficiently the CPU executes ins
 | 0.5 - 1.0 | Moderate stalls | Some cache pressure |
 | < 0.5 | Severe stalls | Memory-bound, cache thrashing |
 
-ARM Cortex-A cores (Quest SoC) can theoretically retire 4-8 instructions per cycle. Real-world VR apps typically achieve 1.0-2.5 IPC.
+ARM Cortex-A cores (Meta VR device SoCs) can theoretically retire 4-8 instructions per cycle. Real-world VR apps typically achieve 1.0-2.5 IPC.
 
 ### Stall Ratio
 

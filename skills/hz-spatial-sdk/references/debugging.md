@@ -45,11 +45,11 @@ DMI is invaluable for verifying that:
 - Entities have the expected components attached
 - Component attribute values match expectations
 - Entities are being created and destroyed at the right times
-- Transform positions match what you see in the headset
+- Transform positions match what you see on the device
 
 ## OVR Metrics Tool
 
-The OVR Metrics Tool provides a real-time performance overlay displayed inside the headset, showing key metrics like frame rate, CPU/GPU utilization, and memory usage.
+The OVR Metrics Tool provides a real-time performance overlay displayed on the device, showing key metrics like frame rate, CPU/GPU utilization, and memory usage.
 
 ### Enabling OVR Metrics Tool
 
@@ -187,9 +187,15 @@ metavr app install app/build/outputs/apk/debug/app-debug.apk
 # Force-stop and relaunch
 metavr app stop com.example.myspatialapp
 metavr app launch com.example.myspatialapp
+```
 
-# Clear app data (reset to fresh state)
-metavr app clear com.example.myspatialapp
+### Reset App Data
+
+Clearing returns the app to a fresh state and deletes its data:
+wait for the user's approval, then run:
+
+```bash
+metavr app clear --yes com.example.myspatialapp
 ```
 
 ### Performance Analysis
@@ -206,7 +212,7 @@ metavr adb logcat --tag ThermalService --level W
 
 ### Panel Not Rendering
 
-**Symptoms**: the panel entity exists but nothing is visible in the headset.
+**Symptoms**: the panel entity exists but nothing is visible on the device.
 
 **Diagnostic steps**:
 
@@ -250,8 +256,13 @@ metavr adb logcat --tag ThermalService --level W
 
 1. Verify `VRFeature(this)` is returned by `registerFeatures()` and that the app
    has not opted into the simple controller input system.
-2. Ensure interactive entities have a `Collider` component (required for raycasting).
-3. Verify `InputListener` is attached to entities that need pointer events.
+2. Check `Mesh.hittable` for mesh ray hits. For touch-grabbing, check the grab
+   volume and its grabbable target separately; a grab collider does not make a
+   pointer-only entity respond.
+3. With ISDK, check that `IsdkSystem.registerInteractableObserver` targets the
+   interactable entity. If using a legacy `InputListener`, attach it to the
+   created `SceneObject` and reattach if that object is replaced. Keep the
+   handle and remove it outside input dispatch.
 4. Check ISDK logs for errors:
    ```bash
    metavr log | grep -i "isdk\|input\|pointer\|collider"
@@ -265,8 +276,11 @@ metavr adb logcat --tag ThermalService --level W
 **Diagnostic steps**:
 
 1. Verify `PhysicsFeature(spatial)` is returned by `registerFeatures()`.
-2. Check that physics entities have both `Collider` and `RigidBody` components.
-3. Ensure static objects (floors, walls) use `RigidBody(type = RigidBodyType.STATIC)`.
+2. Verify the entity's released physics component and collision configuration
+   against the physics sample for that SDK version. ISDK grab volumes do not
+   replace physics collision configuration.
+3. Configure static versus dynamic bodies using that physics API, not a generic
+   `Collider` / `RigidBody` checklist.
 4. Check for physics errors in the logs:
    ```bash
    metavr log | grep -i "physics\|collision\|rigidbody"

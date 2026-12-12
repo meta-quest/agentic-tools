@@ -45,7 +45,7 @@ relative paths, no tilde expansion.
    center for placement.
 3. **Report** the GameObject name, prefab path, size and position, then suggest next steps.
 
-Use the returned bounds with the **`unity-placement`** skill:
+Use the returned bounds with the **`hz-unity-placement`** skill:
 
 ```text
 Imported model "robot_character":

@@ -5,22 +5,40 @@
 On Horizon OS, 2D Android apps run inside **panels** -- floating rectangular windows positioned in 3D space. Panels are rendered as textures on flat surfaces that float in front of the user, either over passthrough (the real world) or within a virtual environment.
 
 Key characteristics:
-- Panels are **resizable** by the user (grab the edges to resize)
-- Panels can be **repositioned** in 3D space (grab the title bar to move)
+- Panels are **resizable** by the user (drag a corner to resize)
+- Panels can be **repositioned** in 3D space (grab an edge to move)
 - Multiple panels from different apps can be open simultaneously
-- Panels have a **title bar** with app name, minimize, and close controls
+- Horizon OS shows the panel's title and its close, minimize, and theater actions in a **Control Bar** that appears when the user hovers just below the bottom-center edge. The panel itself carries no chrome, so don't draw your own title bar or close button
 - The panel surface acts as the app's display -- standard Android rendering applies within it
 
 ## Default Panel Sizes and Resizing
 
-The current default panel size is 1024 x 640 dp. The supported minimum is 360 x 225 dp.
+Without a `<layout>` default, a panel opens at 1024 x 640 dp when the app declares a landscape orientation and at 400 x 640 dp otherwise. Users can resize panels from 320 to 1600 dp wide and 500 to 960 dp tall on Meta Quest and Meta VR Glasses.
 
 | Size | Width | Height | Guidance |
 |---|---|---|---|
-| Default | 1024dp | 640dp | Design the initial experience around this size |
-| Minimum | 360dp | 225dp | Keep core navigation and actions usable |
+| Default | 1024dp | 640dp | Declare this size, and make the main layout work at 800 x 500dp too |
+| Minimum | 320dp | 500dp | Keep core navigation and actions usable down to 320 dp |
+| Maximum | 1600dp | 960dp | Not configurable by developers. Cap the text measure and let margins grow rather than stretching a column |
 
-Users can resize panels freely. Your app must handle arbitrary dimensions within reason.
+Users can resize panels freely. Your app must handle arbitrary dimensions within reason. The minimum and maximum are resize limits, not recommended sizes.
+
+On Meta VR Glasses, design your main layout at 800 x 500dp and declare 1024 x 640dp, the largest recommended size.
+See https://developers.meta.com/vr/documentation/android-apps/features-overview#window-sizes.
+
+Set the launch size with the standard `<layout>` element. `android:minWidth` and `android:minHeight` can raise the resize floor, but values below 320 x 500 dp have no effect:
+
+```xml
+<activity android:name=".MainActivity" android:resizeableActivity="true">
+    <layout
+        android:defaultWidth="1024dp"
+        android:defaultHeight="640dp" />
+</activity>
+```
+
+Keep `android:resizeableActivity="true"`. With `false`, dragging a corner scales the panel like a zoom instead of giving the app a new size, so the layout never reflows.
+
+On Meta VR Glasses, the system scales the window for Look and Pinch target sizes and may resize it to fit the field of view, so widths from about 360 dp to 1280 dp must stay usable.
 
 ## Responsive Layout Strategies
 
@@ -92,20 +110,20 @@ override fun onConfigurationChanged(newConfig: Configuration) {
 }
 ```
 
-## Optional Multi-Panel Experiences
+## Optional Multiple Panels
 
-Keep the app on the Standard Android path unless it needs multiple app-owned
-panels. Before choosing an SDK for that capability, verify the current public
-multi-panel guidance. The Meta Spatial SDK is for immersive apps that need full
+Use the Meta VR Layout SDK (`hz-metavrx-layout-sdk`) to anchor and place extra
+windows relative to the main panel. To open another activity in its own panel
+without an SDK, start it with `FLAG_ACTIVITY_LAUNCH_ADJACENT`,
+`FLAG_ACTIVITY_NEW_TASK`, and `FLAG_ACTIVITY_MULTIPLE_TASK`. The Meta Spatial SDK is for immersive apps that need full
 scene control, and opting into it adds lifecycle and rendering complexity that
 basic 2D ports do not need.
 
 ## Panel Appearance in Passthrough
 
-Panel surfaces remain opaque when they appear over passthrough or a virtual
-environment. Design considerations:
+Panels appear over passthrough or a virtual environment. Design considerations:
 
-- **Backgrounds**: App panel backgrounds are opaque. Use a deliberate solid surface color.
+- **Backgrounds**: Use a deliberate solid surface color. Avoid pure black (`#000000`) and pure white (`#FFFFFF`).
 - **Contrast**: UI must be readable against varying real-world backgrounds. Use solid background colors for content areas.
 - **Dark mode**: Strongly recommended. Dark panels are less visually intrusive in passthrough and reduce eye strain.
 - **Panel edges**: The system renders a subtle border around the panel. Do not draw your own outer border.
@@ -124,7 +142,7 @@ fun MyAppTheme(content: @Composable () -> Unit) {
 
 ## UI Scaling and Density
 
-Meta VR panels report a display density, typically around 2.0 (similar to an xxhdpi Android device). Standard Android density-independent pixels (dp) work correctly:
+Meta VR panels report a display density that changes with the device and the user's Display size setting, so never hard-code it. Standard Android density-independent pixels (dp) work correctly:
 
 - **Body text**: 14-16sp
 - **Headers**: 20-24sp
@@ -167,18 +185,18 @@ override fun onWindowFocusChanged(hasFocus: Boolean) {
         // Panel gained focus -- resume animations, updates
         resumeContent()
     } else {
-        // Panel lost focus -- pause non-essential work only (see VRC requirements below)
+        // Panel lost focus -- pause non-essential work only (see Focus Loss below)
         pauseNonEssentialWork()
     }
 }
 ```
 
-### VRC Requirements for Focus Loss
+### Focus Loss
 
-Horizon OS keeps unfocused panels **visible** in the scene. This has specific implications for store certification:
+Horizon OS keeps unfocused panels **visible** in the scene, so:
 
 - **Rendering must continue uninterrupted when focus is lost.** Do not stop drawing or blank the panel when `hasFocus` is `false`. The panel remains visible to the user and must stay live.
-- **Do not block input anywhere in your app.** The OS already routes input exclusively to the focused panel — your app does not need to suppress or ignore input on focus loss. Doing so anywhere in your app will cause VRC rejection.
+- **Do not block input anywhere in your app.** The OS already routes pointer input to the panel the user points at, and keyboard input to the focused panel — your app does not need to suppress or ignore input on focus loss.
 
 **Appropriate work to pause when focus is lost:**
 - Background polling or periodic network requests
@@ -198,4 +216,4 @@ Avoid these common mistakes when porting to panels:
 2. **Assumed screen size**: Do not assume a specific phone or tablet screen size. Panels can be any size.
 3. **Full-screen overlays**: Modal dialogs and bottom sheets work, but full-screen overlays may look odd in a panel. Prefer inline content or standard `Dialog` components.
 4. **Navigation drawers**: Side drawers work but can feel cramped in narrow panels. Consider a `NavigationRail` for medium/wide panels.
-5. **Landscape-only lock**: Do not lock to landscape. Let the panel be resized freely and adapt your layout.
+5. **Orientation lock**: Do not lock to landscape or portrait; a portrait-locked app opens in a narrow 400 x 640 dp panel. Let the panel be resized freely and adapt your layout.

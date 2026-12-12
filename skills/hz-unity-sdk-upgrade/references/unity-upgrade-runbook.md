@@ -56,10 +56,10 @@ applies; do not assume that every upgrade requires all of them.
 
 | Axis | Search with `metavr docs search --category UNITY --format json` | Starting documentation | Cross-check |
 |---|---|---|---|
-| Unity editor and Unity 6 | `Meta XR Unity SDK <target> supported Unity version Unity 6` and `Unity 6 upgrade Meta Quest <source editor>` | [Project setup](https://developers.meta.com/horizon/documentation/unity/unity-project-setup/) and [XR Plugin Management for Meta Quest](https://developers.meta.com/horizon/documentation/unity/unity-xr-plugin/) | Compare `ProjectVersion.txt`, every target package's Unity constraint, render-pipeline version, scripting/API changes, Input System settings, and Android build tooling. When the target requires a newer editor, treat the Unity upgrade as its own migration and consult Unity's official upgrade guide for the exact editor jump. |
-| Oculus XR Plugin to Unity OpenXR Plugin | `Oculus XR Plugin Unity OpenXR Plugin migration Meta Quest <target>` and `<affected feature> Unity OpenXR Meta Quest Support` | [XR Plugin Management for Meta Quest](https://developers.meta.com/horizon/documentation/unity/unity-xr-plugin/) | Distinguish the XR provider from the native OVRPlugin library included with Meta XR Core SDK. Configure OpenXR, Meta Quest features, and interaction profiles before disabling the old provider; verify Android and Standalone separately. |
-| Interaction SDK OpenXR hands | `Interaction SDK OpenXR hand skeleton upgrade <target>`, `Interaction SDK Unity XR Hands migration`, and any affected joint/type name | [OpenXR Hand Skeleton in Interaction SDK](https://developers.meta.com/horizon/documentation/unity/unity-isdk-openxr-hand/), [upgrade dialog](https://developers.meta.com/horizon/documentation/unity/unity-isdk-openxr-upgrade-dialog/), [custom components](https://developers.meta.com/horizon/documentation/unity/unity-isdk-openxr-custom-components/), and [Interaction SDK with Unity XR](https://developers.meta.com/horizon/documentation/unity/unity-isdk-getting-started-unityxr/) | Check hand joint identifiers and coordinate spaces, hand models and bind poses, serialized prefab links, custom components, data sources, and required OpenXR features. |
-| Scene API to MRUK | `OVRSceneManager MRUK migration <target>` and each affected Scene API symbol | [Migrating from OVRSceneManager to MRUK](https://developers.meta.com/horizon/documentation/unity/unity-scene-migrate-mruk) and the [MRUK migration best practices](mruk-migration.md) | Migrate loaders and every consumer together; verify serialized mappings, runtime settings, permissions, and any global-mesh path. |
+| Unity editor and Unity 6 | `Meta XR Unity SDK <target> supported Unity version Unity 6` and `Unity 6 upgrade Meta Quest <source editor>` | [Project setup](https://developers.meta.com/vr/documentation/unity/unity-project-setup/) and [XR Plugin Management for Meta Quest](https://developers.meta.com/vr/documentation/unity/unity-xr-plugin/) | Compare `ProjectVersion.txt`, every target package's Unity constraint, render-pipeline version, scripting/API changes, Input System settings, and Android build tooling. When the target requires a newer editor, treat the Unity upgrade as its own migration and consult Unity's official upgrade guide for the exact editor jump. |
+| Oculus XR Plugin to Unity OpenXR Plugin | `Oculus XR Plugin Unity OpenXR Plugin migration Meta Quest <target>` and `<affected feature> Unity OpenXR Meta Quest Support` | [XR Plugin Management for Meta Quest](https://developers.meta.com/vr/documentation/unity/unity-xr-plugin/) | Distinguish the XR provider from the native OVRPlugin library included with Meta XR Core SDK. Configure OpenXR, Meta Quest features, and interaction profiles before disabling the old provider; verify Android and Standalone separately. |
+| Interaction SDK OpenXR hands | `Interaction SDK OpenXR hand skeleton upgrade <target>`, `Interaction SDK Unity XR Hands migration`, and any affected joint/type name | [OpenXR Hand Skeleton in Interaction SDK](https://developers.meta.com/vr/documentation/unity/unity-isdk-openxr-hand/), [upgrade dialog](https://developers.meta.com/vr/documentation/unity/unity-isdk-openxr-upgrade-dialog/), [custom components](https://developers.meta.com/vr/documentation/unity/unity-isdk-openxr-custom-components/), and [Interaction SDK with Unity XR](https://developers.meta.com/vr/documentation/unity/unity-isdk-getting-started-unityxr/) | Check hand joint identifiers and coordinate spaces, hand models and bind poses, serialized prefab links, custom components, data sources, and required OpenXR features. |
+| Scene API to MRUK | `OVRSceneManager MRUK migration <target>` and each affected Scene API symbol | [Migrating from OVRSceneManager to MRUK](https://developers.meta.com/vr/documentation/unity/unity-scene-migrate-mruk) and the [MRUK migration best practices](mruk-migration.md) | Migrate loaders and every consumer together; verify serialized mappings, runtime settings, permissions, and any global-mesh path. |
 
 ## 3. Plan package topology
 
@@ -104,7 +104,7 @@ Run the layers that the environment supports and record each as passed, failed, 
 2. Unity batchmode import and compile
 3. edit-mode and play-mode tests
 4. Android player build
-5. install and launch on a supported headset
+5. install and launch on a supported device
 6. subsystem behavior, including permissions and lifecycle transitions
 
 Device validation is required for device-only behavior. Horizon Link or editor success does not prove Android permissions, scene capture, input mode changes, or activity integration.
@@ -152,7 +152,7 @@ When Unity or the XR provider also changes, inspect these compile-invisible risk
 - scene/spatial-data permission declaration and runtime grant
 - OpenXR feature groups and interaction profiles for controllers and hands
 
-For on-device validation, use a staged loop: build, install, grant required permissions, clear logs, launch with headset focus, capture Unity and crash logs, diagnose one layer, fix, and repeat. Check the headset model and distinguish missing room data from a successfully loaded room with no global mesh.
+For on-device validation, use a staged loop: build, install, grant required permissions, clear logs, launch with the app focused on the device, capture Unity and crash logs, diagnose one layer, fix, and repeat. Check the device model and distinguish missing room data from a successfully loaded room with no global mesh.
 
 ## Completion criteria
 

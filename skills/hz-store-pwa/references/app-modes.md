@@ -45,7 +45,7 @@ only for genuinely emergent dynamics.
 
 - `src/index.ts` — `World.create` entry point.
 - `src/*.ts` — one system + its components per file.
-- `ui/*.uikitml` — compiled to `public/ui/*.json` at build.
+- `public/ui/*.uikitml` — source copied unchanged to the build and parsed at runtime.
 - `public/` — copied verbatim to `dist/`, including dotfolders like `.well-known`.
 
 ### Don't reinvent IWSDK app code
@@ -80,7 +80,7 @@ if ("getDigitalGoodsService" in window && nav.xr?.isSessionSupported) {
 ```
 
 `getDigitalGoodsService` is device-only — it is absent in a desktop browser or
-emulator — so this path can only be validated on the headset.
+emulator — so this path can only be validated on the device.
 
 ## 2D windowed app
 

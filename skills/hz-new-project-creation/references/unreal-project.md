@@ -23,7 +23,7 @@ This guide walks through creating a new Unreal Engine project configured for Met
 
 Meta maintains a custom fork of Unreal Engine with tighter Meta VR integration:
 
-1. Clone Meta's fork from the [Meta VR developer documentation](https://developers.meta.com/horizon/documentation/unreal/unreal-building-ue4-from-source).
+1. Clone Meta's fork from the [Meta VR developer documentation](https://developers.meta.com/vr/documentation/unreal/unreal-building-ue4-from-source).
 2. Build the engine from source following Meta's instructions.
 3. The Meta XR Plugin is pre-integrated in this fork.
 
@@ -81,7 +81,7 @@ Mobile Shading Path:    Forward Shading (recommended for VR)
 
 ### Forward Shading vs Deferred
 
-- **Forward Shading**: Recommended for VR. Supports MSAA, which is critical for reducing aliasing in VR headsets. Better GPU performance on mobile.
+- **Forward Shading**: Recommended for VR. Supports MSAA, which is critical for reducing aliasing in VR. Better GPU performance on mobile.
 - **Deferred Shading**: More advanced lighting features but no MSAA support. Use only if your project requires many dynamic lights.
 
 ### Instanced Stereo Rendering
@@ -117,7 +117,7 @@ Edit > Project Settings > Plugins > Meta XR
 Supported Devices:      Quest 2, Quest 3, Quest 3S, Quest Pro, Meta VR Glasses
 Hand Tracking:          Enabled (if needed)
 Body Tracking:          Disabled (enable as needed)
-Eye Tracking:           Disabled (enable as needed)
+Eye Tracking:           Read-only here; apply the Project Setup Tool rule for a level with an eye-tracking component
 Passthrough:            Disabled (enable for MR)
 ```
 
@@ -247,11 +247,12 @@ metavr log --tag yourcompany
 
 ## Step 8: Testing with Meta XR Simulator
 
-The Meta XR Simulator allows testing VR interactions on desktop without a headset:
+Use the Windows Unreal editor integration to test without a headset:
 
-1. Install the **Meta XR Simulator** from the [Meta developer downloads page](https://developers.meta.com/horizon/downloads/package/meta-xr-simulator).
-2. Launch it alongside your Unreal project running in PIE (Play In Editor).
-3. Use keyboard and mouse to simulate head movement, controller input, and hand gestures.
+1. Install the **Meta XR Simulator** from the [Meta developer downloads page](https://developers.meta.com/vr/downloads/package/meta-xr-simulator).
+2. In **Project Settings** > **Plugins** > **Meta XR**, set **XR API** to **Epic Native OpenXR**.
+3. Open **Meta XR Runtime** in the main toolbar and select **Meta XR Simulator**. If the dropdown is named **Meta XR Simulator**, enable its toggle instead. Accept the editor restart in its dialog if prompted.
+4. Start **VR Preview**. For setup and troubleshooting details, see `hz-xr-simulator-install-and-configure`.
 
 This is valuable for rapid iteration before deploying to device.
 
@@ -261,13 +262,13 @@ This is valuable for rapid iteration before deploying to device.
 
 | Refresh Rate | When to Use |
 |-------------|-------------|
-| 72 Hz (13.9 ms) | Default, safest target for all Quest devices |
-| 90 Hz (11.1 ms) | Good balance for Quest 3, enable in Meta XR settings |
+| 72 Hz (13.9 ms) | Minimum for interactive apps on all Meta VR devices |
+| 90 Hz (11.1 ms) | Good balance for Quest 3 and required for Meta VR Glasses; enable in Meta XR settings |
 | 120 Hz (8.3 ms) | Experimental, only for very lightweight scenes on Quest 3 |
 
 ### Optimization Checklist
 
-- **Draw calls**: Keep below 100-150 on Quest. Use mesh merging and instancing.
+- **Draw calls**: Keep below 100-150 on Meta VR devices. Use mesh merging and instancing.
 - **Triangle count**: Target under 100K-200K visible triangles per frame.
 - **Materials**: Minimize material complexity. Avoid translucency when possible.
 - **Shadows**: Use baked lighting where possible. Limit dynamic shadow-casting lights to 1-2.
@@ -278,7 +279,7 @@ This is valuable for rapid iteration before deploying to device.
 
 - Enable **Fixed Foveated Rendering** in Meta XR Plugin settings.
 - Use **Forward Shading** for MSAA support and lower GPU overhead.
-- Disable **Lumen** and **Nanite** -- these are not supported on Quest.
+- Disable **Lumen** and **Nanite** -- these are not supported on Meta VR devices.
 - Use **Mobile** material quality level for all materials.
 
 ## Next Steps
@@ -286,4 +287,4 @@ This is valuable for rapid iteration before deploying to device.
 - Set up **interaction** using Meta XR Interaction SDK Blueprints or custom components.
 - Configure **spatial audio** with Unreal's built-in audio engine or Meta XR Audio SDK.
 - Implement **passthrough** for mixed reality experiences.
-- Set up **multiplayer** using Unreal's networking system with Meta Platform SDK for matchmaking.
+- Set up **multiplayer** using Unreal's networking system and select a supported matchmaking backend separately. See the [third-party multiplayer integration guide](https://developers.meta.com/horizon/documentation/unreal/ps-mp-sharedspaces/); do not start a new project from the deprecated Platform matchmaking guide.

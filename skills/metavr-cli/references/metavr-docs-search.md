@@ -54,6 +54,10 @@ with `metavr docs fetch` to read the full content.
 For agent workflows, do not rely on snippets alone when the answer needs exact
 steps, code, policy wording, or recency-sensitive behavior.
 
+On `429 Too Many Requests`, do not re-issue the search. Answer from pages
+already fetched in this task, or tell the user docs search is rate-limited
+and the answer is unverified.
+
 ### Example
 
 ```bash
@@ -61,11 +65,11 @@ $ metavr docs search "scene understanding"
 
 Results:
 1. Scene Understanding Overview
-   https://developers.meta.com/horizon/documentation/unity/unity-scene-overview
+   https://developers.meta.com/vr/documentation/unity/unity-scene-overview
 2. Scene API Reference
-   https://developers.meta.com/horizon/documentation/native/android/mobile-scene-api-ref
+   https://developers.meta.com/vr/documentation/native/android/mobile-scene-api-ref
 3. Spatial Anchors Overview
-   https://developers.meta.com/horizon/documentation/unreal/unreal-spatial-anchors
+   https://developers.meta.com/vr/documentation/unreal/unreal-spatial-anchors
 ```
 
 ## metavr docs fetch
@@ -126,7 +130,7 @@ spatial anchors, scene understanding, interaction SDK, and performance optimizat
 Guides and API references for building Meta VR apps with Unreal Engine.
 
 ```bash
-metavr docs search "Unreal Engine Quest setup"
+metavr docs search "Unreal Engine setup for Horizon OS"
 metavr docs search "Unreal hand tracking"
 metavr docs search "Unreal passthrough layer"
 ```
@@ -151,7 +155,7 @@ object-based interactions.
 Documentation for building Meta VR apps as standard Android applications.
 
 ```bash
-metavr docs search "Android Quest development"
+metavr docs search "Android development for Horizon OS"
 metavr docs search "Android VR activity"
 ```
 
@@ -164,8 +168,8 @@ Low-level native development documentation using OpenXR and the Meta OpenXR SDK.
 
 ```bash
 metavr docs search "OpenXR native development"
-metavr docs search "native rendering Quest"
-metavr docs search "Vulkan Quest"
+metavr docs search "native rendering Horizon OS"
+metavr docs search "Vulkan Horizon OS"
 ```
 
 Topics include: OpenXR extensions, Vulkan rendering, native input, native spatial
@@ -176,7 +180,7 @@ anchors, and performance APIs.
 Documentation for building VR experiences that run in the Meta Quest Browser.
 
 ```bash
-metavr docs search "WebXR Quest"
+metavr docs search "WebXR Horizon OS"
 metavr docs search "web VR development"
 ```
 
@@ -282,7 +286,7 @@ Before starting a new feature, search for relevant guides:
 
 ```bash
 # Research available approaches
-metavr docs search "multiplayer Quest"
+metavr docs search "multiplayer Horizon OS"
 metavr docs fetch <url_from_results>
 ```
 
@@ -301,7 +305,7 @@ Search for platform-specific setup and configuration guides:
 ```bash
 metavr docs search "Unity project settings Quest 3"
 metavr docs search "Unreal Android signing"
-metavr docs search "Gradle configuration Quest"
+metavr docs search "Gradle configuration Horizon OS"
 ```
 
 ### Staying Up to Date

@@ -33,8 +33,8 @@ using Oculus.Interaction.OVR.Editor.QuickActions;
 OVRQuickActionsAPI.AddOVRInteractionRig();
 ```
 
-Official page: [OVR Interaction Rig Quick Action](https://developers.meta.com/horizon/documentation/unity/unity-isdk-ovr-interaction-rig-quick-action)
-· walkthrough: [Create the Comprehensive Interaction Rig](https://developers.meta.com/horizon/documentation/unity/unity-isdk-add-comprehensive-interaction-rig)
+Official page: [OVR Interaction Rig Quick Action](https://developers.meta.com/vr/documentation/unity/unity-isdk-ovr-interaction-rig-quick-action)
+· walkthrough: [Create the Comprehensive Interaction Rig](https://developers.meta.com/vr/documentation/unity/unity-isdk-add-comprehensive-interaction-rig)
 
 ## The wizard has settings the API doesn't expose
 
@@ -44,7 +44,7 @@ the API doesn't take, use the menu item instead, or adjust the rig after creatin
 which you did.
 
 **Smooth Locomotion is on by default and the API gives you no way to opt out at creation time.**
-Per [Comprehensive Interaction Rig](https://developers.meta.com/horizon/documentation/unity/unity-isdk-cameraless-rig):
+Per [Comprehensive Interaction Rig](https://developers.meta.com/vr/documentation/unity/unity-isdk-cameraless-rig):
 
 > "Smooth Locomotion (sliding movement via thumbstick) is enabled by default in the
 > Comprehensive Interaction Rig. If your app does not require smooth locomotion, you can disable

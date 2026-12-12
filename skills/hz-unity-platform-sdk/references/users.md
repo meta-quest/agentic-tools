@@ -1,7 +1,7 @@
 # Users API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-presence/#user-and-friends
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-presence/#user-and-friends
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -18,7 +18,7 @@
 
 ## Prerequisites
 
-1. **Complete Data Use Checkup (DUC)** for the user data your app reads. A missing grant fails in two ways, neither obvious. Without `user_id`/`user_profile`, calls **succeed and return wrong data**: IDs come back as the string `"0"` and profile fields are omitted, so a `"0"` user ID means a missing grant, not a bug. Grants that do deny server-side reach the SDK as a generic provider error, indistinguishable from a transport failure -- there is no permission-specific status code to match on. Eligibility rules are app-level and identical for Unity apps. Which grants gate what, provisional access during development, and what changes when you submit: [Complete data use checkup](https://developers.meta.com/horizon/resources/publish-data-use/).
+1. **Complete Data Use Checkup (DUC)** for the user data your app reads. A missing grant fails in two ways, neither obvious. Without `user_id`/`user_profile`, returned users **carry wrong data** rather than an error: IDs come back as the string `"0"` and profile fields are omitted, so a `"0"` user ID means a missing grant, not a bug. The exceptions are `Users.Get`, `Users.GetOrgScopedID` and `Users.GetSdkAccounts`, which fail without `user_id`; `Users.GetLoggedInUser` returns `"0"` or, on some devices, fails. A grant that denies fails the call, and the error code varies by call and OS version. Request approvals on the app's Data Use Checkup page at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`; requirements and review: [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/).
 
 > **Important**: User IDs are **app-scoped**. The same physical user has a different `User.ID` in different apps. To identify a user across apps within the same org, use `Users.GetOrgScopedID(userID)`.
 
@@ -140,9 +140,10 @@ If your org publishes multiple apps and you want to recognize the same user acro
 ```csharp
 public async Task<string> GetOrgScopedId(ulong appScopedUserId)
 {
+    if (!Core.IsInitialized()) return null;
     var msg = await Users.GetOrgScopedID(appScopedUserId);
-    if (msg.IsError) return null;
-    return msg.Data.ID;
+    if (msg.IsError || msg.Data == null) return null;
+    return msg.Data.ID.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 ```
 
@@ -172,19 +173,17 @@ var blockedMsg = await Users.GetBlockedUsers();
 | `Users.GetUserProof()` | `Request<UserProof>` | One-time nonce for backend identity verification |
 | `Users.GetOrgScopedID(userId)` | `Request<OrgScopedID>` | Cross-app ID within same org |
 | `Users.GetSdkAccounts()` | `Request<SdkAccountList>` | All accounts (Oculus + linked x-users) |
-| `Users.GetLinkedAccounts(options)` | `Request<LinkedAccountList>` | Linked external service accounts |
 | `Users.GetBlockedUsers()` | `Request<BlockedUserList>` | Users blocked by the signed-in user |
 | `Users.LaunchBlockFlow(userId)` | `Request<LaunchBlockFlowResult>` | System UI for blocking a user |
 | `Users.LaunchUnblockFlow(userId)` | `Request<LaunchUnblockFlowResult>` | System UI for unblocking |
 | `Users.LaunchFriendRequestFlow(userId)` | `Request<LaunchFriendRequestFlowResult>` | System UI for sending follow request |
-| `Users.GetLoggedInUserManagedInfo()` | `Request<User>` | MMA-only managed-account info |
 | `Users.GetNextUserListPage(list)` | `Request<UserList>` | Paginate friends/users list |
 
 ### Models
 
 | Type | Key Fields |
 |------|------------|
-| `User` | `ID`, `OculusID`, `DisplayName`, `ImageURL`, `SmallImageUrl`, `Presence`, `PresenceStatus`, `PresenceDestinationApiName`, `PresenceLobbySessionId`, `PresenceMatchSessionId`, `ManagedInfoOptional` |
+| `User` | `ID`, `OculusID`, `DisplayName`, `ImageURL`, `SmallImageUrl`, `Presence`, `PresenceStatus`, `PresenceDestinationApiName`, `PresenceLobbySessionId`, `PresenceMatchSessionId`, `ManagedInfoOptional` (deprecated `ManagedInfo` type) |
 | `UserProof` | `Value` (the nonce) |
 | `OrgScopedID` | `ID` |
 
@@ -202,10 +201,10 @@ var blockedMsg = await Users.GetBlockedUsers();
 | Calling `GetLoggedInUser` and expecting presence data | Use `Users.Get(loggedInUser.ID)` after `GetLoggedInUser` to get presence fields. |
 | Persisting access tokens to disk | Treat tokens as session credentials. Fetch fresh each time you need to call REST. |
 | Re-using a `UserProof` nonce | Nonces are single-use. Each backend verification needs a fresh `GetUserProof` call. |
-| Skipping DUC | Most user reads then *succeed* with a zeroed ID and absent profile fields rather than erroring; friends and blocked users are the ones that actually fail. Grant every feature you read. |
+| Skipping DUC | Most user reads then *succeed* with a zeroed ID and absent profile fields rather than erroring; some calls fail instead. Request approval for every feature you read. |
 | Treating one-way followers as friends | `GetLoggedInUserFriends` returns bidirectional followers only. |
 | Parsing `Presence` strings | `Presence` is locale-dependent and may change at any time. Display as-is. |
-| Forgetting nullability of `DisplayName`, `ManagedInfoOptional` | Both are nullable. Fall back to `OculusID` for display name. |
+| Forgetting nullability of `DisplayName` | It is nullable. Fall back to `OculusID`. |
 | Calling Users methods before init | Always check `Core.IsInitialized()`. |
 
 ## Examples
@@ -306,5 +305,4 @@ public async Task<bool> AuthenticateWithBackend(string backendUrl)
 - **Display the `Presence` string verbatim** -- do not parse it, as it is locale-dependent.
 - **Use the system Block/Unblock/FriendRequest flows** -- never silently mutate relationships.
 - **Treat access tokens and user proofs as ephemeral credentials**: Never log them.
-- **Sample tester**: `samples/unity/Baremetal/Assets/SamplesInternal/users/UsersTester.cs`
-- [Data Use Checkup (DUC)](https://developers.meta.com/horizon/resources/publish-data-use/)
+- [Data Use Checkup (DUC)](https://developers.meta.com/vr/resources/publish-data-use/)

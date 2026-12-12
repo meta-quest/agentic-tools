@@ -99,7 +99,8 @@ Entity.create(
 )
 ```
 
-Panels can also be placed in the Spatial Editor by adding panel entities to a `.glxf` scene file.
+Add panel entities to a `.metaspatial` project in Meta Spatial Editor, then
+export a `.glxf` scene for the app to load at runtime.
 
 ### Panel Communication
 
@@ -194,17 +195,35 @@ fixed world-facing direction.
 Play animations embedded in glTF models:
 
 ```kotlin
-// Play an animation by name
-val animatable = entity.getComponent<Animatable>()
-animatable.play("walk", loop = true)
-entity.setComponent(animatable)
+// Loop a named animation.
+entity.setComponent(
+  Animated(
+    startTime = System.currentTimeMillis(),
+    animationName = "walk",
+    playbackState = PlaybackState.PLAYING,
+    playbackType = PlaybackType.LOOP,
+  )
+)
 
-// Play an animation once
-animatable.play("jump", loop = false)
+// Play once, then hold the final keyframe.
+entity.setComponent(
+  Animated(
+    startTime = System.currentTimeMillis(),
+    animationName = "jump",
+    playbackType = PlaybackType.CLAMP,
+  )
+)
 
-// Stop all animations
-animatable.stop()
+// Pause at a chosen 1.25-second position in the animation track.
+val animated = entity.getComponent<Animated>()
+animated.playbackState = PlaybackState.PAUSED
+animated.pausedTime = 1.25f
+entity.setComponent(animated)
 ```
+
+`Animated.startTime` is milliseconds since epoch; `pausedTime` is seconds within
+the track. Use the model's actual `animationName` or track index. There is no
+`Animatable.play` / stop-all component API in this flow.
 
 For custom animations, create a system that modifies `Transform` components each frame:
 
@@ -234,19 +253,37 @@ class BobSystem : SystemBase() {
 
 ### Custom Shaders
 
-The Spatial SDK supports custom GLSL shaders for specialized rendering effects:
+Custom shaders are experimental. Configure the Gradle plugin's
+`spatial.shaders.sources` to compile a `.vert` / `.frag` pair before deployment.
+Use the shader path relative to the configured source directory, without the
+extension. For `hologram.vert` and `hologram.frag` directly under `src/shaders`
+when that is the configured source directory, use `"hologram"`. In the owning
+activity, register a procedural mesh creator before creating the entity:
 
 ```kotlin
-// Apply a custom material to an entity
-val material = CustomMaterial(
-  shaderUri = Uri.parse("apk:///shaders/hologram.glsl"),
-  parameters = mapOf(
-    "color" to Vector4(0f, 1f, 0.8f, 0.5f),
-    "scanLineSpeed" to 2.0f
+val meshUri = "mesh://myapp/hologram"
+registerMeshCreator(meshUri) { _ ->
+  val material = SceneMaterial.custom(
+    "hologram",
+    arrayOf(SceneMaterialAttribute("color", SceneMaterialDataType.Vector4)),
   )
+  material.setAttribute("color", Vector4(0f, 1f, 0.8f, 0.5f))
+  SceneMesh.sphere(0.25f, material)
+}
+val entity = Entity.create(
+  Mesh(Uri.parse(meshUri)),
+  Transform(Pose(Vector3(0f, 1.3f, 2f))),
 )
-entity.setComponent(material)
 ```
+
+Declare `Vector4` attributes in a single `std140` block at set 3, binding 0,
+in their relative declaration order. `Texture2D` attributes use set 3, bindings
+1 and up, in their own declaration order.
+
+`SceneMaterial` is runtime render state, not an ECS component.
+`Mesh.defaultShaderOverride` and the procedural mesh's `Material.shader` take
+shader names only; they do not carry this material or its attribute values.
+Arbitrary scalar uniforms are not supported material attributes.
 
 Custom shaders must conform to the Spatial SDK shader interface, which provides standard uniforms for view and projection matrices, lighting data, and time.
 
@@ -285,25 +322,26 @@ override fun onSceneReady() {
 }
 ```
 
-### Transitioning Between Modes
+### Passthrough within an immersive scene
 
-Apps can transition between panel-only mode (standard 2D app feel) and immersive mode (full 3D spatial experience):
+Passthrough changes the background of an already immersive scene; it does not
+enter or leave an immersive activity:
 
 ```kotlin
-// Switch to immersive mode
-fun enterImmersiveMode(scene: Scene) {
+fun showPassthrough(scene: Scene, skyboxEntity: Entity) {
   scene.enablePassthrough(true)
-  // Spawn 3D content around the user
-  loadImmersiveScene()
+  skyboxEntity.setComponent(Visible(false))
 }
 
-// Return to panel-only mode
-fun exitImmersiveMode(scene: Scene) {
+fun showVirtualBackground(scene: Scene, skyboxEntity: Entity) {
   scene.enablePassthrough(false)
-  // Remove 3D content, keep panels
-  clearImmersiveContent()
+  skyboxEntity.setComponent(Visible(true))
 }
 ```
+
+Removing 3D content can make an immersive experience look panel-like, but does not
+turn its activity into a standard Android panel activity. Use an actual Android
+activity transition for a separate 2D/immersive hybrid entry point.
 
 ### Design Tips for Hybrid Experiences
 

@@ -1,7 +1,7 @@
 ---
 name: hz-unity-fbx-import
 license: Apache-2.0
-description: Ensures complete FBX URLs or absolute paths are used when importing external 3D models into Unity projects targeting Meta VR and Horizon OS. Use when adding FBX files, 3D models, or external assets.
+description: Imports external FBX models into Unity projects for Meta VR and Horizon OS using complete URLs or absolute paths. Use when adding FBX files, 3D models, or other external assets.
 ---
 
 # Unity FBX Import with Full URLs
@@ -98,12 +98,12 @@ For a `.zip`, extract it first and locate the `.fbx` inside; import that.
 unity status --format json          # look for state "ready"
 
 # Validate first — reports what would be imported, writes nothing
-unity command import_asset --source "C:/Users/name/Downloads/office_chair.fbx" \
-  --path "Assets/Models/office_chair.fbx" --dry_run true --format json
+unity --format json command import_asset --source "C:/Users/name/Downloads/office_chair.fbx" \
+  --path "Assets/Models/office_chair.fbx" --dry_run true
 
 # Then import for real
-unity command import_asset --source "C:/Users/name/Downloads/office_chair.fbx" \
-  --path "Assets/Models/office_chair.fbx" --format json
+unity --format json command import_asset --source "C:/Users/name/Downloads/office_chair.fbx" \
+  --path "Assets/Models/office_chair.fbx"
 ```
 
 - `--source` is an **absolute filesystem path** to the external file.
@@ -120,8 +120,8 @@ Connecting, `--project-path`, and Safe Mode recovery are in the **`unity-cli`** 
 H" tool, normalizing size is a separate step:
 
 ```bash
-unity command set_import_settings --asset "Assets/Models/office_chair.fbx" \
-  --settings '{"globalScale": 0.46, "useFileScale": false}' --format json
+unity --format json command set_import_settings --asset "Assets/Models/office_chair.fbx" \
+  --settings '{"globalScale": 0.46, "useFileScale": false}'
 ```
 
 Compute `globalScale` as `targetHeight / currentHeight`. For a humanoid rig also set
@@ -131,19 +131,19 @@ causes skewing, and for the `ModelImporter` fields involved.
 ### Step 6: Instantiate, then get real bounds
 
 ```bash
-unity command instantiate_prefab --prefab "Assets/Models/office_chair.fbx" --name office_chair --format json
-unity command save_scene --format json
+unity --format json command instantiate_prefab --prefab "Assets/Models/office_chair.fbx" --name office_chair
+unity --format json command save_scene
 ```
 
 Then read the actual bounds — **never assume the model's size**. `bounds` is a computed property, so
 `get_component_properties` will not give it to you (a `MeshRenderer` read returns `m_Materials`,
 `m_CastShadows` and friends, no bounds). An imported FBX also puts its renderers on **children** of
-the instantiated root, so use `GetBounds.cs` from the **`unity-placement`** skill, which unions the
+the instantiated root, so use `GetBounds.cs` from the **`hz-unity-placement`** skill, which unions the
 child renderers' bounds:
 
 ```bash
-unity command run_script --file AgentScripts/GetBounds.cs --entry GetBounds.Run \
-  --args '[["office_chair"]]' --format json
+unity --format json command run_script --file AgentScripts/GetBounds.cs --entry GetBounds.Run \
+  --args '[["office_chair"]]'
 ```
 
 Report the size and center to the user, and use them for any subsequent positioning.
@@ -205,8 +205,8 @@ What is the full path?"
 7. **Use `--dry_run true` first** for any user-supplied source
 8. **Verify the download** is non-empty before importing
 9. **Measure bounds after instantiation** - never guess model size
-10. **Coordinate with unity-placement** - use measured bounds for positioning
-11. **Spot-check on device** - after a clean import, deploy and pull `metavr capture screenshot` to confirm the model looks right in-headset, not just in the Editor
+10. **Coordinate with hz-unity-placement** - use measured bounds for positioning
+11. **Spot-check on device** - after a clean import, deploy and pull `metavr capture screenshot` to confirm the model looks right on the device, not just in the Editor
 
 ## Error prevention checklist
 
@@ -247,7 +247,7 @@ that enables it, and a manual `Unity_RunCommand` reimplementation.
 
 ## Integration with other skills
 
-- **unity-placement**: use the measured bounds for positioning after import.
+- **hz-unity-placement**: use the measured bounds for positioning after import.
 - **hz-unity-meta-movement-sdk-retargeting**: import scale and Humanoid rig type for character models.
 - **unity-cli**: connecting to an Editor, `--project-path`, Safe Mode recovery.
 

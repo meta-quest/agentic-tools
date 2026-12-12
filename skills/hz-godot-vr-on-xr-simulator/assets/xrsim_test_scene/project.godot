@@ -1,0 +1,43 @@
+; Copyright (c) Meta Platforms, Inc. and affiliates.
+;
+; Licensed under the Apache License, Version 2.0 (the "License");
+; you may not use this file except in compliance with the License.
+; You may obtain a copy of the License at
+;
+;     http://www.apache.org/licenses/LICENSE-2.0
+;
+; Unless required by applicable law or agreed to in writing, software
+; distributed under the License is distributed on an "AS IS" BASIS,
+; WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+; See the License for the specific language governing permissions and
+; limitations under the License.
+; Godot 4 project settings. XRSim on Linux needs Vulkan: Mobile renderer, no GL fallback.
+
+config_version=5
+
+[application]
+
+config/name="XRSimTestScene"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/vsync/vsync_mode=0
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+rendering_device/driver.linuxbsd="vulkan"
+rendering_device/fallback_to_opengl3=false
+anti_aliasing/quality/msaa_3d=0
+
+[xr]
+
+openxr/enabled=true
+openxr/reference_space=1
+openxr/startup_alert=false
+shaders/enabled=true

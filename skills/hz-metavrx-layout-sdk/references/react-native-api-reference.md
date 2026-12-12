@@ -1,9 +1,10 @@
 # Layout SDK — React Native API reference
 
-The public API is published as `@metavr/layout-compat`:
-the `<SpatialSceneProvider>` / `<SpatialWindow>` components, the `useSpatialScene` /
-`useSpatialWindowState` hooks, and the anchor/offset types + offset constants. For
-exact Flow types, open the symbol; this page is the orientation.
+The public scene API (`SpatialSceneProvider`, `useSpatialScene`) is published as
+`@metavr/layout-compat`. `SpatialWindow`, `useSpatialWindowState`,
+`createWindowScene`, and the anchor/offset types and constants are published as
+`@metavr/layout-window-compat`.
+For exact types, open the symbols shipped with the selected package version.
 
 The concepts — placement, fallback, priority, lifecycle, anchors, offsets — are
 covered in depth by the linked references; this page is the API surface map.
@@ -17,22 +18,27 @@ spatial module; on unmount it disposes it. It exposes scene availability to
 descendants via `useSpatialScene()`.
 
 ```jsx
-import {SpatialSceneProvider, useSpatialScene} from '@metavr/layout-compat';
+import {SpatialSceneProvider} from '@metavr/layout-compat';
+import {createWindowScene} from '@metavr/layout-window-compat';
 
-<SpatialSceneProvider>
+const windowScene = createWindowScene({
+  retryConfig: {attempts: 4, holdoffMs: 250},
+});
+
+<SpatialSceneProvider initializer={windowScene}>
   <App />
 </SpatialSceneProvider>;
 ```
 
-- **`retryConfig?: {attempts?: number, holdoffMs?: number}`** — optional
-  promote-retry policy, **frozen at mount** (remount the provider to change it).
-  `attempts` is total attempts including the first (`1` = fail-fast); `holdoffMs`
-  is the minimum wait before a Choreographer-aligned retry. Omitted fields fall
-  back to native defaults (`attempts: 3`, `holdoffMs: 0`).
+- **`initializer`** — pass the value returned by `createWindowScene()` for a
+  window scene. Set `retryConfig` on that factory, not on the provider. The
+  policy is fixed at mount; remount the provider to change it. `attempts`
+  includes the first attempt (`1` disables retries); `holdoffMs` sets the
+  minimum delay after a failed promotion. Defaults: `attempts: 3`, `holdoffMs: 0`.
 - **`useSpatialScene(): {isSpatialAvailable: boolean}`** — call inside the
   provider to branch on whether spatial windowing is available. It's `false` on
-  iOS / web / flat Android and when native init fails; availability is a soft
-  capability (no throw).
+  iOS, web, and flat Android. No spatial capability is not an error, but a
+  version mismatch or invalid initializer can still throw.
 
 The provider needs **no `theme` / context wiring** — React context propagates into a
 promoted window's subtree on its own.
@@ -41,9 +47,9 @@ promoted window's subtree on its own.
 
 Each `<SpatialWindow>` marks its `children` as one promotable spatial window.
 When the platform promotes it, the subtree renders in its own spatial window;
-until then (or when it can't be promoted) the children render **inline** at the
-call site — see [react-native-placement-and-fallback.md](react-native-placement-and-fallback.md). The same
-JSX works on every platform.
+until then (or when it can't be promoted) it uses the configured fallback:
+render children inline by default, or unmount them with `fallback="drop"`.
+The same JSX works on every platform.
 
 ```jsx
 <SpatialWindow
@@ -63,13 +69,14 @@ Props (`SpatialWindowProps`):
 | `windowWidth` / `windowHeight` | `number` (dp) | — (**required**) | Spatial size. Ignored at runtime off the spatial path. Both required — a missing one is a Flow error, not a silently zero-sized window. |
 | `label` | `string` | generated + dev warn | Stable identity in the native promotion-slot registry; also keys `useSpatialWindowState`. Pass an explicit, stable label for conditional windows (generated labels aren't stable across remount). |
 | `priority` | `number` | `0` | Higher wins a slot; ties are first-come-first-served; truncated to `Int`. See [react-native-placement-and-fallback.md](react-native-placement-and-fallback.md). |
-| `promotable` | `boolean` | `true` | Eligibility for promotion. `false` → renders inline and never competes for a slot. Runtime-flippable. |
+| `promotable` | `boolean` | `true` | Eligibility for promotion. `false` → uses its fallback and never competes for a slot. Runtime-flippable. |
+| `fallback` | `'inline' \| 'drop'` | scene default, then `'inline'` | Presentation while not spatial. Set the scene default with `createWindowScene({fallback})`. `drop` unmounts children; promotion creates a fresh mount. |
 | `anchor` | `Anchor` | `'center'` | Placement relative to the parent (see below). |
 | `offset` | `Offset` | — | Fine adjustment applied after anchoring (see below). |
 
-> **Capabilities.** You configure windows with **props** — there is no separate
-> modifier object. The only fallback today is **inline** (a window that holds no slot
-> renders its children in place); there is no `drop`-style strategy yet.
+> **Capabilities.** Configure windows with **props**, not a separate modifier
+> object. Use `fallback="inline"` for usable 2D fallback or `fallback="drop"` for
+> spatial-only content.
 
 ## Anchoring
 

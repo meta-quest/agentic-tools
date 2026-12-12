@@ -1,7 +1,7 @@
 # Abuse Report API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developer.oculus.com/documentation/unity/ps-abuse-reporting/
+- **Documentation**: https://developers.meta.com/vr/resources/reporting-plugin/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -53,19 +53,19 @@ private async void OnReportButtonPressed(Message<string> msg)
     string reportId = msg.Data;
     Debug.Log($"User tapped Report (reportId={reportId})");
 
-    bool handled = await ShowInAppReportingUI(reportId);
-    var response = handled ? ReportRequestResponse.Handled : ReportRequestResponse.Unhandled;
+    bool opened = TryOpenInAppReportingUI(reportId);
+    var response = opened ? ReportRequestResponse.Handled : ReportRequestResponse.Unhandled;
     await AbuseReport.ReportRequestHandled(response);
 }
 ```
 
 ### Respond with `ReportRequestHandled`
 
-After your UI is done (or you decide not to show it), tell the platform what happened:
+After successfully opening your UI (or deciding not to show it), acknowledge the launch immediately. The documented response window is less than three seconds; do not wait for the user to finish or dismiss the report. `TryOpenInAppReportingUI` and `ReportingDialog.Open` below are application-owned helpers that return after opening the flow, not after its completion:
 
 | `ReportRequestResponse` | When to use |
 |--------------------------|-------------|
-| `Handled` | You showed your in-app reporting UI and the user completed it (or dismissed it after seeing it) |
+| `Handled` | You successfully opened your in-app reporting UI; user completion is separate |
 | `Unhandled` | You chose not to show the in-app UI (e.g., the report button was pressed in a context where reporting doesn't apply) |
 | `Unavailable` | Your app doesn't have an in-app reporting flow at all -- falls back to system reporting |
 | `Unknown` | Don't use; reserved |
@@ -85,7 +85,7 @@ After your UI is done (or you decide not to show it), tell the platform what hap
 
 | Value | Description |
 |-------|-------------|
-| `Handled` | In-app reporting UI was shown and user reached an endpoint |
+| `Handled` | In-app reporting UI was successfully opened |
 | `Unhandled` | App chose not to show the in-app UI |
 | `Unavailable` | App doesn't have an in-app reporting flow -- system fallback |
 | `Unknown` | Reserved; don't use |
@@ -96,7 +96,7 @@ After your UI is done (or you decide not to show it), tell the platform what hap
 |---------|-----|
 | Subscribing late (after init + other async work) | Subscribe immediately after init so you don't miss the event. |
 | Not calling `ReportRequestHandled` | Always respond. The platform shows fallback UI on a delay if you don't. |
-| Always responding `Handled` regardless of what you did | Use `Unhandled` if the user cancelled or you chose not to show the UI; `Unavailable` if your app doesn't support in-app reporting. |
+| Always responding `Handled` regardless of what you did | Use `Handled` only after opening the UI, `Unhandled` if it was not opened, and `Unavailable` if your app has no in-app flow. A later user cancellation does not change the launch acknowledgement. |
 | Calling Abuse Report APIs before init | Always check `Core.IsInitialized()`. |
 | Treating the `reportId` as required | The reportId is a tracing handle -- surface it to your backend for support correlation, but don't make it user-visible. |
 | Building a heavy reporting UI | Keep it lightweight: what's being reported, why, optional notes. The system already captured the screenshot. |
@@ -120,7 +120,6 @@ public class AbuseReportManager : MonoBehaviour
 
     private bool isInitialized;
     private GameObject activeDialog;
-    private TaskCompletionSource<bool> activeTcs;
 
     public event Action<string> ReportFlowRequested;
 
@@ -142,36 +141,46 @@ public class AbuseReportManager : MonoBehaviour
             return;
         }
 
-        ReportFlowRequested?.Invoke(msg.Data);
-
+        var response = ReportRequestResponse.Unavailable;
         try
         {
-            bool handled = await ShowReportingUI(msg.Data);
-            await AbuseReport.ReportRequestHandled(handled
-                ? ReportRequestResponse.Handled
-                : ReportRequestResponse.Unhandled);
+            if (reportingDialogPrefab != null)
+                response = TryOpenReportingUI(msg.Data)
+                    ? ReportRequestResponse.Handled
+                    : ReportRequestResponse.Unhandled;
         }
         catch (Exception e)
         {
             Debug.LogException(e);
-            await AbuseReport.ReportRequestHandled(ReportRequestResponse.Unhandled);
+            if (activeDialog != null) Destroy(activeDialog);
+            activeDialog = null;
+            response = ReportRequestResponse.Unhandled;
         }
+
+        var acknowledgement = await AbuseReport.ReportRequestHandled(response);
+        if (acknowledgement.IsError)
+            Debug.LogError(acknowledgement.GetError().Message);
+        ReportFlowRequested?.Invoke(msg.Data);
     }
 
-    private Task<bool> ShowReportingUI(string reportId)
+    private bool TryOpenReportingUI(string reportId)
     {
-        // Complete any previous TCS so its OnReportButtonPressed caller
-        // doesn't hang — ensures ReportRequestHandled is always called.
-        activeTcs?.TrySetResult(false);
-
-        activeTcs = new TaskCompletionSource<bool>();
-
         if (activeDialog != null) Destroy(activeDialog);
         activeDialog = Instantiate(reportingDialogPrefab);
         var dialog = activeDialog.GetComponent<ReportingDialog>();
-        dialog.Open(reportId, completed => activeTcs.TrySetResult(completed));
+        if (dialog == null)
+        {
+            Destroy(activeDialog);
+            activeDialog = null;
+            return false;
+        }
+        dialog.Open(reportId, OnReportCompleted);
+        return true;
+    }
 
-        return activeTcs.Task;
+    private void OnReportCompleted(bool completed)
+    {
+        // Save or submit the user's report separately from launch acknowledgement.
     }
 }
 ```
@@ -190,6 +199,6 @@ public class AbuseReportManager : MonoBehaviour
 
 ## Useful Links
 
-- [Meta VR Abuse Report Documentation (Unity)](https://developer.oculus.com/documentation/unity/ps-abuse-reporting/)
-- [Virtual Reality Checks (VRC) -- Quest](https://developers.meta.com/horizon/resources/publish-quest-req/)
+- [User Reporting Plugin](https://developers.meta.com/vr/resources/reporting-plugin/)
+- [Virtual Reality Checks (VRC) -- Quest](https://developers.meta.com/vr/resources/publish-quest-req/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)

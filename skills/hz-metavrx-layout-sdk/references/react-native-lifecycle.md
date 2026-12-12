@@ -3,15 +3,16 @@
 `promotable` plus the inline fallback cover the common out-of-room cases
 declaratively — see [react-native-placement-and-fallback.md](react-native-placement-and-fallback.md). Reach
 for `useSpatialWindowState` only when you want to react to placement **in your own
-code** (show a bespoke waiting/fallback UI, gate other UI). Most windows don't need
-it.
+code**. For a drop window, render waiting or fallback UI outside that window
+and pass its stable `label` to the hook: the window's own children are
+unmounted while it is not spatial.
 
 ```jsx
-import {useSpatialWindowState} from '@metavr/layout-compat';
+import {useSpatialWindowState} from '@metavr/layout-window-compat';
 
 component NavRail() {
   const {placement, wasEverInline} = useSpatialWindowState('nav');
-  // placement: 'inline' | 'pending' | 'spatial'
+  // placement: 'inline' | 'pending' | 'spatial' | 'dropped'
   // ...
 }
 ```
@@ -19,7 +20,7 @@ component NavRail() {
 ## The hook
 
 `useSpatialWindowState(label?: string)` returns
-`{placement: 'inline' | 'pending' | 'spatial', wasEverInline: boolean}`.
+`{placement: 'inline' | 'pending' | 'spatial' | 'dropped', wasEverInline: boolean}`.
 
 - **`label`** is optional: when omitted, the hook resolves to the nearest
   enclosing `<SpatialWindow>`. Called with neither a label nor an enclosing
@@ -31,11 +32,16 @@ component NavRail() {
 
 ## `placement`
 
-- **`inline`** — rendering inline at the call site (no slot). Also the default
-  for an unknown label, because inline is the only safe fallback today.
-- **`pending`** — registered and competing, not yet placed (no free slot for its
-  priority). Not an error; it promotes automatically once it wins a slot.
+- **`inline`** — native reported inline placement, or no placement was
+  reported for that label. Without a report, the hook returns
+  `{placement: 'inline', wasEverInline: false}` even if the children are
+  unmounted, such as on iOS or web or for a window that never participates in
+  promotion (`promotable={false}`).
+- **`pending`** — a spatial panel was requested but is not showing yet. Not an
+  error; placement continues when capacity permits.
 - **`spatial`** — promoted into its own spatial window.
+- **`dropped`** — native reported the drop fallback. The children are
+  unmounted; the window can still become pending or spatial when eligible.
 
 ## `wasEverInline`
 
@@ -65,5 +71,6 @@ app keeps running inline.
 
 `placement` plus `wasEverInline` is the whole observation surface today — there is
 no lifecycle phase stream and no failure event surfaced to JS. Treat a window that
-never leaves `pending` as "held for capacity," and rely on the provider's
-`retryConfig` for failed-promotion retries rather than observing failures here.
+never leaves `pending` as "held for capacity." Configure retries for failed
+promotions with `createWindowScene({retryConfig})` and pass its result as the
+provider's `initializer`; the placement hook does not report retry attempts.

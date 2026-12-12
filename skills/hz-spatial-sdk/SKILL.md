@@ -1,8 +1,8 @@
 ---
 name: hz-spatial-sdk
 license: Apache-2.0
-description: "Builds spatial Android apps for Meta VR and Horizon OS with Meta Spatial SDK — ECS architecture, 2D panels, 3D objects, hybrid experiences. Use when creating Kotlin-based spatial applications. Build path: Meta Spatial SDK; use hz-quest-verify-first if the build path is unclear."
-allowed-tools: Bash(metavr:*), Bash(hzdb:*)
+description: "Builds and updates spatial Android apps for Meta VR and Horizon OS with the Meta Spatial SDK in Kotlin: ECS, 2D panels, 3D objects, and hybrid experiences."
+allowed-tools: Bash(metavr:*)
 ---
 
 # Spatial SDK Skill
@@ -21,7 +21,7 @@ Use this skill when you need to:
 - Use the Spatial Editor to compose 3D scenes visually
 - Deploy and test Spatial SDK applications on a Meta VR device
 
-This skill applies to all Meta Quest headsets running Horizon OS (Quest 2, Quest 3, Quest 3S, Quest Pro).
+This skill applies to Meta VR devices running Horizon OS.
 
 ## What is Meta Spatial SDK
 
@@ -118,7 +118,7 @@ Spatial SDK excels at hybrid applications that combine 2D panels with 3D content
 
 For most Spatial SDK apps, keep one `AppSystemActivity` subclass as the root shell for the whole experience. Tool-style apps usually work best when that single activity owns the scene, registered panels, and ECS systems while UI states change inside that shell.
 
-Avoid structuring a Quest-native tool app like a standard multi-activity Android app unless you have a specific platform reason. Multiple panels or different UI states are usually better expressed inside the same spatial activity.
+Avoid structuring a Spatial SDK tool app like a standard multi-activity Android app unless you have a specific platform reason. Multiple panels or different UI states are usually better expressed inside the same spatial activity.
 
 ### Scene
 
@@ -126,13 +126,13 @@ The `Scene` class manages the 3D environment, including the skybox, image-based 
 
 ### Spatial Editor
 
-The Spatial Editor is a visual tool (integrated into Android Studio via the Meta Horizon plugin) for composing 3D scenes. It produces `.glxf` files that define entity arrangements, panel placements, and 3D object positions. These files are loaded at runtime.
+Meta Spatial Editor is a separate visual tool for composing `.metaspatial` scenes and exporting `.glxf` files loaded at runtime. The Meta VR Plugin for Android Studio supplies project templates and tooling; the Spatial SDK Gradle plugin integrates external editor exports.
 
 ## Quick Start
 
 ### Prerequisites
 
-1. **Android Studio** with the Meta Horizon Android Studio Plugin installed
+1. **Android Studio** with the Meta VR Plugin for Android Studio installed
 2. **Meta Spatial SDK** dependencies added to your Gradle project
 3. **A Meta VR device** connected via USB with developer mode enabled
 
@@ -299,6 +299,7 @@ Spatial SDK apps require specific manifest entries:
 <application>
   <activity
     android:name=".MyActivity"
+    android:configChanges="screenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode"
     android:exported="true">
     <intent-filter>
       <action android:name="android.intent.action.MAIN" />
@@ -308,6 +309,11 @@ Spatial SDK apps require specific manifest entries:
   </activity>
 </application>
 ```
+
+Keep the `configChanges` mask on every immersive activity so configuration changes
+do not recreate its spatial runtime. Missing configuration handling can cause a
+clean shutdown soon after launch on Horizon OS v85 and later; check the
+[activity lifecycle guidance](https://developers.meta.com/horizon/documentation/spatial-sdk/spatial-sdk-activity-lifecycle/).
 
 For panel or hybrid apps that should work without controllers, declare hand
 tracking support and make sure the experience handles switching between hands

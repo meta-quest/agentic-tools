@@ -1,14 +1,14 @@
 # Entitlements API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-entitlement-check/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-entitlement-check/
 - **Namespace**: Oculus.Platform
 
 ## Overview
 
 1. Verify the user legitimately owns the app (anti-piracy check)
-2. Required for every Meta VR app published to the Meta Horizon Store
-3. Must complete within 10 seconds of app launch
+2. Strongly recommended by VRC.Quest.Security.1, not required for every Store app
+3. Call within 10 seconds of app launch when implementing the check
 4. Single API call: `Entitlements.GetIsViewerEntitled()`
 
 > For setup, initialization, and common patterns, see [common-setup.md](common-setup.md).
@@ -17,9 +17,9 @@
 
 | | |
 |---|---|
-| **Required by the Store** | Every Meta VR app submission must implement an entitlement check or it will fail VRC review. |
-| **Anti-piracy** | Prevents sideloaded copies from running for users who didn't purchase. |
-| **10-second SLA** | The check **must complete within 10 seconds** of app launch. |
+| **Store guidance** | [VRC.Quest.Security.1](https://developers.meta.com/horizon/resources/vrc-quest-security-1/) strongly recommends a check. It is not mandatory for every submission. |
+| **Anti-piracy** | Helps control access to app content for users who are not entitled. |
+| **Startup timing** | Call the check within 10 seconds of app launch; this is not a deadline for its asynchronous response. |
 | **Works offline** | The check does not require internet. The platform caches entitlement state locally. |
 | **Single API call** | Only one method: `Entitlements.GetIsViewerEntitled()`. |
 
@@ -27,7 +27,7 @@
 
 ### Recommended: Standalone Bootstrap MonoBehaviour
 
-The recommended pattern is to perform the entitlement check **in your very first `MonoBehaviour.Awake()`** (or `Start`), and quit the app immediately on failure.
+Perform the check **in your first `MonoBehaviour.Awake()`** (or `Start`) when using it. The following samples choose to quit on failure; the current VRC also allows an error message or limited demo mode. Entitlement-dependent platform features must remain unavailable when entitlement is not confirmed.
 
 ```csharp
 using Oculus.Platform;
@@ -59,7 +59,7 @@ public class EntitlementGate : MonoBehaviour
             return;
         }
 
-        // 2) Check entitlement (must complete within 10s of launch)
+        // 2) Call the entitlement check within 10s of launch
         try
         {
             Message msg = await Entitlements.GetIsViewerEntitled();
@@ -112,18 +112,18 @@ void Start()
 
 ### The 10-Second Rule
 
-The Horizon Store requires that **the entitlement check complete within 10 seconds of app launch**. If your app takes longer to load (e.g., a heavy first scene), perform the check on a lightweight bootstrap scene first, then load gameplay assets.
+Call the entitlement check within 10 seconds of app launch when implementing it. The current VRC recommends this timing; the SDK call is asynchronous, so do not interpret it as a guarantee that the response finishes within 10 seconds. Use a lightweight bootstrap scene before loading heavy gameplay assets.
 
-> **Never block the main thread waiting for entitlement.** Use `async/await` (or `OnComplete`) so the Unity update loop continues. The 10-second budget is wall-clock from app launch, not from your code.
+> **Never block the main thread waiting for entitlement.** Use `async/await` (or `OnComplete`) so the Unity update loop continues. Measure startup timing from app launch, not from entry into your check method.
 
 ### Failure Handling
 
-When the entitlement check fails, the recommended behavior is:
+If the check fails, do not let the user continue into the full app. Exit, show
+an error screen that does not lead to normal app content, or enter a limited
+demo mode, as described by the current VRC. Keep entitlement-dependent features
+disabled unless the check succeeds.
 
-1. **Display a brief message** explaining that the user is not entitled (optional, but improves UX).
-2. **Quit the app** with `Application.Quit()`.
-
-> Don't try to "soft-fail" by hiding features -- the Store policy requires the app exit on entitlement failure. Soft-failures will fail VRC review.
+The examples below choose `Application.Quit()`; it is not the only permitted outcome.
 
 ```csharp
 private void FailEntitlement(string reason)
@@ -148,12 +148,12 @@ private void FailEntitlement(string reason)
 
 | Mistake | Fix |
 |---------|-----|
-| Skipping the entitlement check | **Required by Horizon Store**. Submission will fail VRC review without it. |
-| Performing the check after gameplay loads | The 10-second budget is from app launch. Run the check from your bootstrap scene as early as possible (`Awake`/`Start` of the boot scene). |
-| Soft-failing on entitlement failure (hiding features instead of quitting) | The Store policy requires `Application.Quit()`. Soft-fails fail VRC review. |
+| Skipping the entitlement check | It is strongly recommended, not mandatory for every Store app. Check entitlement when relying on platform features that require an entitled user. |
+| Performing the check after gameplay loads | Call from a lightweight bootstrap scene within 10 seconds of app launch, before heavy loading. |
+| Assuming every failure requires quitting | An error screen or limited demo mode is also valid, but neither should allow access to the full app or entitlement-dependent features. |
 | Calling `Entitlements.GetIsViewerEntitled` before `Core.AsyncInitialize` | Always init first, then check entitlement. |
-| Blocking the main thread waiting for the check | Use `async/await` or `OnComplete`. The 10s budget is wall-clock, not code-time. |
-| Forgetting to handle init errors as entitlement failures | If `Core.AsyncInitialize` fails, treat it as an entitlement failure and quit. |
+| Blocking the main thread waiting for the check | Use `async/await` or `OnComplete`; launch timing does not require a synchronous response. |
+| Forgetting to handle init errors | Keep entitlement-dependent features disabled and show the app's supported failure experience. |
 | Hardcoding the App ID without verifying it matches the dashboard | A wrong App ID always fails entitlement, even for legitimate users. |
 | Testing only in the Editor | The Editor uses a test user. Always verify on a real device with a real signed-in account before submission. |
 
@@ -252,12 +252,11 @@ public class EntitlementWithFeedback : MonoBehaviour
 
 ## Important Notes
 
-- **Required for every Meta VR app**: Submitting without an entitlement check will fail VRC review.
-- **10-second wall-clock deadline**: The check must complete within 10 seconds of app launch. Use a lightweight bootstrap scene.
-- **Must quit on failure**: `Application.Quit()` is required. Do not soft-fail by hiding features.
+- **Recommended by the Store VRC**: Not mandatory for every app; entitlement-dependent features have separate access requirements.
+- **Startup call timing**: Call within 10 seconds of launch using a lightweight bootstrap scene, without blocking for the asynchronous result.
+- **Handle failure explicitly**: Exit, display an error, or offer limited demo mode; do not enable entitlement-dependent features on failure.
 - **Works offline**: The platform caches entitlement state locally. No need to special-case offline scenarios.
 - **Editor behavior**: The check runs against the configured Standalone Platform test user. Configure via **Meta > Platform > Edit Settings**.
 - **Sideloaded debug builds**: The check runs against the signed-in Meta account. Developer accounts are entitled automatically.
 - **Store builds**: The check runs against the user's purchase records. Cached, so works offline.
-- **Sample tester**: `samples/unity/Baremetal/Assets/SamplesInternal/entitlements/EntitlementsTester.cs`
-- [Virtual Reality Checks (VRC)](https://developers.meta.com/horizon/resources/publish-quest-req/)
+- [Virtual Reality Checks (VRC)](https://developers.meta.com/vr/resources/publish-quest-req/)

@@ -120,13 +120,8 @@ audio_hw_primary: start_input_stream: exit
 
 What's **not** available:
 
-- **Far-field / beamformed mic array.** Portal has a multi-mic array used by "Hey Portal" for room-distance wake-word pickup. The HAL gates that path behind a native, signature-locked permission `com.facebook.alohasdk.permission.RECORD_AUDIO_PRIVILEGED`. Sideloaded apps can't access it — only Meta-signed first-party apps (Aloha launcher, etc., signed with keys `971da39c` or `cb30504d`) get it. You'll see a one-liner in logcat:
-
-  ```
-  pid 760 E : Request requires com.facebook.alohasdk.permission.RECORD_AUDIO_PRIVILEGED
-  ```
-
-  This line is informational — it does NOT block the standard `handset-mic` capture from succeeding. Your app falls back to single-channel and keeps working.
+- **Far-field / beamformed mic array.** This capture path is unavailable to sideloaded apps.
+  Use the standard `RECORD_AUDIO` path above and validate audio quality on the target device.
 
 - **Custom wake-word in always-listening background mode.** Same reason. Wake-word from foreground / in-app is fine — you just have to keep the activity foregrounded.
 
@@ -134,7 +129,7 @@ Practical implications:
 
 - **Voice assistant in active use (foreground, push-to-talk):** works. The user opens the assistant, holds a button or taps an icon, talks; the captured `handset-mic` audio gets sent to your STT pipeline of choice.
 - **Always-listening "Hey ___" wake-word:** doesn't work well. The single-channel mic is fine for nearby speech but the room-pickup quality is much worse than the beamformed array. Plus there's no system-level wake-word hook for sideloaded apps.
-- **Video calling:** mic works. Camera framing is a separate question (see `smart-camera-sdk.md`).
+- **Video calling:** mic works. Camera framing is a separate question (validate the standard `Camera2` feed on the device).
 - **Audio recording / Shazam-style apps:** mic works.
 
 If your voice feature fails despite a working `handset-mic` stream, the failure is most likely downstream — your STT engine, network path, or pipeline config — not the Portal mic. As a rule of thumb, a stream error returned in <10 ms (e.g. `stt-stream-failed`) is almost always a server-side issue (STT subscription, engine config), not a Portal capture problem.
@@ -239,10 +234,10 @@ Portal is a tabletop or wall-mounted device that users interact with from 50–1
 - **Layouts**: design for landscape primarily. Portal screens are 10–15" landscape. Portrait is rarely used.
 - **Density**: low and device-dependent — verify with `metavr adb shell wm density`. A 1st-gen Portal ("aloha", API 28) reports **160 dpi (mdpi)** on an 800×1280 panel (a ~1280×800 dp landscape canvas), so stock layouts render small at viewing distance. Test on a real device — a phone emulator scaled up does not represent it. For **ported** apps, a global density override is the quickest fix — see `porting-existing-apps.md` § "Scale the UI up for viewing distance".
 - **Audio**: Portal has a far-field mic array and a stereo speaker bar. Voice UI works at room distance. Don't assume the user is right next to the device.
-- **Camera**: the camera is at the top of the device, slightly above eye level for a seated user. By default it frames a wide area (Smart Camera auto-pan). See `smart-camera-sdk.md` to control framing.
+- **Camera**: the camera is at the top of the device, slightly above eye level for a seated user. By default it frames a wide area (Smart Camera auto-pan). Validate the standard `Camera2` preview and framing on the target model.
 - **Input**: touch only on touch models (no keyboard, no D-pad). Portal TV is D-pad only (no touch). Plan navigation accordingly.
 
-For the broader Horizon Android app design system, see <https://developers.meta.com/horizon/documentation/android-apps/design-requirements>. Apply the touch-and-tabletop sizing notes above on top of that baseline.
+For the broader Horizon Android app design system, see <https://developers.meta.com/vr/documentation/android-apps/design-requirements>. Apply the touch-and-tabletop sizing notes above on top of that baseline.
 
 ## Things that don't exist on Portal
 

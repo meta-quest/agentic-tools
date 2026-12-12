@@ -1,7 +1,7 @@
 ---
 name: hz-unity-meta-movement-sdk-retargeting
 license: Apache-2.0
-description: Set up and tweak Meta Movement SDK (MSDK) retargeting for a character model. Use this whenever the user wants to retarget a humanoid FBX/prefab for Meta VR body tracking, generate a retargeting config, or hand-edit the resulting `<asset>.json` (fix known-joint mappings, exclude joints from auto-mapping, rename target joints, adjust per-joint mapping weights, change a mapping behavior to twist/childAlignedTwist, edit T-pose values). The headless entry point is `Meta.XR.Movement.Editor.MSDKUtilityEditor.RunDefaultRetargetingSetup(GameObject asset)` — call it against a live Editor with unity-cli first, then hand-edit if needed. **Skip** if the user is editing runtime retargeting code, the source `OVRSkeletonData.json`, or non-MSDK files.
+description: Sets up and edits Meta Movement SDK body-tracking retargeting for a humanoid character in Unity on Meta VR and Horizon OS, starting from MSDKUtilityEditor.RunDefaultRetargetingSetup. Use when retargeting an FBX or prefab or hand-editing its retargeting JSON. Not for runtime retargeting code.
 ---
 
 # MSDK Retargeting Config
@@ -46,8 +46,8 @@ public static class RunRetargetingSetup
 
 ```bash
 unity status --format json          # look for state "ready"
-unity command run_script --file AgentScripts/RunRetargetingSetup.cs \
-  --entry RunRetargetingSetup.Run --args '["Assets/MyChar/MyChar.fbx"]' --format json
+unity --format json command run_script --file AgentScripts/RunRetargetingSetup.cs \
+  --entry RunRetargetingSetup.Run --args '["Assets/MyChar/MyChar.fbx"]'
 ```
 
 Keep the `.cs` outside `Assets/` (the path is relative to the project root) so writing it triggers no
@@ -57,7 +57,7 @@ reflection-based MCP version is in
 
 Notes:
 
-- `RunDefaultRetargetingSetup` is **non-destructive** - if a JSON already exists, it loads and re-runs the per-step replay; user-made `target.knownJoints` and `source.autoMappingJointData` edits survive (see the "Re-running setup" table at the bottom).
+- Re-running `RunDefaultRetargetingSetup` **rebuilds an existing JSON in place** from the current model (same file and GUID), so model changes such as an import-scale fix or a re-export are picked up. User-made `target.knownJoints`, `source.autoMappingJointData` exclusions and removed joints are carried over; T-pose alignment tweaks and mapping edits are not (see the "Re-running setup" table at the bottom). Older MSDK versions instead reuse the JSON's stored T-pose; there, set the metadata's `ConfigJson` to `null` before re-running to force a rebuild (this drops all hand edits).
 - The asset must live under `Assets/` or in an embedded package. Calling it on an immutable package asset can trigger Unity's "save changes to immutable package?" modal dialog, which blocks the request — copy the asset into `Assets/` first.
 
 ## When to hand-edit the JSON
@@ -264,9 +264,15 @@ Rare: changing `source.format.skeletonFlags.noRotationCorrectionOnCoordConversio
 
 **Why it happens:** the runtime sizes a character with two independent levers — (a) per-joint retargeted *positions* (limb lengths, never clamped) and (b) a uniform root `localScale` that shrinks the *mesh* (thickness/skin). The root scale is clamped to `SkeletonRetargeter._scaleRange`, which **defaults to `(0.8, 1.2)`**. If the FBX is authored far from human height, the scale the runtime needs falls *below* `0.8`: the joints collapse to (e.g.) 30% spacing while the mesh can only shrink to 80%, so linear-blend skinning drags the oversized mesh across the shortened bones → skew. It's worst at Min because that's where the demanded scale is furthest below the `0.8` floor.
 
-**How to spot it:** check the unscaled T-pose height in `<asset>.json` — `target.tpose` hip Y and overall span. A correct humanoid is ~1.5–2.0 m tall (hips ~0.9 m). A model that's ~2× that (e.g. 3.7 m tall, hips at ~2.1 m) will need a min/max scale of ~0.30–0.62, well outside `(0.8, 1.2)`. Mixamo rigs (`mixamorig:` bone prefix) are a common offender, and they often import as **Generic** rather than **Humanoid**.
+**How to spot it:** check the unscaled T-pose height in `<asset>.json` — `target.tpose` hip Y and overall span. A correct humanoid is ~1.5–2.0 m tall (hips ~0.9 m). A model that's ~2× that (e.g. 3.7 m tall, hips at ~2.1 m) will need a min/max scale of ~0.30–0.62, well outside `(0.8, 1.2)`. Mixamo rigs (`mixamorig:` bone prefix) are a common offender.
 
-**The fix (preferred — correct the authored scale):** in the FBX `ModelImporter`, set **Scale Factor** so the rig lands at human height (`targetHeight / currentHeight`, e.g. `1.7 / 3.7 ≈ 0.46`), AND set **Rig → Animation Type** to **Humanoid**. Then **re-import the model and regenerate the config** — both are required:
+Note that `target.tposeMin` / `target.tposeMax` are fitted to the *source* skeleton's min/max user sizes, so they come out at roughly 1.14 m / 2.30 m tall for every character regardless of model scale — only `target.tpose` tells you the model's own height.
+
+**The fix (preferred — correct the authored scale):** in the FBX `ModelImporter`, multiply the current **Scale Factor** by `targetHeight / currentHeight` (e.g. `1.7 / 3.7 ≈ 0.46`). Then **re-import the model and re-run setup** — both are required. Setup logs a warning with the Scale Factor to set when a character is outside 1.0–2.5 m.
+
+**Keep `useFileScale` (Convert Units) on.** Mixamo and most DCC exports are authored in centimetres; Unity's file-scale (`0.01`) is what turns them into metres, and the measured `currentHeight` already includes it. Turning `useFileScale` off makes the rig ~100× too big (a 3.7 m Mixamo rig at `globalScale = 0.46` became 171 m).
+
+**From script, set the Scale Factor through `SerializedObject`, not `ModelImporter.globalScale`.** The `.fbx.meta` stores the Avatar's skeleton (`humanDescription.skeleton`). On a Humanoid, the `globalScale` property setter followed by `SaveAndReimport()` corrupts it: the stored positions jump ~100× per change and Unity logs `Avatar Rig Configuration mis-match … position error` on the legs. Writing the serialized `m_GlobalScale` field, which is what the Inspector does, keeps the stored skeleton consistent and keeps any hand-edited Humanoid bone mapping. Changing Scale Factor in the Inspector and clicking Apply is safe too. If an avatar is already corrupted, set Rig > Animation Type to Generic, Apply, then back to Humanoid, Apply; Unity rebuilds the skeleton but re-auto-maps the Humanoid bones.
 
 ```csharp
 // AgentScripts/FixImportScale.cs
@@ -274,32 +280,40 @@ using UnityEditor;
 
 public static class FixImportScale
 {
-    public static string Run(string path, float scale)
+    public static string Run(string path, float heightRatio)
     {
         var importer = (ModelImporter)AssetImporter.GetAtPath(path);
         if (importer == null) return $"ERROR: no ModelImporter at {path}";
 
-        importer.globalScale = scale;                          // targetHeight / currentHeight
-        importer.useFileScale = false;                          // honor globalScale, not the FBX unit
-        importer.animationType = ModelImporterAnimationType.Human;   // Humanoid
-        importer.SaveAndReimport();                             // re-import with new settings
-        return $"reimported {path} at globalScale={scale}";
+        // Write the serialized field like the Inspector does: the ModelImporter.globalScale setter
+        // corrupts a Humanoid's stored avatar skeleton (about 100x per change, logged as an
+        // "Avatar Rig Configuration mis-match"). Leave useFileScale (Convert Units) untouched: the
+        // measured height already includes the FBX unit conversion.
+        var serializedImporter = new SerializedObject(importer);
+        var globalScale = serializedImporter.FindProperty("m_GlobalScale");
+        globalScale.floatValue *= heightRatio;                  // targetHeight / currentHeight
+        serializedImporter.ApplyModifiedPropertiesWithoutUndo();
+        importer.SaveAndReimport();
+        return $"reimported {path} at globalScale={importer.globalScale}, useFileScale={importer.useFileScale}";
     }
 }
 ```
 
 ```bash
-unity command run_script --file AgentScripts/FixImportScale.cs \
-  --entry FixImportScale.Run --args '["Assets/MyChar/MyChar.fbx", 0.46]' --format json
+unity --format json command run_script --file AgentScripts/FixImportScale.cs \
+  --entry FixImportScale.Run --args '["Assets/MyChar/MyChar.fbx", 0.46]'
 ```
 
-THEN re-run `RunDefaultRetargetingSetup` (see above) to regenerate the T-pose/min/max from the
-now-correctly-scaled rig.
+Before regenerating, **measure the reimported model** (instantiate it, read the hips' world Y and the
+joint span). Hips should be ~0.9–1.0 m; if they're ~100× off, `useFileScale` got turned off. Force-reimport
+once more and confirm no `Avatar Rig Configuration mis-match` error is logged.
 
-`SaveAndReimport()` triggers an asset import, so run the regeneration as a **separate** `run_script`
-call rather than chaining it in the same script.
+THEN re-run `RunDefaultRetargetingSetup` (see above). It rebuilds the existing `<asset>.json` in place
+from the rescaled model, keeping known joints, exclusions and removed joints. On older MSDK versions that
+reuse the stored T-pose, set the metadata's `ConfigJson` to `null` first. `SaveAndReimport()` triggers an
+asset import, so run each step as a **separate** `run_script` call rather than chaining them in one script.
 
-After `SaveAndReimport()`, the on-disk T-pose changes, so the old `<asset>.json` is stale — you **must** re-run `MSDKUtilityEditor.RunDefaultRetargetingSetup` afterward. Re-verify the unscaled T-pose height is now human-sized.
+Re-verify that `target.tpose` is now human-sized (hips ~0.9–1.0 m, span ~1.5–2.0 m).
 
 **Quick band-aid (only if you can't change the model):** widen `_scaleRange` on the `CharacterRetargeter` component (e.g. `(0.25, 1.5)`) so the root scale isn't clamped. This stops the skew but leaves the rig running outside its design envelope (watch for foot sliding / IK offsets). Prefer fixing the import scale.
 
@@ -308,7 +322,7 @@ After `SaveAndReimport()`, the on-disk T-pose changes, so the old `<asset>.json`
 After editing, the user should:
 1. **Reload in Unity** — Unity auto-imports JSON. If it's malformed, the console shows JSON parse errors immediately.
 2. **Reopen in the UI** — `Assets/Movement SDK/Body Tracking/Open Retargeting Configuration Editor` on the model. The editor will silently fall back to defaults if a known joint is missing or a mapping references a non-existent joint, so look for warnings + inspect the bone foldout.
-3. **Spot-check at runtime** — drop the character into a scene with a `CharacterRetargeter` component (or use the existing `MovementBody` test scene) and verify limbs track correctly. Then confirm on a headset with live body tracking: deploy the test scene and stream `metavr adb logcat --follow --tag Unity` for retargeting warnings while moving.
+3. **Spot-check at runtime** — drop the character into a scene with a `CharacterRetargeter` component (or use the existing `MovementBody` test scene) and verify limbs track correctly. Then confirm on a device with live body tracking: deploy the test scene and stream `metavr adb logcat --follow --tag Unity` for retargeting warnings while moving.
 
 The runtime tolerates extra unrecognized fields in the JSON, so additive edits are safe; the dangerous edits are removals and renames. **Always cross-check joint name consistency across all sections** (use `grep -c "<oldName>"` before and after to confirm a rename touched everything).
 
@@ -322,20 +336,20 @@ The runtime tolerates extra unrecognized fields in the JSON, so additive edits a
 
 **"Need to retarget a humanoid with non-standard bone names"** → After running `RunDefaultRetargetingSetup`, fix `target.knownJoints` to point to the actual bone names. The auto-detector uses heuristics that fail on naming like `bn_pelvis_C_001`.
 
-**"Body parts skew / shear when scaled down (worst at Min T-pose)"** → Oversized authored rig (often a Mixamo `mixamorig:` FBX). Check the unscaled T-pose height in the JSON; if it's ~2× human (e.g. 3.7 m), the needed root scale falls below the `(0.8, 1.2)` clamp. Set the FBX import **Scale Factor** to `targetHeight / currentHeight` (e.g. `0.46`) and **Animation Type** to **Humanoid**, `SaveAndReimport()`, then re-run `RunDefaultRetargetingSetup`. See "Fix a model that skews when scaled down" above.
+**"Body parts skew / shear when scaled down (worst at Min T-pose)"** → Oversized authored rig (often a Mixamo `mixamorig:` FBX). Check the unscaled T-pose height in the JSON; if it's ~2× human (e.g. 3.7 m), the needed root scale falls below the `(0.8, 1.2)` clamp. Multiply the FBX import **Scale Factor** by `targetHeight / currentHeight` (e.g. `0.46`, keep `useFileScale` on), `SaveAndReimport()`, then re-run `RunDefaultRetargetingSetup`. See "Fix a model that skews when scaled down" above.
 
 ## Re-running setup after edits
 
-`MSDKUtilityEditor.RunDefaultRetargetingSetup(asset)` reuses the existing JSON when one is present (it doesn't recreate from scratch), but it does run `GenerateMappings` for the MinTPose/MaxTPose steps, which **overwrites `mapping.min` / `mapping.max`**. Survival summary:
+`MSDKUtilityEditor.RunDefaultRetargetingSetup(asset)` rebuilds an existing JSON in place from the current model (same file and GUID) and regenerates `mapping.min` / `mapping.max`. Survival summary:
 
 | Edit | Survives re-run? |
 |---|---|
-| `target.knownJoints` (any of the 12 keys) | **Yes**, if the joint name actually exists in the model's transform hierarchy. If you typo a name, the next re-run silently sets it to empty. |
+| `target.knownJoints` (any of the 12 keys) | **Yes**, if the joint name actually exists in the model's transform hierarchy. If you typo a name, the re-run silently falls back to the auto-detected joint. |
 | `source.autoMappingJointData` with `excludeFromMapping: true` | **Yes** |
 | `source.autoMappingJointData` with `excludeFromTwistMappings: true` | **No** — `SkeletonData.GenerateAutoMappingExcludedJointDataFromJointNameList` only round-trips the `Exclude` flag. The twist-only exclusion gets dropped on re-run. |
 | `mapping.min` / `mapping.max` weight tweaks | **No** — regenerated from scratch |
-| `target.tpose*` position/rotation edits | **Partial** — values are read into `SkeletonData`, but every step's `UpdateConfig` re-reads scene transforms via `JointAlignmentUtility.UpdateTPoseData`. Edits stick only if the model itself has those poses on disk, otherwise the scene values overwrite them. |
-| Removing a joint cleanly (all sections) | **Yes** — `target.joints` is the source of truth |
-| Renaming target joints (consistent across all sections) | **Yes**, same reasoning as above |
+| `target.tpose*` position/rotation edits | **No** — the T-pose is re-read from the model, so model changes (import scale, re-export) are picked up and hand edits are lost |
+| Removing a joint cleanly (all sections) | **Yes** — the rebuild keeps only joints still listed in `target.joints` |
+| Renaming target joints (consistent across all sections) | **No** — joint names are re-read from the model; setup logs a warning and the removed-joint carry-over is skipped |
 
-So: do mapping-weight tweaks, twist-only exclusions, and ad-hoc T-pose tweaks **last**, after any final `RunDefaultRetargetingSetup`. For known-joints and exclude-from-mapping edits, re-run is fine.
+So: do mapping-weight tweaks, twist-only exclusions, T-pose tweaks and joint renames **last**, after any final `RunDefaultRetargetingSetup`. For known-joints, exclude-from-mapping and joint-removal edits, re-run is fine.

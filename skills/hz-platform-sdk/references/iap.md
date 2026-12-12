@@ -1,15 +1,15 @@
 # In-App Purchases (IAP) API
 
 - **Kotlin Package**: `horizon.platform.iap`
-- **Documentation**: https://developers.meta.com/horizon/documentation/android-apps/ps-iap/
-- **Minimum OS**: HzOS v79
-- **Maven Artifact**: `horizon-platform-sdk-iap-kotlin`
+- **Documentation**: https://developers.meta.com/vr/documentation/android-apps/ps-iap/
+- **Minimum OS**: HzOS v81
+- **Maven Coordinate**: `com.meta.horizon.platform.sdk:iap-kotlin`
 
 ## Overview
 
 The IAP API is part of the Horizon Platform SDK. It provides five operations for Meta VR Android applications:
 
-1. **`getProductsBySku(skus)`** -- Retrieve detailed product information for a list of SKUs
+1. **`getProductsBySku(coroutineScope, skus)`** -- Retrieve detailed product information for a list of SKUs (paged)
 2. **`getViewerPurchases()`** -- Retrieve all purchases (consumable and non-consumable) made by the logged-in user
 3. **`getViewerPurchasesDurableCache()`** -- Retrieve durable (non-consumable) purchases from the device cache as a fallback
 4. **`consumePurchase(sku)`** -- Consume a consumable purchase so it can be purchased again
@@ -17,27 +17,31 @@ The IAP API is part of the Horizon Platform SDK. It provides five operations for
 
 Products can be of three types: **durable** (one-time purchase), **consumable** (can be re-purchased after consumption), or **subscription** (recurring billing with optional trial offers).
 
-> For setup, initialization, and common status codes, see [common-setup.md](common-setup.md).
+> For setup, initialization, common status codes, and the `collectAll()` paging helper used below, see [common-setup.md](common-setup.md).
 
 ## API Usage
 
 #### Retrieve Products by SKU
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.iap.Iap
-import horizon.platform.iap.IapException
 import horizon.platform.iap.models.Product
+import kotlinx.coroutines.CoroutineScope
 
 val iap = Iap()
 
-try {
-    val products: List<Product> = iap.getProductsBySku(listOf("sword_01", "shield_02", "gem_pack_100"))
+suspend fun logProducts(scope: CoroutineScope) {
+  try {
+    // collectAll() is the paging helper from common-setup.md
+    val products: List<Product> =
+        iap.getProductsBySku(scope, listOf("sword_01", "shield_02", "gem_pack_100")).collectAll()
 
     for (product in products) {
         val name = product.name                     // Display name, e.g. "Legendary Sword"
         val sku = product.sku                       // Unique SKU identifier
         val price = product.formattedPrice          // e.g. "$0.99"
-        val type = product.type                     // DURABLE, CONSUMABLE, or SUBSCRIPTION
+        val type = product.type                     // Durable, Consumable, or Subscription
         val description = product.description       // Optional product description
         val iconUrl = product.iconUrl               // Optional icon URI
         val coverUrl = product.coverUrl             // Optional cover image URI
@@ -46,58 +50,46 @@ try {
         val billingPlans = product.billingPlans     // Optional subscription billing plans
     }
 
-} catch (e: IapException) {
-    // Handle error -- see Error Handling section
+  } catch (e: PageFetchException) {
+    // e.cause is the IapException -- see Error Handling section
+  }
 }
 ```
 
-**Parameters**: `skus: List<String>` -- A list of product SKUs. Each SKU is case-sensitive and must match the SKU set in the Developer Dashboard.
-**Return type**: `List<Product>` -- A list of product objects matching the provided SKUs.
+**Parameters**:
+- `coroutineScope: CoroutineScope` -- The scope the page fetches run in.
+- `skus: List<String>` -- A list of product SKUs. Each SKU is case-sensitive and must match the SKU set in the Developer Dashboard.
+
+**Return type**: `PagedResults<Product>` -- The products matching the provided SKUs; read every page with `collectAll()`. A failed page fetch throws `PageFetchException` whose `cause` is the `IapException`.
 
 #### Get All Viewer Purchases
 
 ```kotlin
 import horizon.platform.iap.Iap
 import horizon.platform.iap.IapException
-import horizon.core.android.common.pagination.PageFetchException
-import horizon.core.android.common.pagination.ext.initialPage
-import horizon.core.android.common.pagination.ext.nextPage
 import horizon.platform.iap.models.Purchase
-import kotlinx.coroutines.CoroutineScope
 
 val iap = Iap()
 
-suspend fun getAllViewerPurchases(iap: Iap, scope: CoroutineScope): List<Purchase> {
-    val results = iap.getViewerPurchases(scope)
-    results.initialPage()
-    val purchases = mutableListOf<Purchase>()
-    while (true) {
-        purchases += results.getFetchedPages().flatMap { it.contents }
-        if (!results.hasNextPage()) break
-        results.nextPage()
-    }
-    return purchases
-}
-
-suspend fun logViewerPurchases(scope: CoroutineScope) {
+suspend fun logViewerPurchases() {
   try {
-    val purchases = getAllViewerPurchases(iap, scope)
+    val purchases: List<Purchase> = iap.getViewerPurchases()
 
     for (purchase in purchases) {
         val sku = purchase.sku                       // SKU of the purchased product
         val purchaseId = purchase.purchaseId          // Unique purchase identifier
         val grantTime = purchase.grantTime            // When the entitlement was granted
-        val expirationTime = purchase.expirationTime  // Subscription expiration (null for non-subscriptions)
-        val type = purchase.type                      // Optional: DURABLE, CONSUMABLE, or SUBSCRIPTION
+        val expirationTime = purchase.expirationTime  // Subscription expiration; null or the Unix epoch means none
+        val type = purchase.type                      // Optional: Durable, Consumable, or Subscription
     }
 
-  } catch (e: PageFetchException) {
+  } catch (e: IapException) {
     // Handle error -- see Error Handling section
   }
 }
 ```
 
-**Return type**: `PagedResults<Purchase>` -- Fetch each page to retrieve all consumable and non-consumable purchases made by the logged-in user.
+**Return type**: `List<Purchase>` -- All consumable and non-consumable purchases made by the logged-in user.
 
 #### Get Durable Purchases from Cache
 
@@ -186,7 +178,7 @@ try {
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `billingPlans` | `List<BillingPlan>?` | `null` | Subscription billing plans (null for non-subscriptions) |
+| `billingPlans` | `List<BillingPlan>?` | `null` | Subscription billing plans (`null` or empty for non-subscriptions) |
 | `contentRating` | `ContentRating?` | `null` | IARC content rating information |
 | `coverUrl` | `String?` | `null` | URI for the product cover image |
 | `description` | `String?` | `null` | Detailed product description |
@@ -196,25 +188,25 @@ try {
 | `price` | `Price` | -- | Price details (currency, amount, formatted) |
 | `shortDescription` | `String?` | `null` | Short description of the product |
 | `sku` | `String` | `""` | Unique product identifier (case-sensitive) |
-| `type` | `ProductType` | `UNKNOWN` | Product type: DURABLE, CONSUMABLE, or SUBSCRIPTION |
+| `type` | `ProductType` | `Unknown` | Product type: `Durable`, `Consumable`, or `Subscription` |
 
 ### `Purchase` Model (returned by `getViewerPurchases()`, `getViewerPurchasesDurableCache()`, `launchCheckoutFlow()`)
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `developerPayload` | `String?` | `null` | Developer payload (unimplemented) |
-| `expirationTime` | `Time?` | `null` | Subscription expiration time (null for non-subscriptions) |
-| `grantTime` | `Time` | -- | When the user was granted entitlement |
+| `expirationTime` | `LocalDateTime?` | `null` | When the purchase expires; only subscriptions expire. Treat `null` and the Unix epoch as no expiration |
+| `grantTime` | `LocalDateTime` | -- | When the user was granted entitlement |
 | `purchaseId` | `String` | `""` | Unique purchase identifier (0 for shared entitlements) |
 | `reportingId` | `String?` | `null` | Reporting ID (not implemented) |
 | `sku` | `String` | `""` | SKU of the purchased product (case-sensitive) |
-| `type` | `ProductType?` | `null` | Product type: DURABLE, CONSUMABLE, or SUBSCRIPTION |
+| `type` | `ProductType?` | `null` | Product type: `Durable`, `Consumable`, or `Subscription` |
 
 ### `Price` Model (nested in `Product`)
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `amountInHundredths` | `UInt` | `0` | Price in hundredths of currency units (e.g., 99 = $0.99) |
+| `amountInHundredths` | `Long` | `0` | Price in hundredths of currency units (e.g., 99 = $0.99) |
 | `currency` | `String` | `""` | ISO 4217 currency code (e.g., "USD", "GBP", "JPY") |
 | `formatted` | `String` | `""` | Formatted price string (e.g., "$0.99") |
 
@@ -240,7 +232,7 @@ try {
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
 | `price` | `Price` | -- | Price of the paid subscription |
-| `subscriptionTerm` | `OfferTerm` | `UNKNOWN` | Billing period (WEEKLY, MONTHLY, ANNUAL, etc.) |
+| `subscriptionTerm` | `OfferTerm` | `Unknown` | Billing period (`Weekly`, `Monthly`, `Annual`, etc.) |
 
 ### `TrialOffer` Model (nested in `BillingPlan`)
 
@@ -248,42 +240,42 @@ try {
 |----------|------|---------|-------------|
 | `maxTermCount` | `Int?` | `null` | Maximum number of terms the trial is valid |
 | `price` | `Price` | -- | Price during the trial period |
-| `trialTerm` | `OfferTerm` | `UNKNOWN` | Duration of each trial term |
-| `trialType` | `OfferType` | `UNKNOWN` | Type of trial: FREE_TRIAL or INTRO_OFFER |
+| `trialTerm` | `OfferTerm` | `Unknown` | Duration of each trial term |
+| `trialType` | `OfferType` | `Unknown` | Type of trial: `FreeTrial` or `IntroOffer` |
 
 ### `ProductType` Enum
 
 | Value | Code | Description |
 |-------|------|-------------|
-| `UNKNOWN` | 0 | Unknown product type |
-| `DURABLE` | 1 | One-time purchase; cannot be consumed |
-| `CONSUMABLE` | 2 | Can be consumed and re-purchased |
-| `SUBSCRIPTION` | 3 | Recurring payment subscription |
+| `Unknown` | 0 | Unknown product type |
+| `Durable` | 1 | One-time purchase; cannot be consumed |
+| `Consumable` | 2 | Can be consumed and re-purchased |
+| `Subscription` | 3 | Recurring payment subscription |
 
 ### `OfferTerm` Enum
 
 | Value | Code | Description |
 |-------|------|-------------|
-| `UNKNOWN` | 0 | Unknown term |
-| `WEEKLY` | 1 | One week |
-| `BIWEEKLY` | 2 | Two weeks |
-| `MONTHLY` | 3 | One month |
-| `QUARTERLY` | 4 | Three months |
-| `SEMIANNUAL` | 5 | Six months |
-| `ANNUAL` | 6 | One year |
-| `BIANNUAL` | 7 | Two years |
+| `Unknown` | 0 | Unknown term |
+| `Weekly` | 1 | One week |
+| `Biweekly` | 2 | Two weeks |
+| `Monthly` | 3 | One month |
+| `Quarterly` | 4 | Three months |
+| `Semiannual` | 5 | Six months |
+| `Annual` | 6 | One year |
+| `Biannual` | 7 | Two years |
 
 ### `OfferType` Enum
 
 | Value | Code | Description |
 |-------|------|-------------|
-| `UNKNOWN` | 0 | Unknown offer type |
-| `INTRO_OFFER` | 1 | Introductory promotional offer for new customers |
-| `FREE_TRIAL` | 2 | Free trial period |
+| `Unknown` | 0 | Unknown offer type |
+| `IntroOffer` | 1 | Introductory promotional offer for new customers |
+| `FreeTrial` | 2 | Free trial period |
 
 ## Error Handling
 
-All IAP methods throw `IapException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
+All IAP methods throw `IapException` (extends `HzPlatformSdkException`) on failure, except `getProductsBySku()`: its page fetches throw `PageFetchException` with the `IapException` as `cause`. Always wrap calls in try/catch. Compare `e.code` with `IapStatusCode.<Name>.value` (`horizon.platform.iap.enums.IapStatusCode`), or with the number for a code SDK 0.2.2 has no constant for.
 
 ### IAP-Specific Status Codes
 
@@ -295,9 +287,10 @@ All IAP methods throw `IapException` (extends `HzPlatformSdkException`) on failu
 | `IapPurchasesInternalError` | 2004 | Internal error during IAP operations | Retry or contact support |
 | `IapPurchasesAuthenticationException` | 2005 | Authentication failure during IAP operations | Re-authenticate the user; verify credentials |
 | `IapPurchasesPackagesNotInLibraryException` | 2006 | Requested packages not found in library | Verify SKUs match Developer Dashboard configuration |
-| `ConsumePurchaseNotOwned` | 2007 | Attempted to consume a purchase not owned by the user | Verify the SKU belongs to a purchase the user has made |
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+`consumePurchase()` on a purchase the user does not own fails with 2007 on HzOS v202 and later, raw 100 on v200 and v201, and 1005 (`ProviderGraphApiError`) on v85 and earlier; all three carry Graph `error_subcode` 1891065 (`e.additionalProperties["error_subcode"]`). SDK 0.2.2 has no constant for 2007.
+
+For common status codes, see [common-setup.md](common-setup.md).
 
 ## Examples
 
@@ -306,9 +299,10 @@ For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setu
 Retrieve and display available products for purchase.
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.iap.Iap
-import horizon.platform.iap.IapException
 import horizon.platform.iap.models.Product
+import kotlinx.coroutines.CoroutineScope
 
 data class CatalogItem(
     val sku: String,
@@ -318,20 +312,20 @@ data class CatalogItem(
     val type: String,
 )
 
-suspend fun loadCatalog(skus: List<String>): List<CatalogItem> {
+suspend fun loadCatalog(skus: List<String>, scope: CoroutineScope): List<CatalogItem> {
     val iap = Iap()
     return try {
-        val products = iap.getProductsBySku(skus)
+        val products = iap.getProductsBySku(scope, skus).collectAll()
         products.map { product ->
             CatalogItem(
                 sku = product.sku,
                 name = product.name,
                 price = product.formattedPrice,
                 description = product.description ?: "",
-                type = product.type.name,
+                type = product.type.name, // e.g. "Durable"
             )
         }
-    } catch (e: IapException) {
+    } catch (e: PageFetchException) {
         emptyList()
     }
 }
@@ -374,16 +368,14 @@ Manage the full lifecycle of a consumable item: check ownership, consume, and al
 import horizon.platform.iap.Iap
 import horizon.platform.iap.IapException
 import horizon.platform.iap.enums.ProductType
-import horizon.core.android.common.pagination.PageFetchException
-import kotlinx.coroutines.CoroutineScope
 
-suspend fun useConsumableItem(sku: String, scope: CoroutineScope): Boolean {
+suspend fun useConsumableItem(sku: String): Boolean {
     val iap = Iap()
 
     // Step 1: Check if the user owns this consumable
     val purchases = try {
-        getAllViewerPurchases(iap, scope)
-    } catch (e: PageFetchException) {
+        iap.getViewerPurchases()
+    } catch (e: IapException) {
         return false
     }
 
@@ -412,16 +404,14 @@ Retrieve purchases with automatic fallback to the durable cache on failure.
 import horizon.platform.iap.Iap
 import horizon.platform.iap.IapException
 import horizon.platform.iap.models.Purchase
-import horizon.core.android.common.pagination.PageFetchException
-import kotlinx.coroutines.CoroutineScope
 
-suspend fun getOwnedPurchases(scope: CoroutineScope): List<Purchase> {
+suspend fun getOwnedPurchases(): List<Purchase> {
     val iap = Iap()
 
     // Try the primary API first (returns all purchases, always up-to-date)
     return try {
-        getAllViewerPurchases(iap, scope)
-    } catch (e: PageFetchException) {
+        iap.getViewerPurchases()
+    } catch (e: IapException) {
         // Fallback to durable cache (only non-consumable items, may be stale)
         try {
             iap.getViewerPurchasesDurableCache()
@@ -463,12 +453,12 @@ class IapViewModel : ViewModel() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
-                val products = iap.getProductsBySku(skus)
+                val products = iap.getProductsBySku(viewModelScope, skus).collectAll()
                 _uiState.value = _uiState.value.copy(
                     products = products,
                     isLoading = false,
                 )
-            } catch (e: IapException) {
+            } catch (e: PageFetchException) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = e.message ?: "Failed to load products",
@@ -481,12 +471,12 @@ class IapViewModel : ViewModel() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
             try {
-                val purchases = getAllViewerPurchases(iap, viewModelScope)
+                val purchases = iap.getViewerPurchases()
                 _uiState.value = _uiState.value.copy(
                     purchases = purchases,
                     isLoading = false,
                 )
-            } catch (e: PageFetchException) {
+            } catch (e: IapException) {
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     error = e.message ?: "Failed to load purchases",
@@ -556,6 +546,8 @@ class IapViewModel : ViewModel() {
 
 6. **Subscription products include billing plans** -- for subscription-type products, `Product.billingPlans` contains `BillingPlan` objects with `PaidOffer` (recurring price and term) and optional `TrialOffer` entries (free trial or intro offer with price, term, and duration).
 
-7. **Network required for most operations** -- all operations except `getViewerPurchasesDurableCache()` require network connectivity. Handle `NetworkUnavailable` (status code 6) appropriately. The durable cache is specifically designed for offline fallback.
+7. **Network required for most operations** -- all operations except `getViewerPurchasesDurableCache()` require network connectivity. Treat 6 (`NetworkUnavailable`) and 18 (HzOS v208 and later) as offline; see Network required in [common-setup.md](common-setup.md). The durable cache is specifically designed for offline fallback.
 
-8. **Requires HzOS v79+** -- all IAP methods require HzOS v79 or later. On older OS versions, they return status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+8. **Requires HzOS v81+** -- all IAP methods require HzOS v81 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
+
+9. **Data Use Checkup (DUC)** -- `getProductsBySku()` and `consumePurchase()` throw without the In-app purchases / DLC grant. Request it at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`. See [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/) for the review process.

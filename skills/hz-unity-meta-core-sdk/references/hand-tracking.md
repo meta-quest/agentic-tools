@@ -44,7 +44,7 @@ First locate the SDK root (see "Finding the SDK Source" in SKILL.md), then grep:
 |---|---|
 | **Hand Tracking** | Basic hand pose detection |
 | **Fast Motion Mode (FMM)** | 60Hz tracking for fast movements (fitness/rhythm) |
-| **Wide Motion Mode (WMM)** | Track hands outside headset FOV with plausible poses |
+| **Wide Motion Mode (WMM)** | Track hands outside the device's FOV with plausible poses |
 | **Multimodal** | Simultaneous hands + controllers |
 | **Capsense** | Logical hand poses when using controllers |
 | **OpenXR Hand Skeleton** | OpenXR standard hand skeleton support |
@@ -84,7 +84,7 @@ Hand tracking permissions are automatically managed. See [android-manifest.md](a
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-handtracking-overview
-- https://developers.meta.com/horizon/documentation/unity/fast-motion-mode
-- https://developers.meta.com/horizon/documentation/unity/unity-wide-motion-mode
-- https://developers.meta.com/horizon/documentation/unity/unity-multimodal
+- https://developers.meta.com/vr/documentation/unity/unity-handtracking-overview
+- https://developers.meta.com/vr/documentation/unity/fast-motion-mode
+- https://developers.meta.com/vr/documentation/unity/unity-wide-motion-mode
+- https://developers.meta.com/vr/documentation/unity/unity-multimodal

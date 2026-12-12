@@ -13,7 +13,7 @@
 
 Follow these steps each time you test your application in the XR Simulator:
 
-1. **Configure the simulator environment**. Open your engine's XR Simulator settings and select the appropriate room layout, input mode (controllers or hands), and feature flags for the scenario you want to test.
+1. **Choose the simulator environment**. Follow the Quick Start in `SKILL.md` to select the runtime for your app. In the simulator frontend, where available, choose the room. Select the input mode for the scenario you want to test.
 
 2. **Set up input mapping**. Review the keyboard/mouse mapping. Adjust if your application requires specific controller buttons or hand poses that differ from defaults.
 
@@ -57,9 +57,11 @@ Test grab, release, throw, and manipulation:
 
 ### Mixed Reality Testing
 
-For apps using passthrough and scene understanding:
+For apps using passthrough and scene understanding, use this workflow where the
+simulator frontend is available. Skip this room-selection workflow if you are
+using the Linux `meta-xr-simulator` package, which has no frontend.
 
-- Enable passthrough in the simulator feature flags.
+- Enable your app's passthrough feature and select a synthetic environment in the simulator frontend.
 - Verify that your app renders correctly over the synthetic passthrough feed.
 - Test plane detection by placing virtual content on detected surfaces (tables, walls, floors).
 - Validate spatial anchors by creating, saving, and reloading them across sessions.
@@ -69,7 +71,7 @@ For apps using passthrough and scene understanding:
 
 Validate boundary-aware behavior:
 
-- Move the simulated headset toward the edge of the configured room.
+- Where boundary simulation is available, move the simulated head toward the boundary.
 - Confirm your application responds to guardian proximity events (e.g., dimming the scene, showing warnings).
 - Test what happens when the user "steps outside" the boundary.
 - Verify stationary boundary mode vs. room-scale boundary mode behavior.
@@ -78,53 +80,28 @@ Validate boundary-aware behavior:
 
 ### Automating Input Sequences
 
-Create repeatable test sequences by defining input scripts:
+Drive the connected app with the input commands documented in
+`hz-xr-simulator-control`. Put the sequence in your test harness and assert the
+app outcome, such as whether the intended object moved. Input delivery alone
+does not show that the app handled the input.
 
-```json
-{
-  "name": "grab_and_place_test",
-  "steps": [
-    { "time": 0.0, "action": "move", "position": [0.0, 1.5, 1.0] },
-    { "time": 1.0, "action": "look_at", "target": [0.0, 1.0, 2.0] },
-    { "time": 2.0, "action": "controller_button", "hand": "right", "button": "grip", "state": "press" },
-    { "time": 3.0, "action": "move", "position": [1.0, 1.5, 1.0] },
-    { "time": 4.0, "action": "controller_button", "hand": "right", "button": "grip", "state": "release" },
-    { "time": 5.0, "action": "screenshot", "filename": "result.png" }
-  ]
-}
-```
+### Video Capture
 
-Load scripts via the simulator CLI or configuration to automate regression testing.
-
-### Record and Replay
-
-1. Enable recording in the simulator settings or JSON config (`"autoRecord": true`).
-2. Perform a manual test session. The simulator captures all head and controller movement, button presses, and hand poses.
-3. Save the recording to a file.
-4. Replay the recording later to reproduce the exact same session. This is useful for verifying bug fixes.
+Use `metavr xrsim record` for compositor video where supported. See
+`hz-xr-simulator-control` for the workflow. A compositor recording shows what
+happened; it does not replay head, controller, or hand inputs.
 
 ### CI/CD Integration
 
-Integrate the XR Simulator into automated build pipelines:
+Build the desktop app and launch it directly with the simulator runtime selected
+for that process. To use a different supported core configuration, set
+`META_XRSIM_CONFIG_JSON` to its absolute path before launch. See the
+Configuration Guide listed in `SKILL.md` for saved-setting precedence and the
+separate Unity Editor activation behavior.
 
-1. Build your application as a standalone desktop executable with the XR Simulator runtime enabled.
-2. Launch the simulator in headless mode (no visible window) using CLI flags.
-3. Run a scripted test sequence against the application.
-4. Capture screenshots, logs, and test results as artifacts.
-5. Fail the pipeline if errors are detected in logs or if expected visual output does not match.
-
-Example CI step (conceptual):
-
-```bash
-# Build the application
-unity-editor -batchmode -buildTarget StandaloneWindows64 -executeMethod BuildScript.Build
-
-# Run simulator test
-xr-simulator --headless --config test_config.json --script grab_test.json --timeout 30
-
-# Check results
-test -f results/result.png && echo "Test passed" || exit 1
-```
+Run your test sequence against the connected app. Check the expected outcome
+and retain logs and any visual evidence for diagnosis. A screenshot file's
+existence does not show that the expected scene rendered.
 
 ## Debugging with XR Simulator
 
@@ -148,10 +125,7 @@ Enable debug overlays in the simulator to visualize:
 
 ### Log Output Analysis
 
-The XR Simulator writes detailed logs:
-
-- **Windows**: `%LOCALAPPDATA%\Meta\XRSimulator\logs\`
-- **macOS**: `~/Library/Logs/Meta/XRSimulator/`
+Use `metavr xrsim runtime logs` to locate the local simulator logs.
 
 Review logs for:
 
@@ -174,7 +148,7 @@ When behavior differs between simulator and device:
 
 - **Performance characteristics differ from Meta VR hardware**. The simulator runs on a desktop CPU and GPU. Frame times, draw call budgets, and memory limits do not match Meta VR hardware. Never use simulator results for performance optimization decisions.
 - **Some platform APIs return mock data**. System-level APIs such as the system keyboard, social/friends list, in-app purchases, and notifications return stub responses or may not be available.
-- **Rendering quality and resolution differ**. The simulator does not replicate the Quest display's resolution, refresh rate, or lens distortion. Fixed foveated rendering is not applied.
+- **Rendering quality and resolution differ**. The simulator does not replicate the device display's resolution, refresh rate, or lens distortion. Fixed foveated rendering is not applied.
 - **Thermal throttling does not apply**. The device dynamically adjusts performance based on thermal state. The simulator does not simulate this behavior.
 - **Audio spatialization may differ**. The simulator outputs audio through desktop speakers or headphones. HRTF and spatial audio behavior may not match the device's built-in audio pipeline.
 - **Haptics are not available**. Controller vibration and haptic feedback cannot be experienced in the simulator.
@@ -185,9 +159,9 @@ The simulator is valuable for rapid iteration but cannot replace on-device testi
 
 - **Final performance validation**: Confirm frame rate, GPU utilization, and memory usage on Meta VR hardware.
 - **Haptic feedback tuning**: Adjust vibration patterns and intensities with physical controllers in hand.
-- **Comfort testing**: Evaluate motion sickness, field of view, and ergonomics in the actual headset.
+- **Comfort testing**: Evaluate motion sickness, field of view, and ergonomics on the actual device.
 - **Store submission**: Meta requires on-device testing and validation before accepting store submissions.
 - **Sensor-dependent features**: Test actual camera-based hand tracking, passthrough quality, and environment mesh accuracy with real sensors.
-- **Multi-user co-location**: Validate shared physical spaces with multiple real headsets.
+- **Multi-user co-location**: Validate shared physical spaces with multiple real devices.
 
 Use the simulator for development and functional testing, then validate on device before shipping.

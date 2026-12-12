@@ -7,7 +7,7 @@ This document covers setup steps, initialization code, Editor testing, and commo
 Install `com.meta.xr.sdk.platform` via the Unity Package Manager (UPM). This is the single package that provides all platform APIs.
 
 - **UPM Package**: `com.meta.xr.sdk.platform`
-- **Setup documentation**: https://developers.meta.com/horizon/documentation/unity/ps-platform-intro/
+- **Setup documentation**: https://developers.meta.com/vr/documentation/unity/ps-platform-intro/
 
 ## Step 2: Namespace and Imports
 
@@ -69,19 +69,15 @@ void Start()
 
 In the Unity Editor, the SDK routes through `WindowsClient` (P/Invoke to a native DLL) instead of `AndroidClient` (JNI). To test:
 
-1. Open **Meta > Platform > Edit Settings**
+1. Open **Window > Meta > Platform > Edit Settings**
 2. Check **Use Standalone Platform**
 3. Enter test user email/password and click Login
 4. Optionally check "Use Meta Quest App ID over Rift App ID in Editor"
 
-Or initialize with a runtime mode parameter:
+Use the settings above to select the Editor runtime mode, then initialize normally. Do not rely on the optional runtime-mode argument as a portable override:
 
 ```csharp
-#if UNITY_EDITOR
-    var msg = await Core.AsyncInitialize(appId, "standalone");
-#else
-    var msg = await Core.AsyncInitialize(appId);
-#endif
+var msg = await Core.AsyncInitialize(appId);
 ```
 
 ## Step 4: Request Handling Patterns
@@ -242,12 +238,12 @@ public class LeaderboardManager : MonoBehaviour
 |---------|-------|-----|
 | API returns `null` | `Core.IsInitialized()` is false | Call `Core.AsyncInitialize` first |
 | `msg.IsError == true` with no details | Platform service not connected | Ensure HzPlatformService is installed on device |
-| Editor tests fail silently | Standalone mode not configured | Set up test user in **Meta > Platform > Edit Settings** |
+| Editor tests fail silently | Standalone mode not configured | Set up test user in **Window > Meta > Platform > Edit Settings** |
 | Method works on device but not in Editor | Editor uses WindowsClient, not AndroidClient | Some features may not be available in Editor |
 
 ## Useful Links
 
-- [Platform SDK Overview (Unity)](https://developers.meta.com/horizon/documentation/unity/ps-platform-intro/)
+- [Platform SDK Overview (Unity)](https://developers.meta.com/vr/documentation/unity/ps-platform-intro/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)
-- [Data Use Checkup (DUC)](https://developers.meta.com/horizon/resources/publish-data-use/)
-- [Virtual Reality Checks (VRC)](https://developers.meta.com/horizon/resources/publish-quest-req/)
+- [Data Use Checkup (DUC)](https://developers.meta.com/vr/resources/publish-data-use/)
+- [Virtual Reality Checks (VRC)](https://developers.meta.com/vr/resources/publish-quest-req/)

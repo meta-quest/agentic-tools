@@ -77,6 +77,6 @@ Accessing scene data requires the **spatial data runtime permission** since it c
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-scene-overview
-- https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview
-- https://developers.meta.com/horizon/documentation/unity/unity-scene-build-mixed-reality
+- https://developers.meta.com/vr/documentation/unity/unity-scene-overview
+- https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview
+- https://developers.meta.com/vr/documentation/unity/unity-scene-build-mixed-reality

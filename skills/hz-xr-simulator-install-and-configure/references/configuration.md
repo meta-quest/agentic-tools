@@ -4,175 +4,88 @@
 
 - [Environment setup](#environment-setup)
 - [Input mapping](#input-mapping)
-- [Feature flags](#feature-flags)
 - [JSON configuration file](#json-configuration-file)
 - [Multi-instance configuration](#multi-instance-configuration)
 
 ## Environment Setup
 
-### Room Configuration
-
-The XR Simulator uses a synthetic environment that represents the physical space around the user. You can configure:
-
-- **Room size**: Define width, depth, and height of the simulated play space. Default is 3m x 3m x 2.5m.
-- **Room shape**: Rectangular (default), L-shaped, or custom polygon.
-- **Furniture placement**: Add virtual furniture objects (tables, chairs, couches) to test scene understanding and spatial awareness features.
-- **Wall and floor materials**: Configure surface textures that affect passthrough simulation appearance.
-
-### Guardian Boundary Simulation
-
-- The simulator generates a guardian boundary matching the configured room dimensions.
-- You can adjust the boundary shape independently of the room if needed.
-- Test guardian proximity warnings by moving the simulated headset toward the boundary edges.
-- Configure stationary vs. room-scale boundary modes.
-
-### Lighting Conditions
-
-- Set ambient lighting level (bright, normal, dim, dark) to test how your app handles varying illumination.
-- Useful for mixed reality apps that adapt to real-world lighting.
-
-### Passthrough Simulation
-
-- Enable synthetic passthrough to test mixed reality features.
-- The simulator provides a rendered view of the synthetic room as the passthrough feed.
-- Scene understanding APIs (plane detection, mesh generation, semantic labeling) return data based on the configured room geometry.
-- Anchor placement and spatial anchor persistence can be tested in the simulated environment.
+Where the simulator frontend is available, use **Choose environment** to load a
+synthetic room. Scene data and synthetic passthrough come from that environment
+on supported profiles. Changing environments disconnects OpenXR clients; start
+your app again afterward. The Linux `meta-xr-simulator` package has no frontend
+and does not support that selection workflow.
 
 ## Input Mapping
 
-### Head Tracking (Mouse)
+These are the runtime's default keyboard bindings; users can remap them. The
+active input mode determines whether an input moves the headset, drives a
+controller, or selects a hand gesture. Use the simulator's Inputs panel to
+check the active mode and which hand or controller is selected.
 
-| Action | Input |
+### Head Movement
+
+| Action | Default keys |
 |---|---|
-| Rotate head (yaw/pitch) | Hold right mouse button + move mouse |
-| Reset head orientation | R key |
-| Move forward | W |
-| Move backward | S |
-| Strafe left | A |
-| Strafe right | D |
-| Move up | E |
-| Move down | Q |
+| Move forward/back/left/right | W / S / A / D |
+| Move up/down | R / F |
+| Rotate horizontally/vertically | Arrow keys, or hold the right mouse button and move the mouse |
+| Tilt left/right | Q / E |
 
-Mouse sensitivity and movement speed can be adjusted in the simulator settings or JSON configuration file.
+The runtime saves the movement speed as `movement_speed` in `persistent_data.json`.
 
-### Controller Simulation (Keyboard)
+### Controller Input
 
-Left controller mapping:
-
-| Button | Key |
+| Action | Default keys |
 |---|---|
-| Thumbstick click | F |
-| X button | X |
-| Y button | C |
-| Menu button | Tab |
-| Trigger | Left mouse button |
-| Grip | G |
-| Thumbstick axes | Arrow keys or IJKL |
+| Thumbstick up/down/left/right | Y / H / G / J |
+| Thumbstick click | I |
+| A/X and B/Y | B and N |
+| Menu | M |
+| Index trigger / hand trigger | T / U |
+| Reset controller poses | Space |
 
-Right controller mapping:
+### Hand Poses
 
-| Button | Key |
-|---|---|
-| Thumbstick click | ; (semicolon) |
-| A button | N |
-| B button | M |
-| Trigger | Right mouse button |
-| Grip | H |
-| Thumbstick axes | Numpad arrows or custom |
+In hand mode, the defaults are Num1 for the default pose, Num2 for poke, Num3
+for pinch, and Num4 for grab.
 
-These default mappings can be remapped in the JSON configuration file.
-
-### Hand Tracking Simulation
-
-- **Predefined hand poses**: Trigger common poses with number keys:
-  - `1` -- Open hand
-  - `2` -- Pinch
-  - `3` -- Grab / Fist
-  - `4` -- Point
-  - `5` -- Thumbs up
-- **Gesture sequences**: Define sequences of poses with timing in the JSON configuration to simulate gestures like pinch-and-drag or swipe.
-- **Hand position**: Move simulated hands using dedicated key groups or by switching active hand with a toggle key.
-
-## Feature Flags
-
-The following features can be toggled on or off in the simulator settings panel or JSON configuration:
-
-| Feature | Default | Description |
-|---|---|---|
-| Hand tracking | Enabled | Simulate hand tracking input alongside or instead of controllers |
-| Eye tracking | Disabled | Simulate eye gaze direction (follows head direction by default) |
-| Passthrough | Disabled | Enable synthetic passthrough feed for MR testing |
-| Controller type | Touch Plus | Select between Touch Pro and Touch Plus controller models |
-| Body tracking | Disabled | Simulate upper body tracking |
-| Face tracking | Disabled | Simulate facial expression tracking |
-| Scene understanding | Disabled | Enable spatial data APIs (planes, meshes, anchors) |
-| Depth API | Disabled | Enable simulated depth estimation data |
+Key remapping uses `keybindings.json` in the same app-data directory as `persistent_data.json`.
 
 ## JSON Configuration File
 
-### File Location
+The **runtime core configuration** defaults to `config/sim_core_configuration.json`
+next to the runtime library. For an OpenXR app you launch directly, set
+`META_XRSIM_CONFIG_JSON` to the absolute path of a different core configuration
+before launch. Start from the file shipped with that runtime and keep its
+referenced assets resolvable relative to the config.
 
-The simulator reads its configuration from a JSON file:
+When the Meta XR Core SDK activates the simulator in the Unity Editor, it
+replaces the Editor's `META_XRSIM_CONFIG_JSON` with the installed simulator's
+`config/sim_core_configuration.json` (`config/sim_core_configuration_ci.json`
+in batch mode). Setting the variable before starting the Editor does not
+select a custom file for this activation path.
 
-- **Windows**: `%LOCALAPPDATA%\Meta\XRSimulator\config.json`
-- **macOS**: `~/Library/Application Support/Meta/XRSimulator/config.json`
+Synthetic rooms are selected separately from core JSON; see Environment Setup above.
 
-If the file does not exist, the simulator creates one with default values on first launch.
+The simulator saves **persistent runtime settings** in a separate file:
 
-### Key Settings
+- **Windows**: the Roaming AppData known folder (normally `%APPDATA%`), then
+  `MetaXR\MetaXrSimulator\persistent_data.json`.
+- **macOS**: `~/Library/Application Support/MetaXR/MetaXrSimulator/persistent_data.json`.
+- **Linux**: `$XDG_CONFIG_HOME/MetaXR/MetaXrSimulator/persistent_data.json`.
+  The runtime uses `~/.config` only when `XDG_CONFIG_HOME` is unset. If the
+  variable is set to an empty string, `MetaXR/MetaXrSimulator/persistent_data.json`
+  is relative to the app's working directory.
 
-```json
-{
-  "room": {
-    "width": 3.0,
-    "depth": 3.0,
-    "height": 2.5,
-    "shape": "rectangular",
-    "furniture": []
-  },
-  "input": {
-    "mouseSensitivity": 1.0,
-    "movementSpeed": 1.5,
-    "controllerType": "touch_plus"
-  },
-  "features": {
-    "handTracking": true,
-    "eyeTracking": false,
-    "passthrough": false,
-    "sceneUnderstanding": false
-  },
-  "recording": {
-    "outputDirectory": "./recordings",
-    "autoRecord": false
-  }
-}
-```
-
-### Custom Room Definitions
-
-Add furniture and obstacles to the room configuration:
-
-```json
-{
-  "room": {
-    "width": 4.0,
-    "depth": 5.0,
-    "height": 2.8,
-    "furniture": [
-      { "type": "table", "position": [1.0, 0.0, 2.0], "rotation": 0, "scale": [1.0, 1.0, 1.0] },
-      { "type": "chair", "position": [1.5, 0.0, 2.5], "rotation": 45, "scale": [1.0, 1.0, 1.0] },
-      { "type": "couch", "position": [-1.0, 0.0, 3.0], "rotation": 90, "scale": [1.2, 1.0, 1.0] }
-    ]
-  }
-}
-```
+The runtime applies `persistent_data.json` on top of the selected core file:
+saved values win for keys present in both. For example, a saved `rpc.port`
+overrides the core file's `rpc.port` and sets the runtime's RPC port, not the
+frontend port.
 
 ## Multi-Instance Configuration
 
-For multiplayer testing, you can run multiple simulator instances:
-
-1. Create separate configuration files for each instance (e.g., `config_player1.json`, `config_player2.json`).
-2. Launch each instance with the `--config` flag pointing to the appropriate file.
-3. Each instance can have different room positions, input mappings, and feature flags.
-4. Ensure your application's networking layer treats each instance as a separate user.
-5. This approach is useful for testing shared spaces, co-location, and multiplayer interactions.
+For multiplayer tests with apps you launch directly, set `META_XRSIM_CONFIG_JSON`
+separately for each app. This selects each app's core file; it does not isolate
+persistent settings. A shared saved `rpc.port` takes precedence over different
+port values in the per-process core files. For endpoint selection when several
+apps share a frontend, see the `hz-xr-simulator-control` skill.

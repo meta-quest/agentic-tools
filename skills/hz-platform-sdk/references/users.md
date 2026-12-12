@@ -3,9 +3,9 @@
 | Field | Value |
 |-------|-------|
 | **Kotlin Package** | `horizon.platform.users` |
-| **Documentation** | https://developers.meta.com/horizon/documentation/android-apps/ps-presence/#user-and-friends |
-| **Minimum OS** | HzOS v78 |
-| **Maven Artifact** | `horizon-platform-sdk-users-kotlin` |
+| **Documentation** | https://developers.meta.com/vr/documentation/android-apps/ps-presence/#user-and-friends |
+| **Minimum OS** | HzOS v79 for `get()`/`getAccessToken()`; v85 for the rest |
+| **Maven Coordinate** | `com.meta.horizon.platform.sdk:users-kotlin` |
 
 > For setup, initialization, and client instantiation, see [common-setup.md](common-setup.md).
 
@@ -15,10 +15,15 @@ The Users API provides methods to access user information and perform identity v
 
 1. **`get(userId)`** -- Retrieve a user by their app-scoped ID
 2. **`getLoggedInUser()`** -- Get the currently signed-in user (available offline)
-3. **`getLoggedInUserFriends()`** -- Get the logged-in user's bidirectional followers
+3. **`getLoggedInUserFriends(coroutineScope)`** -- Get the logged-in user's bidirectional followers (paged)
 4. **`getAccessToken()`** -- Get an access token for REST API calls
 5. **`getUserProof()`** -- Get a nonce for server-side user identity verification
 6. **`getOrgScopedId(userId)`** -- Get an org-scoped ID for cross-app user identification
+7. **`getBlockedUsers(coroutineScope)`** -- Get the users the logged-in user has blocked who are entitled to this app (paged)
+8. **`getSdkAccounts()`** -- Get the SDK accounts that belong to the user
+9. **`launchBlockFlow(userId)`** -- Show the system dialog that blocks a user
+10. **`launchUnblockFlow(userId)`** -- Show the system dialog that unblocks a user
+11. **`sendAuthUrl(authUrl)`** -- Get an `Intent` that, passed to `startActivityForResult`, asks the user to send a login URL to the Meta Horizon mobile app
 
 ## API Usage
 
@@ -35,7 +40,7 @@ try {
 
     val userId = user.id                // App-scoped user ID
     val oculusId = user.oculusId        // Oculus ID (alias)
-    val displayName = user.displayName  // Display name (may be null)
+    val displayName = user.displayName  // null from getLoggedInUser(); use get(user.id)
     val imageUrl = user.imageUrl        // Profile picture URL (may be null)
 
 } catch (e: UsersException) {
@@ -59,7 +64,7 @@ try {
     val user = users.get(userId)
 
     val displayName = user.displayName
-    val presenceStatus = user.presenceStatus   // ONLINE, OFFLINE, or UNKNOWN
+    val presenceStatus = user.presenceStatus   // Online, Offline, or Unknown
     val presence = user.presence               // Human-readable presence string
     val destinationApiName = user.presenceDestinationApiName
 
@@ -70,21 +75,27 @@ try {
 
 ### Get the Logged-In User's Friends
 
+`getLoggedInUserFriends(coroutineScope)` returns `PagedResults<User>`; collect it with the `collectAll()` helper from [common-setup.md](common-setup.md). A failed page fetch throws `PageFetchException` whose `cause` is the `UsersException`.
+
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.users.Users
 import horizon.platform.users.UsersException
+import horizon.platform.users.models.User
 
 val users = Users()
 
+// Inside a coroutine; `scope` is the CoroutineScope that owns the paged fetches.
 try {
-    val friends: List<User> = users.getLoggedInUserFriends()
+    val friends: List<User> = users.getLoggedInUserFriends(scope).collectAll()
 
     friends.forEach { friend ->
         val name = friend.displayName ?: friend.oculusId
         val status = friend.presenceStatus
     }
 
-} catch (e: UsersException) {
+} catch (e: PageFetchException) {
+    val cause = e.cause as? UsersException
     // Handle error
 }
 ```
@@ -145,6 +156,28 @@ try {
 }
 ```
 
+### Block and Unblock Flows
+
+```kotlin
+import horizon.platform.users.Users
+import horizon.platform.users.UsersException
+
+val users = Users()
+
+try {
+    val result = users.launchBlockFlow(userId)
+    when {
+        result.didBlock -> { /* The user is now blocked */ }
+        result.didCancel -> { /* The viewer dismissed the dialog, or it timed out */ }
+    }
+
+} catch (e: UsersException) {
+    // 2001 (LaunchDeeplinkIntentError) if the dialog could not be launched or its result could not be read
+}
+```
+
+`launchUnblockFlow(userId)` works the same way and returns `LaunchUnblockFlowResult` (`didUnblock`, `didCancel`).
+
 ## Data Types
 
 ### `User` Model
@@ -160,7 +193,7 @@ try {
 | `presenceDestinationApiName` | `String?` | `null` | API name of the user's current destination |
 | `presenceLobbySessionId` | `String?` | `null` | Current lobby session ID |
 | `presenceMatchSessionId` | `String?` | `null` | Current match session ID |
-| `presenceStatus` | `UserPresenceStatus?` | `null` | Current presence status (ONLINE, OFFLINE, UNKNOWN) |
+| `presenceStatus` | `UserPresenceStatus?` | `null` | Current presence status (Online, Offline, Unknown) |
 | `smallImageUrl` | `String?` | `null` | URL of a smaller profile picture |
 
 ### `UserProof` Model
@@ -175,32 +208,58 @@ try {
 |----------|------|---------|-------------|
 | `id` | `String` | `""` | User ID unique per Developer Center organization |
 
+### `BlockedUser` Model (yielded by `getBlockedUsers()`)
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `id` | `String` | — | App-scoped ID of the blocked user |
+
+### `SdkAccount` Model (returned by `getSdkAccounts()`)
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `accountType` | `SdkAccountType` | `Unknown` | Type of account |
+| `userId` | `String` | — | App-scoped user ID of the account |
+
+### `LaunchBlockFlowResult` / `LaunchUnblockFlowResult` Models
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `didBlock` / `didUnblock` | `Boolean` | Whether the viewer blocked or unblocked the user |
+| `didCancel` | `Boolean` | Whether the viewer canceled the dialog |
+
 ### Enums
 
 #### `UserPresenceStatus`
 
 | Value | Code | Description |
 |-------|------|-------------|
-| `UNKNOWN` | 0 | Presence status is unknown |
-| `ONLINE` | 1 | User is currently online |
-| `OFFLINE` | 2 | User is currently offline |
+| `Unknown` | 0 | Presence status is unknown |
+| `Online` | 1 | User is currently online |
+| `Offline` | 2 | User is currently offline |
+
+#### `SdkAccountType`
+
+`Unknown` (0), `Oculus` (1), `FacebookGameroom` (2).
 
 ## Error Handling
 
-All methods throw `UsersException` (extends `HzPlatformSdkException`) on failure. Always wrap calls in try/catch.
+Request/response methods throw `UsersException` (extends `HzPlatformSdkException`) on failure. The paged methods (`getLoggedInUserFriends()`, `getBlockedUsers()`) throw `PageFetchException` with the `UsersException` as its `cause`. Always wrap calls in try/catch. Compare `e.code` with `UsersStatusCode.<Name>.value` (`horizon.platform.users.enums.UsersStatusCode`), or with the number for a code SDK 0.2.2 has no constant for.
 
 ### Users-Specific Status Codes
 
 | Status Code | Value | Description | Recommended Action |
 |-------------|-------|-------------|---------------------|
+| `LaunchDeeplinkIntentError` | 2001 | Launching the block or unblock dialog failed (the required activity was not found or the intent failed to start), or its result could not be read | Verify the flow is available on the device; retry |
 | `QueryFailedError` | 2002 | Content provider query failed while retrieving user data | Retry; may be a database error or permission issue |
 | `CursorNotFoundError` | 2003 | Content provider returned a null cursor | Content provider may be unavailable or query parameters invalid |
 | `JsonParseError` | 2004 | Failed to parse JSON data during user operations | Retry; data may be malformed or a serialization issue occurred |
 | `InvalidUrl` | 2005 | Provided URL is invalid or not a valid HTTPS URL | Verify the URL passed to `sendAuthUrl()` is a valid HTTPS URL |
 | `UserAccessTokenNotAvailable` | 2006 | User access token is null or empty | Re-authenticate the user or check session state |
-| `UserObjectNotFound` | 2008 | User object with the specified ID does not exist or cannot be loaded | Verify the user ID is valid and the user is not blocked |
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+HzOS v202 and later can also return 2008 when `get()` or `getOrgScopedId()` cannot read the user (v202-v205 only with Graph `error_subcode` 33), and v209 and later return 2009 from `getSdkAccounts()`, `getLoggedInUserFriends()` and `getBlockedUsers()` for a permission failure. Note 5 covers older builds. SDK 0.2.2 has no constants for them.
+
+For common status codes, see [common-setup.md](common-setup.md).
 
 ## Examples
 
@@ -232,9 +291,10 @@ suspend fun getLoggedInUserProfile(): Map<String, String> {
 Retrieve the user's friends and show who is currently online.
 
 ```kotlin
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.users.Users
-import horizon.platform.users.UsersException
 import horizon.platform.users.enums.UserPresenceStatus
+import kotlinx.coroutines.CoroutineScope
 
 data class FriendInfo(
     val id: String,
@@ -243,19 +303,19 @@ data class FriendInfo(
     val currentActivity: String?,
 )
 
-suspend fun getOnlineFriends(): List<FriendInfo> {
+suspend fun getOnlineFriends(scope: CoroutineScope): List<FriendInfo> {
     val users = Users()
     return try {
-        val friends = users.getLoggedInUserFriends()
+        val friends = users.getLoggedInUserFriends(scope).collectAll()
         friends.map { friend ->
             FriendInfo(
                 id = friend.id,
                 name = friend.displayName ?: friend.oculusId ?: "Unknown",
-                isOnline = friend.presenceStatus == UserPresenceStatus.ONLINE,
+                isOnline = friend.presenceStatus == UserPresenceStatus.Online,
                 currentActivity = friend.presence,
             )
         }
-    } catch (e: UsersException) {
+    } catch (e: PageFetchException) {
         emptyList()
     }
 }
@@ -296,6 +356,7 @@ suspend fun getUserVerificationData(): VerificationResult {
 ```kotlin
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import horizon.core.android.common.pagination.PageFetchException
 import horizon.platform.users.Users
 import horizon.platform.users.UsersException
 import horizon.platform.users.enums.UserPresenceStatus
@@ -338,17 +399,17 @@ class UserProfileViewModel : ViewModel() {
             }
 
             try {
-                val friends = users.getLoggedInUserFriends()
+                val friends = users.getLoggedInUserFriends(viewModelScope).collectAll()
                 _uiState.value = _uiState.value.copy(
                     friends = friends.map { friend ->
                         FriendItem(
                             id = friend.id,
                             name = friend.displayName ?: friend.oculusId ?: "Unknown",
-                            isOnline = friend.presenceStatus == UserPresenceStatus.ONLINE,
+                            isOnline = friend.presenceStatus == UserPresenceStatus.Online,
                         )
                     },
                 )
-            } catch (e: UsersException) {
+            } catch (e: PageFetchException) {
                 // Friends list failed but profile may still be valid
             }
 
@@ -368,8 +429,8 @@ class UserProfileViewModel : ViewModel() {
 
 4. **User proof nonces are single-use** -- the nonce returned by `getUserProof()` can only be validated once against the Graph API endpoint. After validation, it is invalidated. Request a new nonce for each verification attempt.
 
-5. **Data Use Checkup (DUC)** -- a missing grant fails in two ways, neither obvious. Without `user_id`/`user_profile`, the Graph-backed reads (`get`, `get_org_scoped_id`) **succeed and return wrong data**: IDs come back as the string `"0"` and profile fields are omitted, so a `"0"` user ID means a missing grant, not a bug. `get_logged_in_user` reads a device ContentProvider rather than the server and is not DUC-gated at all. Grants that do deny server-side reach the SDK as a generic `PROVIDER_ERROR` (10), indistinguishable from a transport failure -- there is no permission-specific status code to match on. Which grants gate what, provisional access during development, and what changes when you submit: [Complete data use checkup](https://developers.meta.com/horizon/resources/publish-data-use/).
+5. **Data Use Checkup (DUC)** -- a missing grant fails in two ways, neither obvious. Without `user_profile`, `get()` and `getLoggedInUser()` **succeed and return wrong data** (alias empty, profile URLs empty or omitted, and `get()` omits the display name, which `getLoggedInUser()` never returns); without `user_id`, `getLoggedInUser()` returns the ID `"0"` or, on some devices, throws `UsersException` with code 2002 (`QueryFailedError`), while `get()` and `getOrgScopedId()` throw `UsersException` (2008 from v206, and on v202-v205 only with Graph `error_subcode` 33; raw 100 otherwise and on v200 and v201; 1005 on v85 and earlier). `getSdkAccounts()` throws `UsersException` on a missing grant, and the paged `getLoggedInUserFriends()` and `getBlockedUsers()` fail with `PageFetchException` (code on its cause). For these three the status code alone is unreliable across OS versions -- v200 through v208 return raw 10 and v85 and earlier 1005, and the same code can mean other permission failures -- so check the app's Data Use Checkup approvals rather than branching on the code. Request approvals on the app's Data Use Checkup page at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`; requirements and review: [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/).
 
-6. **Requires HzOS v78+** -- the Users API requires HzOS v78 or later. On older OS versions, methods return status code 1003 (`ProviderOperationNotSupported`). You can require a minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/horizon/documentation/android-apps/min-os-versions/)) or handle error code 1003 at runtime.
+6. **Requires HzOS v79+ or v85+** -- `get()` and `getAccessToken()` require HzOS v79 or later; every other Users method requires HzOS v85 or later. A call the OS doesn't have fails with 1 (`InternalError`), not 1003 (`ProviderOperationNotSupported`); 1 also covers other failures, so require the minimum OS version in `AndroidManifest.xml` (see [Minimum OS Versions](https://developers.meta.com/vr/documentation/android-apps/min-os-versions/)) rather than branching on it.
 
-7. **No events or pagination** -- the Users API is a request/response API. Each call is independent and stateless. Friends lists are returned as complete lists, not paginated streams.
+7. **Paged methods** -- `getLoggedInUserFriends()` and `getBlockedUsers()` are paged (`PagedResults`); the rest are request/response.

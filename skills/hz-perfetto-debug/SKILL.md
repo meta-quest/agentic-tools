@@ -1,8 +1,8 @@
 ---
 name: hz-perfetto-debug
 license: Apache-2.0
-description: "Analyzes Meta VR and Horizon OS VR performance using Perfetto traces — frame timing, CPU/GPU bottlenecks, render pass analysis. Use when profiling frame drops, jank, or thermal issues on Meta VR devices. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear."
-allowed-tools: Bash(metavr:*), Bash(hzdb:*), Bash(npx:*)
+description: "Analyzes Meta VR and Horizon OS performance from Perfetto traces: frame timing, CPU/GPU bottlenecks, and render passes. Use when profiling frame drops, jank, or thermal issues on any build path."
+allowed-tools: Bash(metavr:*), Bash(npx:*)
 ---
 
 # Perfetto Debug Skill
@@ -27,7 +27,7 @@ These are the hard deadlines for each refresh rate. If a frame exceeds its targe
 |-------------|------------------|-------|
 | 120 Hz | 8.3 ms | Supported on Quest 2, Quest 3, Quest 3S |
 | 90 Hz | 11.1 ms | Supported on Quest 2, Quest Pro, Quest 3, Quest 3S |
-| 72 Hz | 13.9 ms | Default on all Quest devices |
+| 72 Hz | 13.9 ms | Baseline for interactive apps on all Meta VR devices |
 | 60 Hz | 16.7 ms | Media apps only (Quest 2); interactive apps must use 72 Hz+ |
 
 Missing a frame deadline by even 1 ms causes a stale frame (reprojection). Stale frames above 10% of total frames indicate a serious performance problem.
@@ -53,17 +53,22 @@ metavr perf capture
 # Specify duration and target app
 metavr perf capture --duration 10000 --app com.example.myapp
 
-# Enable GPU render stage tracing for detailed pass analysis
-metavr perf capture --gpu-render-stage
+# Add GPU render stages while keeping XR runtime tracing
+metavr perf capture --mode vr
 
-# Enable XR runtime metrics
-metavr perf capture --xr-runtime
+# Add GPU render stages and XR runtime tracing to a custom capture
+metavr perf capture --mode custom --gpu-render-stage --xr-runtime
 
 # Custom output name
 metavr perf capture -o my-session-name
 ```
 
-The capture auto-detects the foreground VR app if `--app` is not specified. CPU scheduling and GPU metrics tracing are enabled by default. The trace is pulled to your local machine automatically.
+The capture auto-detects the foreground VR app if `--app` is not specified. Standard mode enables CPU scheduling, GPU metrics, and XR runtime tracing; it overrides the individual category toggles. From the CLI, custom mode always enables CPU scheduling and GPU metrics; its category flags add to that baseline. The trace is pulled to your local machine automatically.
+
+Use Standard mode for baseline App-GPU frame timing. GPU render-stage tracing
+(`--mode vr` or `--mode custom --gpu-render-stage`) adds overhead that can
+inflate App-GPU frame times. Use those captures to diagnose individual render
+passes, not to decide whether the app meets its frame budget.
 
 ### 2. List Available Traces
 
@@ -84,14 +89,19 @@ Loads and processes the trace for analysis. Accepts a hex session ID, filename (
 ### 4. Get Performance Overview
 
 ```bash
-metavr perf context
+metavr perf analyze-trace <session-id>
 ```
 
-Returns a structured performance analysis including:
-- CPU and GPU frame timing statistics
-- Thread breakdown with utilization percentages
-- GPU counter summaries (if available)
-- Detected bottlenecks and recommendations
+This computes a performance report from the trace data. If Application
+SpaceWarp (ASW) was active during the capture, run
+`metavr perf analyze-trace <session-id> --asw`. This budgets two display
+intervals per app frame (for example, 45 FPS at 90 Hz). Leave `--asw` off for
+non-ASW captures. The flag requires metavr 1.8.0 or newer; upgrade before
+analyzing an ASW capture with an older CLI.
+
+For instructions on how to analyze the trace yourself, run
+`metavr perf context [session-id]`. It prints an analysis prompt, not
+measurements.
 
 ### 5. Run SQL Queries
 
@@ -200,7 +210,7 @@ Find frame start/end markers to segment per-frame analysis:
 
 ### Step 6: Analyze Expensive Functions
 
-Find what consumes the most time per frame:
+Find the longest-running instrumented functions. Slice durations measure inclusive wall time, not on-CPU time; nested slices can overlap.
 
 ```sql
 SELECT name, COUNT(*) AS call_count, SUM(dur)/1e6 AS total_ms, AVG(dur)/1e6 AS avg_ms

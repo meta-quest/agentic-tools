@@ -10,7 +10,7 @@ threading issues.
 |---|---|
 | `metavr perf capture` | Capture a Perfetto trace from a connected device |
 | `metavr perf load <session_id>` | Load a Perfetto trace for analysis |
-| `metavr perf context [session_id]` | Get CPU+GPU performance overview |
+| `metavr perf context [session_id]` | Print instructions for analyzing a Perfetto trace |
 | `metavr perf analyze-trace [session_id]` | Run a complete trace analysis |
 | `metavr perf open <session_id>` | Open a trace in ui.perfetto.dev |
 | `metavr perf query <session_id> <sql>` | Run SQL queries against a loaded trace |
@@ -24,7 +24,7 @@ threading issues.
 
 ## Performance Targets
 
-Meta VR headsets run at different refresh rates. Your app must hit the frame
+Meta VR devices run at different refresh rates. Your app must hit the frame
 budget for the configured refresh rate to avoid dropped frames and user discomfort.
 
 | Refresh Rate | Frame Budget |
@@ -113,8 +113,8 @@ Once loaded, the trace can be queried with `perf query`, `perf thread-state`, an
 
 ## metavr perf context
 
-Get a high-level performance analysis overview for a loaded trace, covering both
-CPU and GPU metrics.
+Print analysis instructions, not computed statistics. Pass a session ID to let
+metavr check whether the trace has GPU data and tailor the instructions.
 
 ```bash
 # Get context for a specific trace
@@ -124,15 +124,7 @@ metavr perf context my_session_id
 metavr perf context
 ```
 
-The context includes:
-
-- Frame timing statistics (average, p50, p90, p99)
-- Stale frame count and percentage
-- CPU thread utilization breakdown
-- GPU utilization and frequency data
-- Identified bottlenecks and recommendations
-
-This is the best starting point for any performance investigation.
+Run `metavr perf analyze-trace` for a computed report.
 
 ## metavr perf analyze-trace
 
@@ -147,6 +139,12 @@ metavr perf analyze-trace
 metavr perf analyze-trace my_session_id --focus gpu
 metavr perf analyze-trace my_session_id --focus frames
 ```
+
+If Application SpaceWarp (ASW) was active during the capture, run
+`metavr perf analyze-trace my_session_id --asw`. The flag budgets two display
+intervals per app frame (for example, 45 FPS at 90 Hz) instead of one. Leave
+`--asw` off for non-ASW captures. The flag requires metavr 1.8.0 or newer;
+upgrade before analyzing an ASW capture with an older CLI.
 
 Use this before custom SQL when you want a guided summary and recommended next
 steps.
@@ -361,7 +359,7 @@ metavr perf compare before_fix after_fix
 
 ## Tips
 
-- Always start with `metavr perf context` to get the big picture before diving into
+- Start with `metavr perf analyze-trace` for measured results before diving into
   specific queries.
 - Frame budgets are hard limits. Even occasional misses cause visible judder in VR.
 - Thermal throttling reduces GPU/CPU frequency over time. Check frequency counters

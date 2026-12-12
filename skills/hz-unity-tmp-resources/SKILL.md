@@ -1,7 +1,7 @@
 ---
 name: hz-unity-tmp-resources
 license: Apache-2.0
-description: Imports and configures TextMesh Pro Essential Resources for Unity projects targeting Meta VR and Horizon OS. Use when setting up TMP UI, fixing missing TMP materials or fonts, or resolving pink/magenta TMP text.
+description: Imports and configures TextMesh Pro Essential Resources in Unity projects for Meta VR and Horizon OS. Use when setting up TMP UI or fixing missing TMP fonts or materials and pink or magenta text.
 ---
 
 # TextMesh Pro Resources Import
@@ -31,8 +31,8 @@ Unity MCP server instead, see [references/unity-mcp-fallback.md](references/unit
 ## Step 1: Check if TMP resources are already imported
 
 ```bash
-unity command find_assets --type TMP_Settings --format json
-unity command find_assets --name "LiberationSans SDF" --format json
+unity --format json command find_assets --type TMP_Settings
+unity --format json command find_assets --name "LiberationSans SDF"
 ```
 
 `find_assets` needs **at least one** of `--type` / `--name` / `--label` — with none it fails
@@ -50,8 +50,51 @@ Two ways `count: 0` is *not* an error, so always judge on `count` rather than `s
 
 ## Step 2: Import TMP Essential Resources
 
-**IMPORTANT**: The TMP import opens a modal Unity dialog that requires manual user interaction. It
-cannot be fully automated.
+Two routes, and they are **not** interchangeable. **Default to 2a.** Use the menu item only when a
+human is at the Editor and available to click, because it opens a modal dialog that nothing can
+dismiss for them.
+
+### 2a. Default: the importer API (no dialog)
+
+Use the importer API directly. The call below passes `interactive: false`, which
+`ImportResources` forwards to `AssetDatabase.ImportPackage(path, interactive)`, so
+**no dialog opens** and nothing blocks:
+
+```csharp
+// AgentScripts/ImportTmp.cs — keep it outside Assets/ so writing it does not
+// trigger an import and a domain reload of its own.
+using UnityEditor;
+using TMPro;
+
+public static class ImportTmp
+{
+    public static void Run()
+    {
+        // Subscribe BEFORE importing: the import completes on this callback, not
+        // when ImportResources returns.
+        AssetDatabase.importPackageCompleted += _ => UnityEngine.Debug.Log("TMP import complete");
+        TMP_PackageResourceImporter.ImportResources(true, false, false);
+    }
+}
+```
+
+```bash
+unity --format json command run_script --file AgentScripts/ImportTmp.cs --entry ImportTmp.Run
+```
+
+The three arguments are `(importEssentials, importExamples, interactive)` — pass `true, false,
+false`. For the samples use `true, true, false`; they are large and rarely wanted. Never pass
+`true` as the third argument from an automated context: it opens the modal import dialog.
+
+**The import is asynchronous.** `ImportResources` returns before the assets exist; completion arrives
+on `AssetDatabase.importPackageCompleted`. So do not check for the assets in the same call — run
+Step 3 as a separate command, and if it reports `0`, wait and re-run rather than concluding the import
+failed.
+
+### 2b. Only when a human is at the Editor: the menu item
+
+**IMPORTANT**: This route opens a modal Unity dialog that requires manual user interaction. It
+cannot be automated.
 
 ```bash
 unity command menu --path "Window/TextMeshPro/Import TMP Essential Resources"
@@ -66,13 +109,30 @@ After executing, **you MUST**:
 The modal blocks the Editor, so expect this request to time out or return late — that is the dialog
 waiting on the user, not a failure.
 
+The dialog is not incidental: the menu item resolves to
+`TMP_PackageUtilities.ImportEssentialResources()`, which calls
+`AssetDatabase.ImportPackage(path, interactive: true)`. Nothing you pass to the menu command changes
+that.
+
+### Which route applies
+
+| Situation | Route |
+|---|---|
+| Anything automated, or no user to ask | **2a (importer API)** |
+| Interactive session, user available to click | 2b (menu item) |
+| Unsure | Ask the user — do not guess, and do not report an import you did not verify |
+
+If only the menu item is available to you and nobody is there to click it, say so plainly rather
+than calling it and reporting success: the dialog will sit open and the assets will not appear.
+
 ## Step 3: Verify import succeeded
 
-After the user confirms, re-run the checks and require both assets to exist:
+Re-run the checks and require both assets to exist — after the `importPackageCompleted` callback on
+route 2a, or after the user confirms on route 2b:
 
 ```bash
-unity command find_assets --name "LiberationSans SDF" --format json
-unity command find_assets --type TMP_Settings --format json
+unity --format json command find_assets --name "LiberationSans SDF"
+unity --format json command find_assets --type TMP_Settings
 ```
 
 A non-zero `count` for both is the bar. If either is `0`, the import did not complete — do not
@@ -104,7 +164,7 @@ public static class ReimportTmpShaders
 ```
 
 ```bash
-unity command run_script --file AgentScripts/ReimportTmpShaders.cs --entry ReimportTmpShaders.Run --format json
+unity --format json command run_script --file AgentScripts/ReimportTmpShaders.cs --entry ReimportTmpShaders.Run
 ```
 
 `--file` resolves against the project root, and keeping the script outside `Assets/` means writing it
@@ -118,13 +178,13 @@ If `Window/TextMeshPro/Import TMP Essential Resources` is not available:
 - TMP package may not be installed:
 
   ```bash
-  unity command package_add --identifier com.unity.textmeshpro --confirm true --wait true --format json
-  unity command package_list --scope installed --format json          # verify
+  unity --format json command package_add --identifier com.unity.textmeshpro --confirm true --wait true
+  unity --format json command package_list --scope installed          # verify
   ```
 
   `--wait true` blocks until the package resolves. A successful add forces a recompile and domain
   reload, so treat anything after it as a **separate** command rather than chaining in one script.
 
-## Integration with meta-quest-ui skill
+## Integration with hz-unity-meta-quest-ui skill
 
-This skill handles **importing TMP resources**. For VR-specific UI configuration (canvas setup, text sizing, viewing distances), use the **meta-quest-ui** skill after TMP resources are imported.
+This skill handles **importing TMP resources**. For VR-specific UI configuration (canvas setup, text sizing, viewing distances), use the **hz-unity-meta-quest-ui** skill after TMP resources are imported.

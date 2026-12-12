@@ -3,7 +3,7 @@
 - **Kotlin Package**: `horizon.platform.grouppresence`
 - Companion to [group-presence.md](group-presence.md) -- Group Presence-specific status codes.
 
-All suspend methods throw `GroupPresenceException` (extends `HzPlatformSdkException`); match these codes against `e.message`. See [group-presence.md](group-presence.md) for API usage and [group-presence-invites.md](group-presence-invites.md) for invite/roster/rejoin APIs.
+All suspend methods throw `GroupPresenceException` (extends `HzPlatformSdkException`); compare `e.code` with `GroupPresenceStatusCode.<Name>.value` (`horizon.platform.grouppresence.enums.GroupPresenceStatusCode`), or with the number for a code SDK 0.2.2 has no constant for. The paged calls (`getInvitableUsers()`, `getSentInvites()`, `getDestinations()`) throw `PageFetchException` instead; read the code from `(e.cause as? GroupPresenceException)?.code`. See [group-presence.md](group-presence.md) for API usage and [group-presence-invites.md](group-presence-invites.md) for invite, panel and dialog APIs.
 
 ## Group Presence-Specific Status Codes
 
@@ -48,4 +48,4 @@ All suspend methods throw `GroupPresenceException` (extends `HzPlatformSdkExcept
 | `SetRichPresencePushTokenNull` | 2204 | Push token is null | Check push notification setup |
 | `SetRichPresenceHeartbeatDisabled` | 2205 | Heartbeat is disabled | Check service configuration |
 
-For common status codes (0-6, 190, 1001-1005), see [common-setup.md](common-setup.md).
+For common status codes, see [common-setup.md](common-setup.md).

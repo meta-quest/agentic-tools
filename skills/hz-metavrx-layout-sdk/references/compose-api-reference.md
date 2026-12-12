@@ -1,8 +1,8 @@
 # Layout SDK — Jetpack Compose API reference
 
-Everything public lives in `metavrx.layout.window.compose` and its `.layout` and
-`.state` subpackages. For exact signatures, hover the symbol in your IDE; this
-page is the orientation.
+`SpatialScene` lives in `metavrx.layout.compose`. `SpatialWindow` and other
+window APIs live in `metavrx.layout.window.compose` and its `.layout` and
+`.state` subpackages.
 
 ## Entry points
 
@@ -52,7 +52,7 @@ The `theme` parameter wraps every window's content so your composition locals
 setContent {
   SpatialScene(
       platform = MetaVrPlatform,   // omit for default
-      configure = { /* feature composables, e.g. FocusMode() */ },
+      configure = { /* supported scene feature composables */ },
   ) { MainScreen() }
 }
 ```

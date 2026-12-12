@@ -1,0 +1,111 @@
+{
+  "scene": "xrsim_test_scene",
+  "facts_version": 1,
+  "units": "meters and degrees",
+  "coordinate_system": "OpenXR STAGE space = Godot world: +X right, +Y up, -Z forward (the start view direction); origin on the floor at the room center",
+  "start_pose": {
+    "position": [0, 1.6, 0],
+    "yaw_deg": 0,
+    "pitch_deg": 0,
+    "facing": "-Z",
+    "note": "XRSim's own default head height is 1.7 m (openxr_set_head_pose without a position keeps it); bearings do not depend on height"
+  },
+  "bearing_convention": "bearing_deg is the horizontal angle from the start view direction to the object: > 0 = to the LEFT (counter-clockwise seen from above), < 0 = to the RIGHT. Same sign as Web XRSim /input yaw_deg, so a head yaw equal to bearing_deg faces the object.",
+  "frame": {
+    "source": "XRSim left-eye compositor output: the Linux frame shm, or Web XRSim GET /frame at half size",
+    "orientation": "upright (navy background at the top, floor at the bottom), not mirrored",
+    "size_quest3": [1680, 1760],
+    "fov_deg": {"left": 54.2, "right": 39.8, "up": 50.0, "down": 49.0},
+    "fov_deg_by_profile": {
+      "Meta Quest 3": {"left": 54.2, "right": 39.8, "up": 50.0, "down": 49.0},
+      "Meta Quest 2": {"left": 49.2, "right": 44.9, "up": 48.0, "down": 50.0},
+      "Meta Quest 3S": {"left": 49.2, "right": 44.9, "up": 48.0, "down": 50.0}
+    },
+    "head_forward_at": [0.624, 0.509],
+    "note": "fov_deg and head_forward_at are for Meta Quest 3 (the default profile), measured from wall edges; they do not change with eye_resolution_scale. The left-eye image is asymmetric: straight ahead is right of the image center (x = 0.62 of the width). An object centered in the image is about 16 degrees LEFT of head-forward. The app renders a wider view (Godot reports L56.6 R50.3 U/D53.7 in its ready line); the composited frame is cropped to the FOV above."
+  },
+  "background": {"color": "dark navy blue", "rgb": [13, 13, 51], "where": "above the walls (the room has no ceiling)"},
+  "room": {
+    "size_m": [8, 3, 8],
+    "ceiling": false,
+    "floor": {"color": "dark gray", "rgb": [76, 76, 76]},
+    "walls": [
+      {"name": "FrontWall", "side": "front (-Z, ahead at the start pose)", "color": "light gray", "rgb": [217, 217, 217], "inner_face": "z = -4"},
+      {"name": "RightWall", "side": "right (+X)", "color": "orange", "rgb": [242, 153, 76], "inner_face": "x = 4"},
+      {"name": "LeftWall", "side": "left (-X)", "color": "lavender purple", "rgb": [153, 115, 217], "inner_face": "x = -4"},
+      {"name": "BackWall", "side": "back (+Z, behind at the start pose)", "color": "light cyan", "rgb": [115, 204, 217], "inner_face": "z = 4"}
+    ]
+  },
+  "objects": [
+    {
+      "name": "RedCube",
+      "shape": "cube, 0.4 m",
+      "color": "red",
+      "rgb": [255, 0, 0],
+      "position": [1.414, 1.6, -1.414],
+      "bearing_deg": -45.0,
+      "distance_m": 2.0,
+      "in_start_view": "only a thin sliver at the right edge"
+    },
+    {
+      "name": "BlueSphere",
+      "shape": "sphere, radius 0.25 m",
+      "color": "blue",
+      "rgb": [0, 0, 255],
+      "position": [-1.25, 1.3, -2.165],
+      "bearing_deg": 30.0,
+      "distance_m": 2.5,
+      "in_start_view": "yes: ahead-left, in front of the front wall, a bit below eye level"
+    },
+    {
+      "name": "GreenCone",
+      "shape": "cone, base radius 0.35 m, 1 m tall, standing on the floor",
+      "color": "green",
+      "rgb": [0, 204, 0],
+      "position": [-2.5, 0.5, 0],
+      "bearing_deg": 90.0,
+      "distance_m": 2.5,
+      "in_start_view": "no (to the left)"
+    },
+    {
+      "name": "YellowCylinder",
+      "shape": "cylinder, radius 0.3 m, 1.6 m tall, standing on the floor",
+      "color": "yellow",
+      "rgb": [255, 255, 0],
+      "position": [0, 0.8, 2.5],
+      "bearing_deg": 180.0,
+      "distance_m": 2.5,
+      "in_start_view": "no (behind)"
+    }
+  ],
+  "text": [
+    {
+      "text": "XRSIM TEST",
+      "on": "FrontWall",
+      "position": [0, 2.3, -3.94],
+      "color": "black",
+      "height_m": 0.5,
+      "expected": "upright and reading left to right (not mirrored), in the upper middle of the front wall"
+    }
+  ],
+  "start_view": {
+    "visible": [
+      "dark navy background across the top third",
+      "light gray front wall across the middle with black 'XRSIM TEST' text",
+      "lavender purple left wall at the left edge",
+      "dark gray floor across the bottom third",
+      "blue sphere ahead-left",
+      "a thin sliver of the red cube at the right edge"
+    ],
+    "not_visible": ["GreenCone", "YellowCylinder", "BackWall"]
+  },
+  "find": {
+    "object": "RedCube",
+    "turn": "right",
+    "yaw_deg_to_face": -45.0,
+    "head_orientation_xyzw_to_face": [0, -0.38268, 0, 0.92388],
+    "yaw_deg_to_center_in_frame": -60.5,
+    "accept_final_yaw_deg": [-68, -38],
+    "view_when_facing": "red cube near the middle of the image (x about 0.62), in front of the corner where the light gray front wall meets the orange right wall"
+  }
+}

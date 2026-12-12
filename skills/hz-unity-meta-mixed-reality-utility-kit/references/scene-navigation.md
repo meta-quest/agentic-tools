@@ -213,13 +213,13 @@ Order matters - an asset delete that triggers a confirmation dialog rolls back t
 
 ## Verification
 
-1. `unity command get_console_logs --severity error --format json` → zero errors.
+1. `unity --format json command get_console_logs --severity error` → zero errors.
 2. Enter Play mode. After `MRUK.SceneLoadedEvent` fires, `SceneNavigation.OnNavMeshInitialized` fires. The agent should immediately Warp and start moving.
 3. If the agent freezes or never moves, check in order:
    - `NavigableSurfaces != 0` — an empty navmesh has no triangles.
    - The agent is in the `Agents` list — `agentTypeID` mismatch silently breaks `SetDestination`.
    - `NavMesh.CalculateTriangulation().indices.Length > 0`.
-4. Optional visual check: `unity command capture_scene_view --format json` after a few seconds shows the agent moved from its spawn point.
+4. Optional visual check: `unity --format json command capture_scene_view` after a few seconds shows the agent moved from its spawn point.
 
 ## Common Failure Modes
 
@@ -234,6 +234,6 @@ Order matters - an asset delete that triggers a confirmation dialog rolls back t
 
 ## Doc Reference
 
-- https://developers.meta.com/horizon/documentation/unity/unity-sample-mruk-navmesh
-- https://developers.meta.com/horizon/documentation/unity/unity-mr-utility-kit-overview
+- https://developers.meta.com/vr/documentation/unity/unity-sample-mruk-navmesh
+- https://developers.meta.com/vr/documentation/unity/unity-mr-utility-kit-overview
 - API: search via `metavr docs search "MRUK NavMesh"` for the latest version

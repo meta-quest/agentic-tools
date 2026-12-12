@@ -1,8 +1,8 @@
 ---
 name: hz-simpleperf-debug
 license: Apache-2.0
-description: "Profiles Meta VR and Horizon OS application CPU performance using simpleperf — workload classification, CPU hotspot recording, kernel overhead measurement. Use when diagnosing whether an app is CPU-bound, memory-bound, or I/O-bound on Meta VR devices. Build paths: all Meta VR app stacks; use hz-quest-verify-first if the build path is unclear."
-allowed-tools: Bash(metavr:*), Bash(hzdb:*)
+description: "Profiles Meta VR and Horizon OS app CPU performance with simpleperf: CPU hotspots and kernel overhead. Use when deciding whether an app is CPU-, memory-, or I/O-bound on device."
+allowed-tools: Bash(metavr:*)
 ---
 
 # Simpleperf Debug Skill
@@ -45,7 +45,18 @@ Examples below use the bare `metavr` command; if you use the npm distribution, p
 
 ### 1. Classify the Workload
 
-Before optimizing, determine the bottleneck type:
+Before classifying, check that the device includes `simpleperf` and exposes the
+required performance monitoring unit (PMU) counters. Check with
+`metavr adb shell which simpleperf` and `metavr adb shell simpleperf list hw`.
+
+For an Android app, use a running debuggable build or add
+`<profileable android:shell="true" />` inside `<application>` in its manifest,
+then rebuild and reinstall it. Developer Mode alone does not grant profiling
+access. A non-app process targeted by PID needs a device with root ADB access.
+
+If the device rejects a counter or returns no PMU data, use `metavr perf capture`
+to investigate with Perfetto instead. Do not infer a workload class from
+missing counters.
 
 ```bash
 # Classify the foreground app's workload (10-second sample)

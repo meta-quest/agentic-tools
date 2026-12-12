@@ -1,3 +1,6 @@
 node_modules/
 .DS_Store
 *.log
+.claude/settings.local.json
+__pycache__/
+*.py[cod]

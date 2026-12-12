@@ -1,7 +1,7 @@
 # Application Lifecycle API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-app-to-app-travel/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-app-to-app-travel/
 - **Namespace**: Oculus.Platform
 
 ## Overview
@@ -134,7 +134,7 @@ The string payload is opaque -- always re-fetch full details with `GetLaunchDeta
 | Field | Type | Description |
 |-------|------|-------------|
 | `LaunchType` | `LaunchType` | How the user arrived (Normal, Invite, Deeplink, etc.) |
-| `DeeplinkMessage` | `string` | Opaque string set via `Application.LaunchOtherApp` or `GroupPresence.SetDeeplinkMessageOverride` |
+| `DeeplinkMessage` | `string` | Opaque string set via `Application.LaunchOtherApp` or `GroupPresenceOptions.SetDeeplinkMessageOverride` |
 | `DestinationApiName` | `string` | The Destination the user wants to go to |
 | `LobbySessionID` | `string` | The lobby session for invite/deeplink |
 | `MatchSessionID` | `string` | The match session for invite/deeplink |
@@ -261,6 +261,6 @@ appLifecycle.LaunchProcessed += details =>
 
 ## Useful Links
 
-- [Meta VR App-to-App Travel & Deeplinks (Unity)](https://developers.meta.com/horizon/documentation/unity/ps-app-to-app-travel/)
-- [Destinations Overview](https://developers.meta.com/horizon/documentation/unity/ps-destinations-overview/)
+- [Meta VR App-to-App Travel & Deeplinks (Unity)](https://developers.meta.com/vr/documentation/unity/ps-app-to-app-travel/)
+- [Destinations Overview](https://developers.meta.com/vr/documentation/unity/ps-destinations-overview/)
 - [Meta Horizon Developer Dashboard](https://developers.meta.com/horizon/manage/)

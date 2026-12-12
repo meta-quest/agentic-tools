@@ -1,15 +1,15 @@
 ---
 name: hz-unity-code-review
 license: Apache-2.0
-description: Reviews Unity code targeting Meta VR and Horizon OS for performance issues, rendering best practices, and common VR pitfalls. Use during code review or when diagnosing Meta VR performance problems in Unity projects.
-allowed-tools: Bash(metavr:*), Bash(hzdb:*)
+description: "Reviews Unity code for Meta VR and Horizon OS: performance, rendering practices, and common VR pitfalls. Use during Unity code review or to diagnose Meta VR performance problems in Unity."
+allowed-tools: Bash(metavr:*)
 ---
 
 # Unity Code Review for Meta VR
 
 ## When to Use
 
-Use this skill when reviewing Unity C# code or project settings that target Meta VR headsets. This includes:
+Use this skill when reviewing Unity C# code or project settings that target Meta VR devices. This includes:
 
 - Reviewing scripts for VR performance issues
 - Checking rendering pipeline configuration and settings
@@ -22,27 +22,26 @@ Use this skill when reviewing Unity C# code or project settings that target Meta
 
 ### 1. Rendering Pipeline Configuration
 
-Meta VR applications must use the Universal Render Pipeline (URP) with specific settings optimized for mobile VR. The Built-in Render Pipeline is not recommended for new Meta VR projects.
+Review the project's active render pipeline. URP is recommended for new Meta VR projects, but existing projects can still use the Built-in Render Pipeline. Meta XR SDK support for Built-in shaders is deprecated; check the Project Setup Tool for affected assets and verify that any features the app needs support its pipeline.
 
 Critical settings to verify:
 
 - **Single-pass multiview** must be enabled (Player Settings > XR Plug-in Management > Oculus > Stereo Rendering Mode)
 - **Vulkan** should be the primary graphics API
-- **Linear color space** is required for correct lighting
-- **HDR** should be disabled in URP asset settings
+- **Linear color space** is required for Android builds using the Meta XR Core SDK with Unity OpenXR or Oculus XR Plugin. The build check enforces Linear even when the Project Setup Tool lists it as Recommended because the Unity OpenXR package is absent.
+- **HDR** should be disabled when the app does not need it. In URP projects, check the URP Asset; for Built-in projects, review the camera settings.
 - **Post-processing** should be minimal or disabled
 
 ### 2. Draw Call Budgets and Batching
 
-Meta VR has draw call budgets that vary by workload complexity. Every draw call has CPU overhead that directly impacts frame timing.
+These Quest draw-call and triangle ranges are profiling starting points, not hardware limits. Track SetPass calls as a diagnostic for shader state changes. Profile CPU and GPU frame timing on each target device; do not apply the Quest ranges to Meta VR Glasses.
 
-| Metric | Quest 2 / Quest Pro | Quest 3 / Quest 3S | Meta VR Glasses |
-|--------|---------------------|---------------------|-----------------|
-| Draw calls (busy simulation) | 80-200 | 200-300 | 200-300 |
-| Draw calls (medium simulation) | 200-300 | 400-600 | 400-600 |
-| Draw calls (light simulation) | 400-600 | 700-1000 | 700-1000 |
-| Triangles per frame | 750K-1M | 1M-2M | 1M-2M |
-| SetPass calls | < 50 | < 80 | < 80 |
+| Metric | Quest 2 / Quest Pro | Quest 3 / Quest 3S |
+|--------|---------------------|---------------------|
+| Draw calls (busy simulation) | 80-200 | 200-300 |
+| Draw calls (medium simulation) | 200-300 | 400-600 |
+| Draw calls (light simulation) | 400-600 | 700-1000 |
+| Triangles per frame | 750K–1M | 1.3M–1.8M |
 
 Enable and verify:
 - Static batching for non-moving geometry
@@ -54,7 +53,7 @@ Enable and verify:
 
 Mobile GPUs on Meta VR cannot handle desktop-class shaders. Review all materials for:
 
-- Use of URP/Lit or URP/Simple Lit instead of Standard shader
+- In URP projects, prefer URP/Lit or URP/Simple Lit. In Built-in projects, prefer compatible mobile shaders over expensive Standard variants.
 - Custom shaders that minimize texture samples and ALU operations
 - Avoidance of real-time shadows where possible (bake instead)
 - No screen-space effects (SSAO, SSR, screen-space shadows)
@@ -119,12 +118,12 @@ Audio is often overlooked but can impact performance:
 
 | Area | Target | Notes |
 |------|--------|-------|
-| Draw calls | 80-200 (busy) to 400-600 (light) | Use batching, instancing, atlasing |
-| Triangles | 750K-1M/frame | Use LODs, occlusion culling |
-| Texture resolution | Max 2K, 4K sparingly | ASTC compression required |
-| Shader | URP mobile shaders | No Standard shader, no screen-space effects |
+| Draw calls | Profile per device and workload | Use batching, instancing, and atlasing where they improve measured frame timing |
+| Triangles | Profile per device and scene | Use the Quest examples above as starting points; measure the impact of LODs and occlusion culling |
+| Texture resolution | Max 2K, 4K sparingly | ASTC compression recommended |
+| Shader | Mobile shaders for the active pipeline | Prefer simpler variants; avoid screen-space effects |
 | Rendering mode | Single-pass multiview | Must be enabled in XR settings |
-| FFR | Enabled (High or HighTop) | Fixed foveated rendering reduces edge fragment cost |
+| FFR | Tune per scene on device | Use Off where there is headroom and edge detail matters |
 | MSAA | 4x quality / 2x perf | Free on tile-based GPU when configured correctly |
 | Target frame rate | 72 Hz minimum | 90 Hz recommended, 120 Hz for smooth experiences |
 | GC allocations | 0 B/frame in steady state | No allocations in Update/LateUpdate/FixedUpdate |

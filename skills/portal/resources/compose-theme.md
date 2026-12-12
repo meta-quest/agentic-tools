@@ -1,6 +1,6 @@
 # Portal Jetpack Compose theme starter
 
-A concrete, copy-paste Compose theme that conforms to Portal's design requirements. This is the *how* in code; `design-guidelines.md` is the *why* (typography rationale, accessibility, TV / D-pad, Smart Camera UX, viewing-distance reasoning). Read both — where a value here is a baseline, `design-guidelines.md` tells you when to scale it up.
+A concrete, copy-paste Compose theme that conforms to Portal's design requirements. This is the *how* in code; `design-guidelines.md` is the *why* (typography rationale, accessibility, TV / D-pad, Camera UX, viewing-distance reasoning). Read both — where a value here is a baseline, `design-guidelines.md` tells you when to scale it up.
 
 Follow these rules exactly. Each one prevents a class of bug that's visible on the device.
 
@@ -206,6 +206,6 @@ Do **not** add `androidx.compose.ui:ui-text-google-fonts` and do **not** wire up
 
 ## Reference
 
-- `design-guidelines.md` — prose principles: typography rationale, spacing, color tokens, accessibility (WCAG / TalkBack), TV / D-pad, Smart Camera UX, viewing-distance reasoning
+- `design-guidelines.md` — prose principles: typography rationale, spacing, color tokens, accessibility (WCAG / TalkBack), TV / D-pad, Camera UX, viewing-distance reasoning
 - `app-requirements.md` — manifest, icons, no-GMS constraints, top system overlay scrim snippet
-- General Horizon Android app design requirements: <https://developers.meta.com/horizon/documentation/android-apps/design-requirements>
+- General Horizon Android app design requirements: <https://developers.meta.com/vr/documentation/android-apps/design-requirements>

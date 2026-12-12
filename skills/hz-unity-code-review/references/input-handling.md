@@ -4,7 +4,7 @@ This document covers controller input, hand tracking, and eye tracking implement
 
 ## Controller Input
 
-Quest controllers are the primary input method for most VR applications. Use the `OVRInput` API instead of Unity's legacy `Input` system for reliable Quest-specific input handling.
+Controllers are the primary input method for most VR applications on Meta Quest. Use the `OVRInput` API instead of Unity's legacy `Input` system for reliable controller input handling.
 
 ### Basic Controller Input
 
@@ -174,22 +174,23 @@ public class EyeTrackingInput : MonoBehaviour
     [SerializeField] private OVREyeGaze _leftEyeGaze;
     [SerializeField] private OVREyeGaze _rightEyeGaze;
 
-    private bool _hasPermission;
+    private const OVRPermissionsRequester.Permission EyeTracking =
+        OVRPermissionsRequester.Permission.EyeTracking;
 
-    async void Start()
+    void Start()
     {
-        // Request eye tracking permission
-        _hasPermission = await OVRPermissionsRequester.Request(
-            OVRPermissionsRequester.Permission.EyeTracking
-        );
+        if (!OVRPermissionsRequester.IsPermissionGranted(EyeTracking))
+        {
+            OVRPermissionsRequester.Request(new[] { EyeTracking });
+        }
     }
 
     void Update()
     {
-        if (!_hasPermission) return;
+        if (!OVRPermissionsRequester.IsPermissionGranted(EyeTracking)) return;
 
         // Check if eye tracking is valid
-        if (_leftEyeGaze != null && _leftEyeGaze.EyeTrackingEnabled)
+        if (_leftEyeGaze != null && _leftEyeGaze.isActiveAndEnabled && _leftEyeGaze.EyeTrackingEnabled)
         {
             // Get gaze direction (in world space)
             Vector3 gazeDirection = _leftEyeGaze.transform.forward;
@@ -216,7 +217,8 @@ public class EyeTrackingInput : MonoBehaviour
 
 ### Eye Tracking Best Practices
 
-- Always check permission before accessing eye tracking data
+- Always check permission before accessing eye tracking data. With `OVREyeGaze`, request through `OVRPermissionsRequester` as above so a component that disabled itself while waiting can receive the SDK's `PermissionGranted` event.
+- If your app needs explicit grant or denial callbacks, register Unity Android permission callbacks before making your own request. A direct Unity request does not raise the SDK event. Handle an existing grant explicitly, and enable any intended `OVREyeGaze` components still waiting for permission only after you confirm the grant. On denial, keep gaze off and use alternate input.
 - Provide a fallback interaction method for users who deny the permission
 - Use eye tracking as a complement to other input, not the sole input method
 - Smooth gaze data to reduce jitter (apply a low-pass filter)
@@ -227,10 +229,10 @@ public class EyeTrackingInput : MonoBehaviour
 ### Use OVRInput, Not Unity Input
 
 ```csharp
-// BAD: Unity's legacy Input system does not reliably map Quest buttons
+// BAD: Unity's legacy Input system does not reliably map controller buttons
 if (Input.GetButtonDown("Fire1")) { }
 
-// GOOD: OVRInput is purpose-built for Quest
+// GOOD: OVRInput is purpose-built for Meta Quest controllers
 if (OVRInput.GetDown(OVRInput.Button.PrimaryIndexTrigger)) { }
 ```
 

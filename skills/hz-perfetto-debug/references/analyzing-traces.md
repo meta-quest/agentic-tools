@@ -171,9 +171,12 @@ WHERE tt.utid = <MAIN_THREAD_UTID>
   AND s.name = 'PlayerLoop'
 ```
 
-## Step 5: CPU Breakdown — Expensive Functions
+## Step 5: Inspect Instrumented Function Durations
 
 ### Top Functions by Total Time
+
+These are inclusive wall durations, not CPU time. A slice can include waiting,
+and nested slices can count the same elapsed time more than once.
 
 ```sql
 SELECT

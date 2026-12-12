@@ -40,7 +40,7 @@ inside the main activity's intent filter.
 - **CPU bound:** Optimize game logic, reduce physics complexity, use async operations
 - **Both:** Consider lowering visual quality settings or implementing dynamic resolution
 
-Target: 72 Hz sustained on Quest 2, 90 Hz on Quest 3 and Meta VR Glasses.
+Immersive apps must maintain at least 60 rendered fps, subject to the [Application SpaceWarp, loading, and streaming/recording exceptions](https://developers.meta.com/vr/resources/vrc-quest-performance-1/#exceptions). Immersive apps must use an [allowed display refresh rate](https://developers.meta.com/vr/resources/vrc-quest-performance-1/#criteria). The listed interactive rates apply to interactive apps; media apps may use 60 Hz on devices that support it. Higher rendering rates are quality targets, not separate VRC minima.
 
 ### Load time exceeds limit
 
@@ -99,7 +99,7 @@ metavr capture screenshot -o screenshot.png
 **Fix:** Ensure all required assets are uploaded:
 - App icon: 1024 x 1024 px
 - Hero art: 2560 x 1440 px
-- Minimum 3 screenshots: 2560 x 1440 px
+- Exactly five unique, unedited screenshots for immersive Quest apps: 2560 x 1440 px; other app types follow the Dashboard's screenshot requirements
 
 ## Content Rejections
 

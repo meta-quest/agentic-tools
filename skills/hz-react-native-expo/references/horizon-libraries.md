@@ -33,9 +33,9 @@ availability checks — prefer those where they exist.
 
 ## expo-horizon-location
 
-Quest devices have **no GPS**, so accuracy and update frequency are limited, and
+Meta VR devices have **no GPS**, so accuracy and update frequency are limited, and
 geocoding, device heading, and background location are **not** supported. Some
-unsupported features throw on Quest — guard with `isHorizonDevice()` and provide a
+unsupported features throw on Horizon OS — guard with `isHorizonDevice()` and provide a
 fallback.
 
 ```bash
@@ -45,7 +45,7 @@ npm uninstall expo-location             # or: yarn remove expo-location
 
 1. Replace the `expo-location` config plugin with `expo-horizon-location` in
    `app.json`/`app.config.js`.
-2. Run the app with the Quest flavor (`yarn quest`).
+2. Run the app with the `quest` flavor (`yarn quest`).
 3. Update imports:
 
    ```javascript
@@ -100,9 +100,9 @@ A small number of dependencies and permissions aren't available on Horizon OS.
 authoritative lists when a library misbehaves:
 
 - Unsupported dependencies —
-  https://developers.meta.com/horizon/documentation/android-apps/unsupported-dependencies
+  https://developers.meta.com/vr/documentation/android-apps/port-an-existing-app/#unsupported-dependencies
 - Unsupported permissions —
-  https://developers.meta.com/horizon/documentation/android-apps/unsupported-permissions
+  https://developers.meta.com/vr/documentation/android-apps/port-an-existing-app/#unsupported-permissions
 
 For anything requiring custom native code, you already need a development build
 (see [`expo-horizon-core-setup.md`](expo-horizon-core-setup.md)); add the native

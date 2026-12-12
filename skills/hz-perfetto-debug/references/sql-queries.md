@@ -129,41 +129,48 @@ ORDER BY ms_bucket
 
 ### Thread CPU Time Breakdown
 
+Sum on-CPU scheduling intervals. Instrumented `slice.dur` measures elapsed
+wall time, which can include time off-CPU and overlap with nested slices.
+This query needs scheduling data; missing rows do not mean zero CPU use.
+
 ```sql
--- How much CPU time each thread consumed across the trace
 SELECT
   t.name AS thread_name,
   t.utid,
-  CAST(SUM(s.dur) / 1e6 AS REAL) AS cpu_time_ms,
-  COUNT(s.id) AS slice_count
-FROM thread t
-JOIN thread_track tt ON tt.utid = t.utid
-JOIN slice s ON s.track_id = tt.id
-WHERE t.upid = <TARGET_UPID>
+  SUM(s.dur) / 1e6 AS cpu_time_ms
+FROM sched_slice s
+JOIN thread t USING (utid)
+WHERE t.upid = <TARGET_UPID> AND s.dur > 0
 GROUP BY t.utid
 ORDER BY cpu_time_ms DESC
 ```
 
 ### Thread State Analysis
 
+Use `thread_state` for running, runnable, and sleeping intervals. `sched_slice`
+only covers on-CPU intervals; `end_state` describes how a run ended, not time
+spent in that state. Percentages below are relative to the thread's recorded
+positive-duration intervals, not the entire trace.
+
 ```sql
--- How much time a thread spent in each state (running, sleeping, blocked)
--- Uses the sched_slice table which records OS-level scheduling
+WITH states AS (
+  SELECT state, dur
+  FROM thread_state
+  WHERE utid = <UTID> AND dur > 0
+)
 SELECT
   CASE state
     WHEN 'Running' THEN 'Running (on CPU)'
     WHEN 'S' THEN 'Sleeping (interruptible)'
-    WHEN 'D' THEN 'Blocked (uninterruptible, I/O)'
+    WHEN 'D' THEN 'Blocked (uninterruptible)'
     WHEN 'R' THEN 'Runnable (waiting for CPU)'
     WHEN 'R+' THEN 'Runnable (preempted)'
     ELSE state
   END AS thread_state,
   COUNT(*) AS occurrences,
   CAST(SUM(dur) / 1e6 AS REAL) AS total_ms,
-  CAST(100.0 * SUM(dur) / (SELECT SUM(dur) FROM sched_slice WHERE utid = <UTID>)
-    AS REAL) AS pct
-FROM sched_slice
-WHERE utid = <UTID>
+  100.0 * SUM(dur) / (SELECT SUM(dur) FROM states) AS pct
+FROM states
 GROUP BY state
 ORDER BY total_ms DESC
 ```

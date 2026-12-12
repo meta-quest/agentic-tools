@@ -65,18 +65,25 @@ internal class CommandScript : IRunCommand
     {
         var path = "Assets/MyChar/MyChar.fbx";
         var importer = (UnityEditor.ModelImporter)UnityEditor.AssetImporter.GetAtPath(path);
-        importer.globalScale = 0.46f;
-        importer.useFileScale = false;
-        importer.animationType = UnityEditor.ModelImporterAnimationType.Human;
+
+        // Write the serialized field like the Inspector does: the ModelImporter.globalScale setter
+        // corrupts a Humanoid's stored avatar skeleton. Leave useFileScale (Convert Units) on.
+        var serializedImporter = new UnityEditor.SerializedObject(importer);
+        serializedImporter.FindProperty("m_GlobalScale").floatValue *= 0.46f; // targetHeight / currentHeight
+        serializedImporter.ApplyModifiedPropertiesWithoutUndo();
         importer.SaveAndReimport();
         UnityEditor.AssetDatabase.Refresh();
-        result.Log("Reimported " + path);
+        result.Log("Reimported " + path + " at globalScale=" + importer.globalScale);
     }
 }
 ```
 
+Don't set `importer.globalScale` directly: on Humanoid models that corrupts the stored avatar skeleton
+and logs an `Avatar Rig Configuration mis-match` error.
+
 Then re-run `RunDefaultRetargetingSetup` in a **separate** command — `SaveAndReimport()` triggers an
-asset import, and the regeneration must see the new T-pose.
+asset import, and the rebuild must see the new T-pose. On older MSDK versions that reuse the stored
+T-pose, first set the `<asset>-metadata.asset`'s `ConfigJson` property to `null` and save it.
 
 ## Immutable package assets
 

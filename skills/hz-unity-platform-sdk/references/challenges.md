@@ -1,18 +1,18 @@
 # Challenges API
 
 - **Unity Package**: com.meta.xr.sdk.platform
-- **Documentation**: https://developers.meta.com/horizon/documentation/unity/ps-challenges/
+- **Documentation**: https://developers.meta.com/vr/documentation/unity/ps-challenges/
 - **Namespace**: Oculus.Platform
 
 ## Overview
 
-1. Create time-bound challenges tied to existing leaderboards
-2. List challenges with viewer filters (participating, invited, all visible)
-3. Get challenge details and entries
-4. Join, leave, and decline challenge invites
-5. Invite users to challenges
-6. Update or delete challenges
-7. Integrate with leaderboard score submission (automatic)
+1. List challenges with viewer filters (participating, invited, all visible)
+2. Get challenge details and entries
+3. Join, leave, and decline challenge invites
+4. Invite users to challenges
+5. Integrate with leaderboard score submission (automatic)
+
+Don't create, change or delete challenges from the client: `Challenges.Create`, `UpdateInfo` and `Delete` are deprecated. The [Challenges server APIs](https://developers.meta.com/vr/documentation/unity/ps-challenges-s2s/) page covers the server calls and their support status.
 
 > For setup, initialization, and common patterns, see [common-setup.md](common-setup.md).
 
@@ -21,47 +21,10 @@
 Challenges require an existing **Leaderboard**. If you haven't set one up, see [leaderboards.md](leaderboards.md) first.
 
 1. **Create a leaderboard** in the Developer Dashboard. Note its **API Name** (case-sensitive).
-2. Any app that uses Leaderboards automatically gets Challenges. They appear in the Scoreboards UI on the headset, and `Leaderboards.WriteEntry` returns affected challenge IDs in its response.
+2. Any app that uses Leaderboards automatically gets Challenges. This makes the feature available; your app's own `Challenges` calls still need the Challenges grant in step 3.
+3. **Request the Challenges grant in Data Use Checkup (DUC)** at `https://developers.meta.com/horizon/manage/applications/<APP_ID>/data-use-checkup/`. `Challenges` calls need the Challenges grant and fail without it. The users they return also need User ID and User Profile: without them, IDs come back as `"0"` and names are empty or omitted. See [Complete data use checkup](https://developers.meta.com/vr/resources/publish-data-use/) for the review process.
 
 ## API Usage
-
-### Create a Challenge
-
-A Challenge is built around an existing Leaderboard. Set the time window with `SetStartDate` / `SetEndDate` (both `DateTime`, UTC), and pick a visibility level.
-
-```csharp
-public async Task<ulong> CreateChallenge(string leaderboardName, string title, TimeSpan duration)
-{
-    if (!Core.IsInitialized()) return 0;
-
-    var options = new ChallengeOptions();
-    options.SetTitle(title);
-    options.SetDescription("Highest score wins!");
-    options.SetLeaderboardName(leaderboardName);
-    options.SetVisibility(ChallengeVisibility.InviteOnly);
-    var now = DateTime.UtcNow;
-    options.SetStartDate(now);
-    options.SetEndDate(now.Add(duration));
-
-    try
-    {
-        Message<Challenge> msg = await Challenges.Create(leaderboardName, options);
-        if (msg.IsError)
-        {
-            Debug.LogError($"Challenges.Create failed: {msg.GetError().Message}");
-            return 0;
-        }
-        Challenge ch = msg.Data;
-        Debug.Log($"Created challenge {ch.ID} ('{ch.Title}'), ends {ch.EndDate:u}");
-        return ch.ID;
-    }
-    catch (Exception e)
-    {
-        Debug.LogException(e);
-        return 0;
-    }
-}
-```
 
 ### List Challenges
 
@@ -74,9 +37,9 @@ public async Task<List<Challenge>> ListMyChallenges(int limit = 25)
 
     var filter = new ChallengeOptions();
     filter.SetViewerFilter(ChallengeViewerFilter.ParticipatingOrInvited);
-    filter.SetIncludeActiveChallenges = true;
-    filter.IncludeFutureChallenges = true;
-    filter.IncludePastChallenges = false;
+    filter.SetIncludeActiveChallenges(true);
+    filter.SetIncludeFutureChallenges(true);
+    filter.SetIncludePastChallenges(false);
 
     var msg = await Challenges.GetList(filter, limit);
     if (msg.IsError) return new();
@@ -147,27 +110,6 @@ public async Task<bool> InviteUsers(ulong challengeId, ulong[] userIds)
 
 `InviteUsers` requires user IDs you've already retrieved (e.g., via `GroupPresence.GetInvitableUsers`, `Users.GetLoggedInUserFriends`, or a roster you maintain).
 
-### Update or Delete a Challenge
-
-The user must have permission (typically the creator) to mutate the challenge.
-
-```csharp
-public async Task<bool> UpdateChallenge(ulong challengeId, string newTitle, string newDescription)
-{
-    var options = new ChallengeOptions();
-    options.SetTitle(newTitle);
-    options.SetDescription(newDescription);
-    var msg = await Challenges.UpdateInfo(challengeId, options);
-    return !msg.IsError;
-}
-
-public async Task<bool> DeleteChallenge(ulong challengeId)
-{
-    var msg = await Challenges.Delete(challengeId);
-    return !msg.IsError;
-}
-```
-
 ### Hook into Leaderboard Score Submission
 
 When `Leaderboards.WriteEntry` is called, the Platform automatically updates any Challenges tied to that leaderboard. Your code doesn't need to submit twice.
@@ -187,7 +129,7 @@ private ChallengeOptions BuildActiveChallengeFilter(string leaderboardName)
     var f = new ChallengeOptions();
     f.SetLeaderboardName(leaderboardName);
     f.SetViewerFilter(ChallengeViewerFilter.Participating);
-    f.IncludeActiveChallenges = true;
+    f.SetIncludeActiveChallenges(true);
     return f;
 }
 ```
@@ -198,7 +140,6 @@ private ChallengeOptions BuildActiveChallengeFilter(string leaderboardName)
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `Challenges.Create(leaderboardName, options)` | `Request<Challenge>` | Create a new challenge bound to a leaderboard |
 | `Challenges.Get(challengeId)` | `Request<Challenge>` | Fetch a single challenge by ID |
 | `Challenges.GetList(options, limit)` | `Request<ChallengeList>` | List challenges matching filters |
 | `Challenges.GetEntries(id, limit, filter, startAt)` | `Request<ChallengeEntryList>` | Fetch challenge entries |
@@ -208,8 +149,6 @@ private ChallengeOptions BuildActiveChallengeFilter(string leaderboardName)
 | `Challenges.Leave(id)` | `Request<Challenge>` | Leave a challenge |
 | `Challenges.DeclineInvite(id)` | `Request<Challenge>` | Decline a challenge invite |
 | `Challenges.InviteUsers(id, userIds)` | `Request<Challenge>` | Invite users by ID |
-| `Challenges.UpdateInfo(id, options)` | `Request<Challenge>` | Update challenge metadata |
-| `Challenges.Delete(id)` | `Request` | Delete a challenge |
 | `Challenges.GetNextChallenges(list)` | `Request<ChallengeList>` | Next page of challenges |
 | `Challenges.GetNextEntries(list)` | `Request<ChallengeEntryList>` | Next page of entries |
 
@@ -228,7 +167,9 @@ private ChallengeOptions BuildActiveChallengeFilter(string leaderboardName)
 | `ChallengeViewerFilter` | `AllVisible`, `Participating`, `Invited`, `ParticipatingOrInvited`, `Unknown` |
 | `ChallengeCreationType` | `UserCreated`, `DeveloperCreated`, `Unknown` |
 
-### Visibility Options
+### `Challenge.Visibility` Values
+
+`GetList` doesn't filter on visibility; read it from each returned `Challenge`.
 
 | `ChallengeVisibility` | Meaning |
 |------------------------|---------|
@@ -249,9 +190,8 @@ private ChallengeOptions BuildActiveChallengeFilter(string leaderboardName)
 
 | Mistake | Fix |
 |---------|-----|
-| Trying to create a Challenge without a Leaderboard | Challenges always reference an existing Leaderboard's API name. Set up the Leaderboard first. |
-| Calling `Challenges.Create` before init | Always check `Core.IsInitialized()`. |
-| Using local time instead of UTC for start/end dates | Use `DateTime.UtcNow` and add UTC offsets. The platform stores dates in Unix epoch seconds. |
+| Calling `Challenges` methods before init | Always check `Core.IsInitialized()`. |
+| Comparing `Challenge.StartDate` / `EndDate` with `DateTime.Now` | Both are UTC, read from Unix epoch seconds: compare them with `DateTime.UtcNow`, and call `ToLocalTime()` only to display them. |
 | Submitting scores to a Challenge directly | Don't -- call `Leaderboards.WriteEntry` on the underlying leaderboard. Challenges are updated automatically. |
 | Forgetting that `ParticipantsOptional` / `InvitedUsersOptional` can be null | They are nullable. Null-check before iterating. |
 | Inviting users without their IDs | Get IDs first via `Users.GetLoggedInUserFriends` or `GroupPresence.GetInvitableUsers`. |
@@ -265,7 +205,6 @@ private ChallengeOptions BuildActiveChallengeFilter(string leaderboardName)
 ```csharp
 using Oculus.Platform;
 using Oculus.Platform.Models;
-using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -273,7 +212,6 @@ using UnityEngine;
 public class ChallengeManager : MonoBehaviour
 {
     [SerializeField] private string appId = "YOUR_APP_ID";
-    [SerializeField] private string leaderboardName = "high_scores";
 
     private bool isInitialized;
 
@@ -283,33 +221,13 @@ public class ChallengeManager : MonoBehaviour
         isInitialized = !msg.IsError;
     }
 
-    public async Task<Challenge> CreateWeeklyChallenge(string title)
-    {
-        if (!isInitialized) return null;
-        var opts = new ChallengeOptions();
-        opts.SetTitle(title);
-        opts.SetDescription($"Compete this week on {leaderboardName}!");
-        opts.SetLeaderboardName(leaderboardName);
-        opts.SetVisibility(ChallengeVisibility.Public);
-        opts.SetStartDate(DateTime.UtcNow);
-        opts.SetEndDate(DateTime.UtcNow.AddDays(7));
-
-        var msg = await Challenges.Create(leaderboardName, opts);
-        if (msg.IsError)
-        {
-            Debug.LogError($"Create: {msg.GetError().Message}");
-            return null;
-        }
-        return msg.Data;
-    }
-
     public async Task<List<Challenge>> LoadMyChallenges()
     {
         if (!isInitialized) return new();
         var f = new ChallengeOptions();
         f.SetViewerFilter(ChallengeViewerFilter.ParticipatingOrInvited);
-        f.IncludeActiveChallenges = true;
-        f.IncludeFutureChallenges = true;
+        f.SetIncludeActiveChallenges(true);
+        f.SetIncludeFutureChallenges(true);
         var msg = await Challenges.GetList(f, 25);
         return msg.IsError ? new() : new List<Challenge>(msg.Data);
     }
@@ -337,7 +255,7 @@ public async Task SubmitAndRefresh(string leaderboardName, long score)
     var filter = new ChallengeOptions();
     filter.SetLeaderboardName(leaderboardName);
     filter.SetViewerFilter(ChallengeViewerFilter.Participating);
-    filter.IncludeActiveChallenges = true;
+    filter.SetIncludeActiveChallenges(true);
 
     var listMsg = await Challenges.GetList(filter, 25);
     if (!listMsg.IsError)
@@ -353,9 +271,6 @@ public async Task SubmitAndRefresh(string leaderboardName, long score)
 ## Important Notes
 
 - **Challenges are a UI layer over Leaderboards**: Always submit scores via `Leaderboards.WriteEntry` -- the platform fans out to active challenges automatically. Your code never submits to a Challenge directly.
-- **Use UTC for all dates**: `SetStartDate` / `SetEndDate` expect `DateTime` in UTC.
-- **Default visibility**: Use `Public` for community challenges, `InviteOnly` for friend challenges, `Private` for closed groups.
 - **Listing best practice**: Use `ChallengeViewerFilter.ParticipatingOrInvited` for a "My Challenges" UI. Always set at least one of `IncludeActiveChallenges`, `IncludeFutureChallenges`, `IncludePastChallenges` to `true`.
 - **Resolve user IDs before inviting**: Get IDs via `Users.GetLoggedInUserFriends` or `GroupPresence.GetInvitableUsers`.
-- **Sample tester**: `samples/unity/Baremetal/Assets/SamplesInternal/challenges/ChallengesTester.cs`
 - **Related APIs**: [leaderboards.md](leaderboards.md), [users.md](users.md)

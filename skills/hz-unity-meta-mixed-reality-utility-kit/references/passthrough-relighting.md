@@ -130,8 +130,8 @@ Editor verification (prefab room fallback):
 
 1. Select the `MRUK` GameObject and set `SceneSettings.DataSource = Prefab` (or `DeviceWithPrefabFallback`) and assign one of the bundled rooms from `Packages/com.meta.xr.mrutilitykit/Core/SceneData/Prefabs/` to `RoomPrefabs` (e.g. `RoomPrefab_BedRoom`). Keep `LoadSceneOnStartup = true`.
 2. Enter Play mode. MRUK fires `SceneLoadedEvent`, `EffectMesh` spawns, and `SceneNavigation` bakes the navmesh — same code path as on device.
-3. Position a virtual object (e.g. the NPC) above the prefab floor. In Game view you should see a soft shadow under it and a highlight halo around any nearby point light. Grab proof with `unity command capture_game_view --format json` (or `capture_scene_view` / `screenshot`).
-4. `unity command get_console_logs --severity error --format json` — only the harmless `MRUKEditor.OnInspectorGUI` NRE (it tries to call `GetCurrentRoom()` while no room loaded) should appear. Anything else means something is broken.
+3. Position a virtual object (e.g. the NPC) above the prefab floor. In Game view you should see a soft shadow under it and a highlight halo around any nearby point light. Grab proof with `unity --format json command capture_game_view` (or `capture_scene_view` / `screenshot`).
+4. `unity --format json command get_console_logs --severity error` — only the harmless `MRUKEditor.OnInspectorGUI` NRE (it tries to call `GetCurrentRoom()` while no room loaded) should appear. Anything else means something is broken.
 
 Pre-flight checks (asset state, before entering Play mode):
 
@@ -178,6 +178,6 @@ Plus, for every URP Asset + Renderer asset in `Assets/Settings/`:
 - SDK shader: `Packages/com.meta.xr.mrutilitykit/Core/Shaders/HighlightsAndShadows.shader`
 - SDK source: `Library/PackageCache/com.meta.xr.mrutilitykit@*/Core/Scripts/EffectMesh.cs`
 - Meta sample: `Assets/MRUKSamples/PassthroughRelighting/PassthroughRelighting.unity` (Unity-MRUtilityKitSample repo on GitHub)
-- Public docs (via `metavr docs fetch "documentation/unity/unity-passthrough-relighting.md"`): `https://developers.meta.com/horizon/llmstxt/documentation/unity/unity-passthrough-relighting.md`
-- Sample overview: `https://developers.meta.com/horizon/llmstxt/documentation/unity/unity-sample-mruk-passthrough-relighting.md`
+- Public docs (via `metavr docs fetch "documentation/unity/unity-passthrough-relighting.md"`): `https://developers.meta.com/vr/llmstxt/documentation/unity/unity-passthrough-relighting.md`
+- Sample overview: `https://developers.meta.com/vr/llmstxt/documentation/unity/unity-sample-mruk-passthrough-relighting.md`
 - Related skill: [[mruk-scene-navigation]] (uses the same SceneLabels bitmask)

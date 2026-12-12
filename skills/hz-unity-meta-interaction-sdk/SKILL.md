@@ -1,14 +1,14 @@
 ---
 name: hz-unity-meta-interaction-sdk
 license: Apache-2.0
-description: Meta XR Interaction SDK (com.meta.xr.sdk.interaction.ovr) in Unity. Use when adding ANY interaction to a Meta VR or Horizon OS scene - grab (hand, distance, ray, touch), poke, teleport/locomotion, gaze, interactable UI canvases - when making an object grabbable, adding interactors to hands or controllers, creating an interaction rig, or baking interaction into a prefab or a scene whose rig loads elsewhere (dynamically, DontDestroyOnLoad, additively). Use the OVR backend unless the user explicitly asks for cross-platform. Covers QuickActionsAPI and OVRQuickActionsAPI as the default way to wire interactions, running them via unity-cli, an Editor script, or MCP, installation, and the undocumented behavior that source-reading or a Play-mode run is otherwise needed to discover.
+description: "Adds Meta XR Interaction SDK interactions in Unity for Meta VR and Horizon OS via QuickActionsAPI: grab (hand, distance, ray), poke, teleport, gaze, and UI canvases. Use when making an object grabbable, adding interactors or a rig, or baking interactions into a prefab. Defaults to the OVR backend."
 ---
 
 # Meta XR Interaction SDK (com.meta.xr.sdk.interaction.ovr)
 
 ## Use ISDK for interaction on Meta VR
 
-The Core SDK (`com.meta.xr.sdk.core`) gives you the headset - camera rig, tracking, `OVRManager`.
+The Core SDK (`com.meta.xr.sdk.core`) gives you the basics - camera rig, tracking, `OVRManager`.
 It does not give you interaction. **ISDK is the interaction layer.** Don't hand-roll grabbing on
 `OVRInput`, raycasts, or trigger colliders: ISDK already models hover/select state, pose
 conforming, throw velocity, and interactor arbitration, and a hand-rolled version drifts from
@@ -28,18 +28,23 @@ state which backend you used.
 > manual prefab assembly only when a Quick Action cannot express what you need - and say so.
 
 Meta's own guidance too: Quick Actions are "the fastest and recommended way" to add the rig
-([docs](https://developers.meta.com/horizon/documentation/unity/unity-isdk-add-comprehensive-interaction-rig)).
+([docs](https://developers.meta.com/vr/documentation/unity/unity-isdk-add-comprehensive-interaction-rig)).
 
 ## Quick start
 
+The snippets below are Editor authoring code. Put them inside a public static entry method
+for `script run`; do not paste bare statements into a project runtime script. Inspect the scene
+before repeating creation calls so retries do not duplicate rigs or interactables.
+
 ```csharp
+using UnityEngine;
 using Oculus.Interaction.Editor.QuickActions;         // QuickActionsAPI
 using Oculus.Interaction.OVR.Editor.QuickActions;     // OVRQuickActionsAPI
 
 // Delete the default Main Camera first - ISDK brings its own camera rig.
 
-// 1. Rig: comprehensive interaction rig (hands + controllers + every interactor + visuals),
-//    plus an OVRCameraRig if the scene has none.
+// 1. Rig: comprehensive interaction rig (hands + controllers, standard interactors + visuals),
+//    plus an OVRCameraRig if the scene has none. Verify opt-in types such as Gaze separately.
 OVRQuickActionsAPI.AddOVRInteractionRig();
 
 // 2. Interactable: adds Rigidbody + Grabbable + a HandGrab/Grab interactable child.
@@ -48,6 +53,10 @@ cube.transform.localScale = Vector3.one * 0.1f;
 cube.transform.position = new Vector3(0f, 1.0f, 0.4f);   // in reach at a FloorLevel origin
 QuickActionsAPI.AddGrabInteraction(cube);
 ```
+
+Set the intended tracking origin through `SerializedObject` and verify it after saving; do not
+assume a wizard's in-memory default became a persisted prefab override. Use the Core SDK skill
+for that configuration before placing content at a FloorLevel-relative height.
 
 Every method returns the **root GameObjects it created** - not the target you passed. Use that
 to find what to configure or rename.
@@ -66,18 +75,25 @@ to find what to configure or rename.
 | Interactors on a hand / controller | `QuickActionsAPI.AddHandInteractors(go, types)` · `AddControllerInteractors` · `AddControllerHandInteractors` |
 | Touch hand grab, plain poke, plain ray | *no API - menu item only* |
 
-**Every one of these takes a `GameObject target`** - never a component. Passing a `Canvas` to a
+**Except for the parameterless/optional-boolean rig call, these take a `GameObject target`** - never a component. Passing a `Canvas` to a
 Canvas call is a compile error (`cannot convert from 'UnityEngine.Canvas' to 'UnityEngine.GameObject'`);
 pass `canvas.gameObject` or the result of `GameObject.Find`. Likewise the interactor calls take the
 GameObject that carries the `Hand`/`Controller`, not the component.
+
+**Check the installed SDK version before using this table.** The v205 API has no gaze methods,
+and its controller/controller-hand interactor calls accept only `GameObject`. The v207 API adds
+gaze calls and optional interactor masks to those controller calls. Do not invent an overload or
+upgrade an existing project merely to match this reference.
 
 Signatures, parameters, and what each call builds:
 [quick-actions-api.md](references/quick-actions-api.md) ·
 [ovr-quick-actions-api.md](references/ovr-quick-actions-api.md).
 Per-feature Meta docs: [documentation.md](references/documentation.md).
 
-The interactor calls are only for a hand-built rig - `AddOVRInteractionRig()` already ships every
-interactor, so after it they are redundant.
+Use interactor calls to equip a custom runtime rig or add an opt-in type it lacks. Avoid
+re-adding standard interactors already provided by `AddOVRInteractionRig()`. `Gaze` is excluded
+from the v207 `All` mask: verify the intended runtime rig and explicitly add the gaze interactor
+when required rather than treating the default mask as all possible interactions.
 
 ## When the rig isn't in your scene
 
@@ -102,14 +118,14 @@ runtime rig must provide.
 
 ### Baking interaction into a prefab
 
-Verified: run the interactable call on a scene instance, then save. The wiring is self-contained -
-the interactable's `_pointableElement` resolves to the `Grabbable` inside the prefab, with no
-leaked scene reference.
+Run the interactable call on a scene instance, then save the prefab. Check serialized references
+in the saved asset to establish that its wiring is self-contained, with no leaked scene reference.
 
 ```csharp
 var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
 QuickActionsAPI.AddGrabInteraction(go);                       // no rig needed
 PrefabUtility.SaveAsPrefabAsset(go, "Assets/Grabbable.prefab", out bool ok);
+if (!ok) throw new System.InvalidOperationException("Prefab save failed");
 Object.DestroyImmediate(go);
 ```
 
@@ -124,63 +140,98 @@ Object.DestroyImmediate(go);
 
 They live in Editor assemblies and **cannot** run from a `MonoBehaviour` or anything in a build.
 
-**1. Live Editor via `unity-cli`** (preferred when one is open - drive it instead of editing
-scene YAML):
+**1. Live Editor via `unity-cli`** (preferred when one is open — drive it instead of editing
+scene YAML). These examples target `com.unity.pipeline` 0.9.0-exp.1 and later; an earlier package
+may expose flat names instead. Inspect the connected Editor's catalog for its actual commands.
 
 ```bash
-unity status --format json          # look for state "ready"
-unity command run_script --project-path <proj> --file /abs/path/DoTheThing.cs --entry MyClass.Run --format json
+unity --proxy-disable --format json command --project-path "<proj>" "editor status"
+unity --proxy-disable --format json command --project-path "<proj>" "script run" --file /abs/path/DoTheThing.cs --entry MyClass.Run
 ```
 
-Use `run_script` with a `.cs` file rather than `eval`: shell quoting mangles C# char literals
-(`' '`), the file is re-runnable, it can live outside `Assets/`, and `--timeout_ms` awaits async
-entry points.
+Use a `.cs` file with `"script run"` rather than inline evaluation: shell quoting can mangle
+C# literals, and the file is re-runnable. Inspect async options in the installed command catalog
+rather than assuming a timeout/await flag. Keep one-shot scripts **outside `Assets/` and
+`Packages/`** so writing them does not trigger imports or compilation. Pass the grouped name as
+one quoted argument. Global flags such as `--format` and `--proxy-disable` precede `command`;
+`--project-path` is scoped to `command` and follows it. Run `unity --proxy-disable --format json
+list` for the connected Editor's commands and their parameters; `command --help` only describes
+CLI options. Do not guess underscore aliases. Follow any additional connection flags supplied
+by the environment.
+
+**Do not write a transient script into `Assets/Editor/` just to execute it.** A compile error
+there can prevent the Editor bridge from loading. Reserve project Editor scripts for tooling
+the user wants to retain; do not add `[InitializeOnLoad]`/`[InitializeOnLoadMethod]` setup hooks
+or blocking package/compilation waits. If a request times out, inspect Editor state and logs
+before retrying: a timeout does not mean the scene mutation never ran.
 
 **2. A project Editor script** under `Assets/Editor/` (or an Editor-only asmdef referencing
 `Oculus.Interaction.Editor` and `Oculus.Interaction.OVR.Editor`), exposed as a `[MenuItem]` -
 when a human should be able to repeat the setup.
 
-**3. MCP**, if a Unity MCP server is connected. Its harness constraints (no `using
-System.Reflection;`, no `BindingFlags` overloads, package Editor assemblies not referenced) apply
-there and **not** to `unity-cli`'s Roslyn `run_script` — see
-[unity-mcp-fallback.md](references/unity-mcp-fallback.md).
+**3. MCP**, if a Unity MCP server is connected. Some Unity AI Assistant wrappers restrict
+imports and package Editor assembly references; check the connected server's actual diagnostics
+instead of assuming those restrictions apply to every MCP server or CLI `script run`.
+See [unity-mcp-fallback.md](references/unity-mcp-fallback.md).
 
-Finish by saving the scene (`EditorSceneManager.MarkSceneDirty` + `SaveScene`), then verify.
+Finish by saving **each modified scene** before Play Mode. For an untitled scene choose a
+non-conflicting `Assets/... .unity` path first; an empty path can invoke a save dialog.
+
+```csharp
+var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+if (string.IsNullOrEmpty(scene.path))
+    throw new System.InvalidOperationException("Save the untitled scene to an explicit Assets/... .unity path first");
+UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+if (!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, scene.path))
+    throw new System.InvalidOperationException("Scene save failed: " + scene.path);
+UnityEditor.AssetDatabase.SaveAssets();
+```
+
+Verify the saved result from a reopened scene or fresh Editor, preserving other dirty scenes.
+A successful authoring call or an in-memory check does not prove the on-disk scene changed.
 
 ## Installing
 
-**Install `com.meta.xr.sdk.interaction.ovr`** - it pulls in Essentials and the Core SDK. Check
-`Packages/manifest.json` first; if it is listed, do not re-add. Installing only
-`com.meta.xr.sdk.interaction` is the classic misinstall: interaction model, no OVR binding, no
-rig, no `OVRQuickActionsAPI`.
+**Install `com.meta.xr.sdk.interaction.ovr`** for the OVR backend; it declares Essentials and Core
+dependencies. First inspect the manifest/lockfile and registered packages. Preserve existing pins
+and verify resolution rather than re-adding a requested or transitively installed package. Essentials
+alone (`com.meta.xr.sdk.interaction`) has no OVR binding, rig, or `OVRQuickActionsAPI`.
+
+Install in a separate step through the installed CLI's discovered package command or UPM's
+`Client.Add`:
 
 ```csharp
 using UnityEditor.PackageManager;
-var request = Client.Add("com.meta.xr.sdk.interaction.ovr");   // async - poll request.IsCompleted
+var request = Client.Add("com.meta.xr.sdk.interaction.ovr@<compatible-version>");   // async - inspect request.IsCompleted/Status
 ```
 
-Or against a live Editor: `unity command package_add --identifier com.meta.xr.sdk.interaction.ovr --confirm true --wait true`.
-
-**A successful add forces a recompile and domain reload** - never install a package and use its
-API in the same script. Details: [installation.md](references/installation.md).
+Let the request, compilation, and domain reload finish before authoring against the
+new APIs. Do not block the main thread or run install-plus-authoring in one script.
+Details: [installation.md](references/installation.md).
 
 ## Finding the truth: source first, docs second
 
 **Don't answer ISDK questions from memory.** The installed package is authoritative for
 *behavior*; Meta's docs for *intent* and design guidance.
 
-Search for the API sources by filename pattern - this works regardless of install
-form (registry cache, embedded, or local):
+Resolve each installed package with `UnityEditor.PackageManager.PackageInfo.FindForAssetPath`
+and use its `resolvedPath` for source reads (see [installation.md](references/installation.md)).
+A local package folder need not contain the package ID, so filename patterns containing
+`com.meta.xr.sdk.*` do not cover every install form. Read these paths relative to their roots:
 
-```
-**/com.meta.xr.sdk.interaction*/Editor/QuickActions/Scripts/QuickActionsAPI.cs
-**/com.meta.xr.sdk.interaction.ovr*/Editor/QuickActions/Scripts/OVRQuickActionsAPI.cs
-```
+- Essentials: `Editor/QuickActions/Scripts/QuickActionsAPI.cs`
+- OVR: `Editor/QuickActions/Scripts/OVRQuickActionsAPI.cs`
 
-Then use the resolved package roots for all subsequent lookups.
+Before the Editor has resolved packages (or with no Editor reachable), find each package's
+source in `Packages/packages-lock.json` - a registry entry lives in
+`Library/PackageCache/<id>@<version-or-hash>/`, a `file:` entry at that path, an embedded package
+under `Packages/<dir>/` - then search for the files above only within that root, e.g. the
+filename patterns `**/com.meta.xr.sdk.interaction*/Editor/QuickActions/Scripts/QuickActionsAPI.cs`
+and `**/com.meta.xr.sdk.interaction.ovr*/Editor/QuickActions/Scripts/OVRQuickActionsAPI.cs` when
+the folder carries the package ID.
 
-Inside Unity, `AssetDatabase` paths work regardless of install form:
-`Packages/com.meta.xr.sdk.interaction.ovr/Runtime/Prefabs/...`.
+`Packages/com.meta.xr.sdk.interaction.ovr/Runtime/Prefabs/...` is a virtual **AssetDatabase** path,
+not necessarily a filesystem directory. Load prefab assets as `GameObject`, never `Prefab`.
 
 For docs, query `metavr` - `vr_docs_search(query, scope="unity")` for the `doc_path`, then
 `vr_docs_get_page`, and `vr_api_search(query, engine="unity")` for signatures. **Never
@@ -221,13 +272,22 @@ Each of these is visible only from the source or from a runtime failure.
 ISDK asserts its wiring in `Start()`, so a scene that looks correct in the Inspector can still
 throw. Edit-time component checks are **not** sufficient.
 
-1. Clear the console, enter Play mode, read the console, exit.
-2. Zero errors **and zero exceptions** is the bar. Every `AssertionException` names the exact
-   component and field - treat it as a real defect.
-3. `[MetaXRFeature]: ErrorFormFactorUnavailable xrGetSystem` only means no headset/XRSIM is
-   attached; OpenXR teardown warnings are benign.
-4. Some failures are silent - see [verification.md](references/verification.md).
-5. After Play mode is clean, confirm on a real headset: build an APK, `metavr app install <apk>`, then stream `metavr adb logcat --follow --tag Unity` while exercising each interaction.
+1. Save first, finish compilation, clear the console or establish a log baseline, then enter
+   Play Mode and confirm the transition completed before reading startup logs.
+2. Zero errors **and zero exceptions** is the bar; an error or exception that is not fixed or
+   triaged per [verification.md](references/verification.md) fails the run. Every
+   `AssertionException` names the exact component and field - treat it as a real defect. A
+   silent console is not runtime proof: confirm the intended XR loader, running display and
+   tracked input.
+3. **XR Simulator needs Standalone OpenXR configuration**, separately from Android settings.
+   A missing active loader or `ErrorFormFactorUnavailable xrGetSystem` blocks runtime verification;
+   do not call it benign or claim an XR Simulator pass.
+4. Exercise the requested interactions, not just startup. See [verification.md](references/verification.md)
+   for persistence, XR state and silent failures.
+5. When a device is available, confirm on it: build an APK, `metavr app install <apk>`, then
+   stream `metavr adb logcat --follow --tag Unity` while exercising each interaction.
+6. Report saved-scene, compilation, Play Mode, simulator interaction and device checks separately.
+   State which ran and which remain unverified; a later build is not evidence for a current claim.
 
 ## References
 
