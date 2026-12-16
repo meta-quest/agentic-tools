@@ -49,5 +49,5 @@ curl -s -I https://<DOMAIN>/manifest.webmanifest | grep -i content-type
 
 Web-only fixes (app logic, manifest tweaks, icons, asset links) need only a Vercel
 redeploy — the installed TWA picks them up on the next launch. Rebuild and
-re-upload the APK only for native changes (see the order-of-operations section in
-`SKILL.md`).
+re-upload the APK for native changes, including trusted origins or native scope
+(see the order-of-operations section in `SKILL.md`).

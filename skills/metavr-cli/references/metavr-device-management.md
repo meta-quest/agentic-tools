@@ -297,12 +297,16 @@ metavr capture screenshot --method screencap -o my_screenshot.png
 The default `metacam` method captures the device view at 1024 x 1024. Its width
 and height can be overridden with `--width` and `--height`. Use `--method
 screencap` when Meta camera capture is unavailable or when you need the Android
-compositor output instead; `screencap` returns the compositor's native resolution
-and ignores the width and height options.
+compositor output instead. Where Meta camera capture is missing or fails, as on
+Spatial Simulator, `metacam` falls back to `screencap`. A `screencap` screenshot
+has the display's native resolution unless you pass `--width` or `--height`,
+which scale it down to fit. The output, and `--json`, give the saved size, the
+method used, and the frame's own size when it was scaled.
 
 Agents using the metavr MCP server should prefer the dedicated
 `device_screenshot` tool. Set its `method` input to `metacam` or `screencap`; its
-width and height inputs likewise apply only to `metacam`.
+width and height inputs scale a `screencap` frame the same way. The JSON block
+after the image gives the same size and method fields.
 
 ## Scripted UI Input
 

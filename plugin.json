@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "meta-vr",
+  "version": "2.2.1",
+  "description": "Agent skills for Meta VR and Horizon OS development. Helps your coding agent with Meta VR app debugging, performance analysis, project setup, Unity and WebXR workflows, Spatial SDK and Platform SDK integration, store submission checks, and metavr device workflows.",
+  "author": {
+    "name": "Meta Platforms, Inc."
+  },
+  "homepage": "https://developers.meta.com/horizon/discover/ai-tools/",
+  "repository": "https://github.com/meta-quest/agentic-tools",
+  "license": "Apache-2.0",
+  "keywords": ["meta-quest", "horizon-os", "meta-vr", "vr", "xr", "mixed-reality", "unity", "webxr", "spatial-sdk", "platform-sdk", "android", "metavr", "debugging", "performance", "store-submission"]
+}

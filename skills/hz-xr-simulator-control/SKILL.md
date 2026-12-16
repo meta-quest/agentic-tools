@@ -55,6 +55,10 @@ Once you are inside `xrsim`, what a command needs decides which error you get.
 | Frontend | `runtime list`, `env set`/`list` | the frontend app, which the `meta-xr-simulator` package for Linux does not have |
 | Runtime | `runtime ping`/`status`/`info`/`fps`, `device *`, `input *`, `layer *` | a connected XR app, and the frontend except on Linux |
 
+`runtime ping`, `status` and `info` answer *whether* a runtime is attached, so newer metavr versions
+report a down frontend or a missing app instead of failing; see
+[Reading Liveness Answers](#reading-liveness-answers). The rest of the runtime tier still fails.
+
 `device list` and `device refresh-rates` read like static catalogs but come from the live runtime.
 `input sources` prints a fixed list yet still needs a connection, because the `input` group opens
 one before it dispatches.
@@ -66,7 +70,8 @@ Two that a reasonable guess gets wrong in the other direction:
   [Safe Frontend Shutdown](#safe-frontend-shutdown) before `app quit`. Treating
   lifecycle commands as frontend-tier rules out the recovery.
 
-Each error names exactly one hop, so do not retry blindly.
+Each error names exactly one hop, so do not retry blindly. Newer metavr versions report the first
+two rows from `runtime ping`/`status`/`info` as a `state` with exit 0 instead of an error.
 
 | Message | What broke | Fix |
 |---|---|---|
@@ -82,28 +87,59 @@ Each error names exactly one hop, so do not retry blindly.
 | `… failed: XR Simulator refused the connection because it did not look local…` | the frontend's local-only check refused metavr's connection | run metavr on the same computer as XR Simulator, with no VPN or proxy intercepting connections to 127.0.0.1 |
 | `…did not become reachable on port <port>…` | the frontend never answered on its port | if the message says a MetaXRSimulator process is already running: when the user has a simulator on another port, retry with `--port <that port>`; otherwise follow [Safe Frontend Shutdown](#safe-frontend-shutdown), then relaunch once. If no process was running, read `runtime logs` and run `app ensure-running` once. If either path fails the same way, stop and report the log tail |
 
-**Check liveness with a frontend-tier command before asking runtime-tier questions.** A refused
-connection returns `XR Simulator is not running` immediately, and `--timeout` is the total
-connection budget rather than a fresh budget for every retry. `runtime list` also distinguishes a
-reachable frontend with no attached app from a missing frontend, while `runtime status` requires
-an attached runtime.
+**Check liveness before asking for runtime data.** On older metavr versions a refused connection
+returns `XR Simulator is not running` immediately; newer versions answer `runtime ping`, `status`
+and `info` with exit 0 and a `state` of `not_running` or `no_app_connected` instead (see
+[Reading Liveness Answers](#reading-liveness-answers)). `--timeout` is the total connection
+budget rather than a fresh budget for every retry. `runtime ping` reports which hop is missing,
+and `runtime status` is only useful once a runtime is attached.
 
-So diagnose in tier order — cheapest first, stopping at the first failure:
+So diagnose in tier order — cheapest first, stopping at the first failure or not-attached answer
+(a non-zero exit, or exit 0 with a `state` of `not_running` or `no_app_connected`). `[]` from `runtime list` is not a stop: run
+`runtime ping` next, which tells a down frontend from a missing app:
 
 ```bash
 metavr xrsim runtime logs                             # local: paths resolve with nothing running
-metavr xrsim runtime list --format json --timeout 2   # frontend reachable? how many runtimes?
+metavr xrsim runtime list --format json --timeout 2   # how many runtimes?
+metavr xrsim runtime ping --format json               # attached? see Reading Liveness Answers
 metavr xrsim runtime status --format json             # only once a runtime is attached
 ```
 
 `runtime logs` goes first precisely because it is the one that still answers when everything else
-is down: when `runtime list` fails, the log paths are what say *why* the frontend will not come up,
+is down: when `runtime list` fails or prints `[]` with `XR Simulator is not running` on stderr, or
+`runtime ping` reports `state: not_running`, the log paths are what say *why* the frontend will not come up,
 and the `XR Simulator is not running` row above cannot tell you that.
 
-`runtime list` returning `[]` is the frontend being up with no app connected — a different failure
-from the frontend being down, needing a different fix. More than one entry is its own trap: the
-runtime-tier groups follow the frontend's *current* endpoint, so pin one with `--runtime-addr`
-rather than guessing which answered.
+`runtime list` returning `[]` means no app is connected. On older metavr versions it also proves
+the frontend is up, because a down frontend fails the command; newer versions print `[]` for a down
+frontend too, with `XR Simulator is not running` on stderr, so read `runtime ping` to tell the two
+apart. More than one entry is its own trap: the runtime-tier groups follow the frontend's *current*
+endpoint, so pin one with `--runtime-addr` rather than guessing which answered.
+
+### Reading Liveness Answers
+
+Treat a runtime as attached only when the command exits 0 **and** its JSON says so. Do not rely on
+the exit code alone: older metavr versions fail when nothing is attached, and newer ones exit 0 and
+report the state.
+
+| Command (`--format json`) | Attached | Not attached |
+|---|---|---|
+| `runtime ping` | exit 0 and `"message": "pong"` | non-zero exit with `XR Simulator is not running…` or `…no app is connected…`, or exit 0 with a `state` of `not_running` or `no_app_connected` |
+| `runtime info` | exit 0 and `"runtime_connected": true` | same as `ping` |
+| `runtime status` | exit 0 and `"state": "connected"` (newer metavr) or no `state` field (older) | same as `ping` |
+
+`state` is `not_running` (frontend down: run the `start_command` it prints, such as
+`metavr xrsim app launch`) or `no_app_connected` (frontend up: launch the app under test); an
+attached `runtime status` on newer metavr says `connected`.
+`simulator_running` and `app_connected` say the same as booleans. `runtime status` checks its
+`device`, `input` and `fps` sections separately: a section left `null` with `device_error`,
+`input_error` or `fps_error` set is a degraded but attached runtime, not a missing one (`status`
+exits non-zero only when all three fail). When polling for an app to attach, wait for `pong`, not
+for exit 0, and poll only while the answer is `no_app_connected` after launching the app;
+`not_running` means run the `start_command` first. That wait is the one exception to the rule
+below: after launching the app, re-poll `runtime ping` a few seconds apart for up to a minute
+while it answers `no_app_connected` (older metavr: a non-zero exit with `…no app is connected…`);
+if it still does, treat that as one failure.
 
 The `meta-xr-simulator` package for Linux has no frontend, so there `runtime list` says `XR
 Simulator is not running`. Skip it: once the app runs, `runtime status` reaches its runtime
@@ -117,9 +153,11 @@ as in `SimRpc server started on 127.0.0.1:50052 and [::1]:50052`; take the first
 `~/.config`), as in `{"rpc": {"port": 50052}}`, when that file sets one.
 
 **Change state before checking again.** After a frontend-tier or runtime-tier failure, do one of
-these first: run `app ensure-running`, launch the app under test, or ask the user. Never repeat
-`runtime list` or `runtime status` without a state change in between. Stop after two identical
-failures and report the message.
+these first: run `app ensure-running`, launch the app under test, or ask the user. An exit-0 answer
+with a `state` of `not_running` or `no_app_connected` counts as a failure here. The timed wait for a just-launched app above is
+the one exception, in either CLI form. Never repeat `runtime list`, `runtime ping` or
+`runtime status` without a state change in between. Stop after two identical failures and report
+the message.
 
 ## Activating the Runtime
 

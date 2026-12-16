@@ -1,7 +1,7 @@
 ---
 name: hz-immersive-designer
 license: Apache-2.0
-description: "Reviews immersive VR/MR designs for Meta VR and Horizon OS: comfort, interaction patterns, spatial layout, and accessibility. Use during UX design or comfort review of Spatial SDK, Unity, Unreal, OpenXR, or WebXR apps. For 2D panel apps, use hz-android-2d-porting."
+description: "Reviews immersive VR/MR designs for Meta VR and Horizon OS: comfort, interaction patterns, spatial layout, and accessibility. Use during UX design or comfort review of Spatial SDK, Unity, Unreal, OpenXR, or WebXR apps. For 2D panel apps, use hz-panel-designer."
 ---
 
 # Immersive Designer

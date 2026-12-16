@@ -134,6 +134,63 @@ sideloaded APK, open `chrome://flags` in Browser on the device and enable
 `#enable-debug-for-store-billing`. Store-channel installs do not need this flag.
 See [In-app purchases in WebXR PWAs](https://developers.meta.com/horizon/documentation/web/ps-iap/).
 
+## Multi-origin and subpath apps
+
+The scripted route must also set native `additionalTrustedOrigins` and
+`fullScopeUrl`. `bubblewrap update` reads `twa-manifest.json`; fetching the web
+manifest for its packaged copy does not populate these native fields.
+
+For `@meta-quest/bubblewrap-core@1.24.1`, keep full HTTPS origins in the web
+manifest's `additional_trusted_origins`, but use **host names** in native
+`additionalTrustedOrigins`. The released templates prepend `https://` in the
+resource array and use each entry as `android:host`; copying a URL verbatim
+would generate `https://https://…` and an invalid host. For HTTPS origins without
+custom ports, map a local copy of the hosted web manifest before `update`:
+
+```js
+const fs = require("node:fs");
+const twa = JSON.parse(fs.readFileSync("twa-manifest.json", "utf8"));
+const web = JSON.parse(fs.readFileSync("manifest.webmanifest", "utf8"));
+const manifestUrl = new URL(twa.webManifestUrl);
+twa.additionalTrustedOrigins = (web.additional_trusted_origins || []).map(value => {
+  const origin = new URL(value);
+  if (origin.protocol !== "https:" || origin.username || origin.password ||
+      origin.port || origin.pathname !== "/" || origin.search || origin.hash) {
+    throw new Error("Expected an HTTPS origin without credentials, path or custom port");
+  }
+  return origin.hostname;
+});
+const configuredStart = new URL(twa.startUrl, manifestUrl.origin);
+const resolveUrl = (value, base, fallback) => {
+  if (typeof value !== "string" || !value) return fallback;
+  try { return new URL(value, base); } catch { return fallback; }
+};
+const requestedStart = resolveUrl(web.start_url, manifestUrl, null);
+const useWebStart = requestedStart?.origin === manifestUrl.origin;
+const start = useWebStart ? requestedStart : configuredStart;
+const defaultScope = new URL(".", start);
+const requestedScope = resolveUrl(web.scope, manifestUrl, defaultScope);
+const scope = requestedScope.origin === start.origin &&
+  start.pathname.startsWith(requestedScope.pathname) ? requestedScope : defaultScope;
+scope.search = "";
+scope.hash = "";
+if (useWebStart) twa.startUrl = start.pathname + start.search + start.hash;
+twa.fullScopeUrl = scope.href;
+fs.writeFileSync("twa-manifest.json", JSON.stringify(twa, null, 2));
+```
+
+Resolve a valid explicit `scope` relative to the manifest URL. If scope is absent,
+invalid, cross-origin or excludes the start URL, default to the start URL's
+**directory**, not the manifest's directory. If the web manifest has no valid
+same-origin `start_url`, leave the configured `twa.startUrl` unchanged,
+including any query or fragment.
+For example, `scope: "/app/"` on `https://example.com/manifest.webmanifest` maps to
+`fullScopeUrl: "https://example.com/app/"`, with a matching `startUrl: "/app/"`.
+Check the installed release's templates if you need a different origin format.
+Host asset links on the primary and every additional origin, then regenerate,
+inspect the generated `ADDITIONAL_TRUSTED_ORIGINS` metadata, resource array and
+scope path prefix, and rebuild the APK. A web-only redeploy is insufficient.
+
 ## Step 3: Build
 
 `update` regenerates the gradle project from the manifest and bumps the version.

@@ -18,9 +18,9 @@
 - Enter every room via the intended entrance — don't skip rooms or spawn inside them
 
 ## Compilation Verification
-- After ANY code change: stop play mode, wait for compilation, restart play mode
+- Before editing scripts, stop Play Mode. Wait for compilation and domain reload before restarting Play Mode.
 - Verify log line numbers match current source file before testing — if they don't match, the code hasn't recompiled
-- Unity does NOT auto-recompile scripts during play mode — changes require full stop and restart
+- Unity’s **Script Changes While Playing** preference can allow recompilation during Play Mode. Follow the stop/restart sequence anyway to test from a known state.
 - NEVER declare code fixes "verified" without confirming the running code matches the edited source
 
 ## Visual Verification

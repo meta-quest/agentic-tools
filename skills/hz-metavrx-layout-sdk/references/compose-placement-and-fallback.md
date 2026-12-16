@@ -77,7 +77,7 @@ calls into the volumetric-window platform APIs. You write the same scene either 
 `fallbackStrategy = WindowFallback.Inline` on any window whose content must still
 appear there.
 
-## Styling inline vs placed — `LocalPromoted` / `LocalSpatialSupported`
+## Styling inline vs placed — `LocalPromoted` / `LocalSpatialWindowSupport`
 
 The same `content` lambda renders both as a placed child window and inline as its
 fallback, but the two look different: a placed window is composited by the platform,
@@ -96,8 +96,10 @@ SpatialWindow(key = "bar", modifier = …, fallbackStrategy = WindowFallback.Inl
 }
 ```
 
-**`LocalSpatialSupported`** answers the broader question of whether the host device
-can place volumetric windows at all — `false` in the non-spatial fallback (above). Read it
+**`LocalSpatialWindowSupport.current.isAvailable`** (in `metavrx.layout.window.compose`)
+answers the broader question of whether the host device can place volumetric windows
+at all — `false` in the non-spatial fallback (above). It replaces the deprecated
+`LocalSpatialSupported` Boolean. Read it
 at the scene level to adapt app-wide UI; it is distinct from `LocalPromoted`, which
 is per-window and also `false` for a window that is merely inline at capacity on a
 supported device.

@@ -238,6 +238,25 @@ metavr --markdown-help
 metavr perf --help
 ```
 
+## Meta VR Glasses
+
+Agents get these wrong. They come from the Meta VR Glasses developer docs; check
+the current wording with `vr_docs_search` before quoting numbers.
+
+- A 2D app window declared at 1024x640dp opens at 800x500dp on Meta VR Glasses,
+  which show each dp larger. The main layout has to work at 800x500dp.
+- The field of view is narrower than on Quest 3 and Quest 3S, so a window that
+  fits there can need head movement on the glasses.
+- The manifest can't declare a glasses-only window size. Declare 1024x640dp and
+  make the layout reflow.
+- Meta Spatial Simulator in the Live channel has Look and Pinch input but not the
+  glasses window size, so `metavr ssim start --profile "Meta VR Glasses"` can't
+  apply it there: metavr 1.12.0 stops with an error, and later versions start the
+  simulator without that size and print a warning. Either answer describes the
+  simulator build, not the app.
+- A CLI or simulator error isn't proof of how the app behaves. Report what you
+  could not check instead of concluding from the error.
+
 ## Specific failure modes you cause by skipping verification
 
 These are concrete, recurring failures that the verification flow prevents:

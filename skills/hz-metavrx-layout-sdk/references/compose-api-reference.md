@@ -2,7 +2,10 @@
 
 `SpatialScene` lives in `metavrx.layout.compose`. `SpatialWindow` and other
 window APIs live in `metavrx.layout.window.compose` and its `.layout` and
-`.state` subpackages.
+`.state` subpackages. The `WindowModifier` builders (`size`, `anchor`, `offset`,
+`width`, `height`, `background`) are top-level extension functions in
+`metavrx.layout.window.compose.layout` and need their own imports; the full import
+block is in [compose-getting-started.md](compose-getting-started.md).
 
 ## Entry points
 
@@ -128,7 +131,7 @@ WindowModifier
   (`None`, `Near`, `MidNear`, `Mid`, `MidFar`, `Far`) applied after anchoring.
   Unary minus steps the other way (`-OffsetStep.Mid`).
 
-> **Axis convention:** in practice — as the navdetails sample shows — **`+x` moves
+> **Axis convention:** in practice **`+x` moves
 > leftward** (opposite most 2D systems) and **`+z` moves in front of the main
 > panel, toward the user**. That's
 > why a start-anchored window uses `+x` and an end-anchored window uses `-x` to

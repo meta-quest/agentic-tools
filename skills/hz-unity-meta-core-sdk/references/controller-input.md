@@ -19,10 +19,11 @@ First locate the SDK root (see "Finding the SDK Source" in SKILL.md), then grep:
 
 ## Setup
 
-1. Install Meta XR Interaction SDK
-2. Ensure OVRManager exists in the scene (on OVRCameraRig)
-3. Call `OVRInput.Update()` at the start of `Update()`
-4. Call `OVRInput.FixedUpdate()` at the start of `FixedUpdate()`
+1. Install the Meta XR Core SDK (`com.meta.xr.sdk.core`), which provides `OVRInput`. The Interaction SDK is optional for higher-level interactions.
+2. Ensure an active `OVRManager` exists in the scene (normally on `OVRCameraRig`). It already calls `OVRInput.Update()` and `OVRInput.FixedUpdate()`; do not call them again from gameplay scripts.
+3. Query input after the manager updates it. Duplicate `Update()` calls advance the previous/current state and can lose `GetDown()` / `GetUp()` edges.
+
+Only when using `OVRInput` independently of `OVRManager`, centralize `OVRInput.Update()` once per frame and `OVRInput.FixedUpdate()` once per physics step in one input owner, before dependent scripts query it. Do not combine that owner with an active `OVRManager`.
 
 ## Key Concepts
 

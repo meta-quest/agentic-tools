@@ -164,15 +164,18 @@ Eye tracking is available on Quest Pro and Meta VR Glasses. It requires explicit
 2. Add the `com.oculus.permission.EYE_TRACKING` permission to the Android manifest
 3. Request permission at runtime before accessing eye tracking data
 
-### Reading Eye Gaze
+### Reading Eye Gaze for Interactions
+
+`OVREyeGaze` provides per-eye data for social and avatar animation. For selection or targeting, use the combined interaction pose on supported devices with Meta XR Core SDK v207 or later. See [Eye Tracking for Interactions](https://developers.meta.com/horizon/documentation/unity/move-eye-tracking-interactions/).
+
+The pose is relative to the rig's tracking space, in right-handed OpenXR coordinates. Convert it to Unity handedness with `ToOVRPose()`, then transform it through `OVRCameraRig.trackingSpace`, not the camera or head transform. Assign the active camera rig in the Inspector. Only raycast when `TryGetGazeRay` succeeds; otherwise use another input method.
 
 ```csharp
 using UnityEngine;
 
 public class EyeTrackingInput : MonoBehaviour
 {
-    [SerializeField] private OVREyeGaze _leftEyeGaze;
-    [SerializeField] private OVREyeGaze _rightEyeGaze;
+    [SerializeField] private OVRCameraRig _rig;
 
     private const OVRPermissionsRequester.Permission EyeTracking =
         OVRPermissionsRequester.Permission.EyeTracking;
@@ -185,32 +188,26 @@ public class EyeTrackingInput : MonoBehaviour
         }
     }
 
-    void Update()
+    public bool TryGetGazeRay(out Ray ray)
     {
-        if (!OVRPermissionsRequester.IsPermissionGranted(EyeTracking)) return;
+        ray = default;
+        if (!OVRPlugin.eyeGazeInteractionsSupported ||
+            !OVRPermissionsRequester.IsPermissionGranted(EyeTracking) ||
+            !OVRPlugin.eyeGazeInteractionsEnabled)
+            return false;
 
-        // Check if eye tracking is valid
-        if (_leftEyeGaze != null && _leftEyeGaze.isActiveAndEnabled && _leftEyeGaze.EyeTrackingEnabled)
-        {
-            // Get gaze direction (in world space)
-            Vector3 gazeDirection = _leftEyeGaze.transform.forward;
-            Vector3 gazeOrigin = _leftEyeGaze.transform.position;
+        var trackingSpace = _rig != null ? _rig.trackingSpace : null;
+        if (trackingSpace == null) return false;
 
-            // Confidence
-            float confidence = _leftEyeGaze.Confidence;
+        var state = new OVRPlugin.EyeGazeInteractionState();
+        if (!OVRPlugin.GetEyeGazeInteractionState(OVRPlugin.Step.Render, -1, ref state) || !state.IsValid)
+            return false;
 
-            // Raycast from gaze
-            if (Physics.Raycast(gazeOrigin, gazeDirection, out RaycastHit hit, 100f))
-            {
-                // User is looking at hit.collider.gameObject
-                OnGazeHit(hit);
-            }
-        }
-    }
-
-    private void OnGazeHit(RaycastHit hit)
-    {
-        // Handle gaze-based interaction
+        var pose = state.Pose.ToOVRPose();
+        var origin = trackingSpace.TransformPoint(pose.position);
+        var direction = (trackingSpace.rotation * pose.orientation) * Vector3.forward;
+        ray = new Ray(origin, direction);
+        return true;
     }
 }
 ```

@@ -20,8 +20,14 @@ yarn add @metavr/layout-compat @metavr/layout-window-compat
 
 Their Android autolinking projects resolve the matching Maven artifacts
 `com.meta.metavrx.layout:layout-react-compat` and
-`com.meta.metavrx.layout:layout-window-react-compat`. Make those artifacts available
-to Gradle and keep JS/native major.minor versions aligned.
+`com.meta.metavrx.layout:layout-window-react-compat` from Maven Central. Declare them
+in the Android app module with the MetaVRX BOM
+(`implementation(platform("com.meta.metavrx:metavrx-bom:<bom-version>"))`, then
+both artifacts without versions), reading the BOM version from the Meta VR Layout SDK
+docs page or Maven Central. Keep JS/native major.minor versions aligned. In an Expo
+project that regenerates its native files (Continuous Native Generation,
+`npx expo prebuild --clean`), automate these Gradle edits with a config plugin, or the
+next prebuild drops them.
 
 Peer dependencies you provide: `react >=18.2.0`, `react-native >=0.85.0`.
 

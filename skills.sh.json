@@ -44,18 +44,18 @@
     },
     {
       "title": "Performance & Debugging",
-      "description": "Profiling, tracing, and debugging Meta VR apps.",
-      "skills": ["hz-perfetto-debug", "hz-simpleperf-debug", "hz-vr-debug", "hz-xr-simulator-install-and-configure", "hz-xr-simulator-control", "hz-xr-simulator-linux-vm", "hz-godot-vr-on-xr-simulator"]
+      "description": "Profiling, tracing, debugging, and agent-driven testing of Meta VR apps.",
+      "skills": ["hz-perfetto-debug", "hz-simpleperf-debug", "hz-vr-debug", "hz-xr-simulator-install-and-configure", "hz-xr-simulator-control", "hz-xr-simulator-linux-vm", "hz-godot-vr-on-xr-simulator", "hz-meta-xr-operator", "hz-meta-xr-operator-coordinates", "hz-meta-xr-operator-grabbed-objects", "hz-meta-xr-operator-hand-tracking", "hz-meta-xr-operator-interaction-grab", "hz-meta-xr-operator-interaction-poke", "hz-meta-xr-operator-unity-cli-workflow", "hz-meta-xr-operator-unity-meta-quest", "hz-meta-xr-operator-unity-test-mechanics", "hz-quest-link"]
     },
     {
       "title": "Design",
       "description": "Comfort, accessibility, and spatial UX review.",
-      "skills": ["hz-immersive-designer"]
+      "skills": ["hz-immersive-designer", "hz-panel-designer"]
     },
     {
       "title": "Ship",
       "description": "Sharing builds with testers, Store submission and SDK upgrades.",
-      "skills": ["hz-store-submit", "hz-store-share", "hz-store-pwa", "hz-api-upgrade", "hz-unity-sdk-upgrade"]
+      "skills": ["hz-store-submit", "hz-store-share", "hz-store-pwa", "hz-api-upgrade", "hz-unity-sdk-upgrade", "hz-android-2d-readiness"]
     },
     {
       "title": "Other Devices",

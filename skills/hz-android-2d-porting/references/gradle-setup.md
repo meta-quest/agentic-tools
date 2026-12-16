@@ -2,23 +2,26 @@
 
 ## Minimum SDK Configuration
 
-Set `minSdk` to 29-34 and `targetSdk` to 34, as below ([full table](https://developers.meta.com/vr/resources/publish-mobile-manifest/#specs)). 2D-only apps can target 34 to 37. If you created your app before Jan 15, 2027, you can also target 32 or 33.
+Set `minSdk` to 29-34 ([full table](https://developers.meta.com/vr/resources/publish-mobile-manifest/#specs)). 2D-only apps can set `targetSdk` from 34 to 37; an app that adds Meta Spatial SDK must target 34. If you created your app before Jan 15, 2027, you can keep the target SDK you already submit with. `compileSdk` must be at least `targetSdk`. The sample is for Kotlin 2 and current AGP:
 
 ```kotlin
 // app/build.gradle.kts
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.android")       // omit on AGP 9+, which has built-in Kotlin
+    id("org.jetbrains.kotlin.plugin.compose") // Kotlin 2 Compose compiler; replaces composeOptions
 }
 
 android {
     namespace = "com.example.myquestapp"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.example.myquestapp"
         minSdk = 29       // the docs ask for 29-34
-        targetSdk = 34    // minimum for apps created on or after Jan 15, 2027
+        targetSdk = 36    // 2D-only apps: 34-37
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -28,20 +31,20 @@ android {
         viewBinding = true // If using View Binding
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.8"
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
 
-    kotlinOptions {
-        jvmTarget = "17"
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17 // replaces android { kotlinOptions { jvmTarget } }
     }
 }
 ```
+
+Declare the Compose compiler plugin at the project level with your Kotlin version: `id("org.jetbrains.kotlin.plugin.compose") version "<kotlin-version>" apply false`.
 
 ## AndroidManifest.xml Configuration
 
@@ -149,7 +152,7 @@ dependencies {
     implementation("com.google.android.material:material:1.11.0")
 
     // Jetpack Compose (if using)
-    implementation(platform("androidx.compose:compose-bom:2024.01.00"))
+    implementation(platform("androidx.compose:compose-bom:<compose-bom-version>")) // maps to Compose 1.10.0+ for Look and Pinch
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -175,14 +178,16 @@ dependencies {
 
 If you want to add immersive or spatial features (spatial anchors, 3D content), add the Meta Spatial SDK. Multiple panels don't need it: anchor and place windows with the Meta VR Layout SDK (`hz-metavrx-layout-sdk`), or launch activities with `FLAG_ACTIVITY_LAUNCH_ADJACENT`, `FLAG_ACTIVITY_NEW_TASK`, and `FLAG_ACTIVITY_MULTIPLE_TASK` (see [panel-layout.md](panel-layout.md)). Meta Spatial SDK is published to [Maven Central](https://central.sonatype.com/artifact/com.meta.spatial/meta-spatial-sdk) — no custom repository entry is needed. Make the following **additions** to your existing Gradle files; do not replace the files wholesale.
 
+Adding Meta Spatial SDK makes the app no longer 2D-only, so set `targetSdk = 34`.
+
+Don't copy versions from this file. Read the current Spatial SDK version from [Maven Central](https://central.sonatype.com/artifact/com.meta.spatial/meta-spatial-sdk) or the `hz-spatial-sdk` skill, and use the KSP release that supports your Kotlin version.
+
 **`build.gradle.kts` (project-level)** — add to the existing `plugins { }` block:
 
 ```kotlin
-id("com.meta.spatial.plugin") version "0.10.1" apply true
-id("com.google.devtools.ksp") version "2.0.20-1.0.24" apply true
+id("com.meta.spatial.plugin") version "<spatial-sdk-version>" apply true
+id("com.google.devtools.ksp") version "<ksp-version>" apply true
 ```
-
-> **Note**: The leading version segment of `com.google.devtools.ksp` (e.g. `2.0.20`) must match your Kotlin plugin version exactly. If you upgrade Kotlin, update the ksp version to match.
 
 **`app/build.gradle.kts`** — add to the existing `plugins { }` block:
 
@@ -194,7 +199,7 @@ id("com.google.devtools.ksp")
 **`app/build.gradle.kts`** — add to the existing `dependencies { }` block:
 
 ```kotlin
-val metaSpatialSdkVersion = "0.10.1" // verify latest at central.sonatype.com/artifact/com.meta.spatial/meta-spatial-sdk
+val metaSpatialSdkVersion = "<spatial-sdk-version>"
 
 implementation("com.meta.spatial:meta-spatial-sdk:$metaSpatialSdkVersion")
 implementation("com.meta.spatial:meta-spatial-sdk-toolkit:$metaSpatialSdkVersion")
@@ -224,14 +229,12 @@ android {
     flavorDimensions += "platform"
 
     productFlavors {
-        create("mobile") {
+        create("phone") {
             dimension = "platform"
-            // Standard mobile Android settings
+            // Unchanged phone and tablet settings
         }
         create("quest") {
             dimension = "platform"
-            minSdk = 29
-            targetSdk = 34
             // Horizon OS-specific settings
         }
     }
@@ -244,11 +247,51 @@ Then use source sets for platform-specific code:
 app/
   src/
     main/          # Shared code
-    mobile/        # Mobile-only code and resources
-      AndroidManifest.xml   # Mobile-specific manifest entries
+    phone/         # Phone-only code and resources
+      AndroidManifest.xml   # Phone-specific manifest entries
     quest/         # Horizon OS-only code and resources
       AndroidManifest.xml   # Horizon OS-specific manifest entries (supportedDevices, etc.)
 ```
+
+### Already have flavors?
+
+| Approach | Effect | Fits when |
+|---|---|---|
+| Add a second dimension (`flavorDimensions += "platform"`) | Variants double and every task and output path is renamed (`assembleProdRelease` becomes `assembleProdQuestRelease`); update CI and scripts | Horizon OS differences touch dependencies, manifest entries, or many files |
+| Add `quest` to an existing dimension | No existing task is renamed, but `quest` can't combine with the other flavors in that dimension | The existing dimension is already about distribution (for example, store builds) |
+| No flavor: detect at runtime with `HorizonOsDetector.isOnHorizonOs(context)` | One APK; panel-only code and its dependencies also ship to phones | The differences are a few layout or UI branches |
+
+### Flavor bridge for Horizon OS-only libraries
+
+To keep a Horizon OS-only library such as the Meta VR Layout SDK out of the phone build, define one function in each flavor's source set (never in `main`) and call it from shared code:
+
+```kotlin
+// src/phone/java/com/example/app/PlatformScene.kt
+import androidx.compose.runtime.Composable
+
+@Composable
+fun PlatformScene(content: @Composable () -> Unit) = content()
+```
+
+```kotlin
+// src/quest/java/com/example/app/PlatformScene.kt
+import androidx.compose.runtime.Composable
+import metavrx.layout.compose.SpatialScene
+
+@Composable
+fun PlatformScene(content: @Composable () -> Unit) = SpatialScene { content() }
+```
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    "questImplementation"(platform("com.meta.metavrx:metavrx-bom:<bom-version>"))
+    "questImplementation"("com.meta.metavrx.layout:layout-compose-compat")
+    "questImplementation"("com.meta.metavrx.layout:layout-window-compose-compat")
+}
+```
+
+`main` calls `PlatformScene { App() }`.
 
 ## ProGuard / R8 Configuration
 

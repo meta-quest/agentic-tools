@@ -293,9 +293,9 @@ half4 frag(Varyings input) : SV_Target
 
 ## MSAA (Multi-Sample Anti-Aliasing)
 
-**4x MSAA is recommended for Meta VR. It is nearly free on tile-based GPUs when configured correctly.**
+**Start with 4x MSAA for image quality and profile it on the target headset.**
 
-Meta VR uses a tile-based GPU architecture (Qualcomm Adreno). MSAA resolves within the tile memory and does not require an additional render pass, unlike post-process AA (FXAA, SMAA, TAA).
+Tile-based GPUs can resolve MSAA in tile memory, but the extra samples still have a GPU cost. Compare 4x to 2x in representative scenes before selecting a setting.
 
 ### Configuration
 
@@ -308,7 +308,7 @@ Meta VR uses a tile-based GPU architecture (Qualcomm Adreno). MSAA resolves with
 
 | Method | Cost | Quality on Meta VR |
 |--------|------|-----------------|
-| MSAA 4x | Near-zero on tile GPU | Excellent edge AA |
+| MSAA 4x | Depends on workload; measure GPU time | Excellent edge AA |
 | FXAA | 1 full-screen pass | Blurs text and fine detail |
 | SMAA | 2-3 full-screen passes | Too expensive for Meta VR |
 | TAA | 1+ passes + history buffer | Ghosting, too expensive |

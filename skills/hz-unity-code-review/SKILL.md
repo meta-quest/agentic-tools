@@ -92,7 +92,7 @@ Meta VR supports multiple input modalities. Code should handle:
 
 - **Controllers**: Use Unity's Input System Package for new projects (recommended); `OVRInput` is maintained for legacy support
 - **Hand tracking**: `OVRHand` and `OVRSkeleton` for hand pose data
-- **Eye tracking**: `OVREyeGaze` (Quest Pro / Meta VR Glasses, requires permission)
+- **Eye tracking**: Use `OVREyeGaze` for per-eye avatar animation. For targeting, prefer the combined gaze interaction API in Meta XR Core SDK v207 or later on supported hardware, with permission and a non-gaze fallback.
 - **Graceful switching** between controller and hand tracking modes
 
 ### 6. Physics Configuration
@@ -124,7 +124,7 @@ Audio is often overlooked but can impact performance:
 | Shader | Mobile shaders for the active pipeline | Prefer simpler variants; avoid screen-space effects |
 | Rendering mode | Single-pass multiview | Must be enabled in XR settings |
 | FFR | Tune per scene on device | Use Off where there is headroom and edge detail matters |
-| MSAA | 4x quality / 2x perf | Free on tile-based GPU when configured correctly |
+| MSAA | Start with 4x; try 2x if GPU-bound | Measure GPU frame time; MSAA has a cost |
 | Target frame rate | 72 Hz minimum | 90 Hz recommended, 120 Hz for smooth experiences |
 | GC allocations | 0 B/frame in steady state | No allocations in Update/LateUpdate/FixedUpdate |
 | Audio sources | < 16 simultaneous | Use pooling for audio sources |

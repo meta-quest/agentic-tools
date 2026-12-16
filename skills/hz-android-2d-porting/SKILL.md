@@ -1,7 +1,7 @@
 ---
 name: hz-android-2d-porting
 license: Apache-2.0
-description: "Ports existing Android 2D phone or tablet apps to Meta VR and Horizon OS: input adaptation (including Look and Pinch), panel layout, and store design requirements."
+description: "Ports existing Android 2D phone or tablet apps to Meta VR and Horizon OS: input adaptation (including Look and Pinch), panel layout, and store design requirements. For panel UI design, use hz-panel-designer."
 allowed-tools: Bash(metavr:*)
 ---
 
@@ -18,6 +18,8 @@ Use this skill when:
 - Preparing an Android app for Horizon Store submission
 - Evaluating whether an existing Android app is compatible with Horizon OS
 
+To audit a finished port against the public 2D VRCs before Store submission, use hz-android-2d-readiness, which grades the app and points back here for fixes.
+
 ## Overview
 
 Horizon OS is built on Android (AOSP) and can run standard Android applications inside **panels** -- floating 2D windows positioned in 3D space. Most well-built Android apps work on Meta VR devices with minimal changes, but several areas require attention:
@@ -30,6 +32,14 @@ Horizon OS is built on Android (AOSP) and can run standard Android applications 
 The goal of porting is to make the app feel native to the Meta VR experience while preserving existing functionality.
 
 ## Porting Workflow
+
+### Step 0: Decide What Must Not Change on Phone
+
+Before editing, list what the phone or tablet build must keep: features, dependencies, permissions, layouts, and release configuration. The port adds Horizon OS behavior; it doesn't change the phone app.
+
+- Put panel-only UI (wide-panel layouts, extra windows, Horizon OS-specific controls) in the `quest` flavor's source set, or behind `HorizonOsDetector.isOnHorizonOs(context)` when the difference is small. Don't change shared layouts for every Android device.
+- Move a phone-only dependency (for example Play Services) to the phone flavor instead of deleting it from `main`.
+- If the app already has product flavors, read [Already have flavors?](references/gradle-setup.md#already-have-flavors) before adding one.
 
 ### Step 1: Initial Testing
 
@@ -52,7 +62,7 @@ Check whether the app depends on Google Play Services, unsupported hardware, or 
 
 The most common porting issue is input. Touch events are translated from the controller pointer, but:
 
-- **Hover states** are now visible (users point before clicking)
+- **Hover feedback** appears for controller and hand rays; it decorates and is never required
 - **Scrolling** uses the thumbstick, not swipe gestures
 - **Multi-touch** gestures (pinch-to-zoom) do not translate directly
 - **Tap targets** must be large enough for pointer accuracy (48dp minimum)
@@ -72,6 +82,10 @@ Panels open at 1024x640dp for an app that declares a landscape orientation and 4
 
 Use responsive Android layouts and window-size breakpoints. See [Panel Layout Reference](references/panel-layout.md).
 
+Before building a multi-pane UI into one panel, check `hz-metavrx-layout-sdk`: secondary panes can be separate windows anchored to the main panel instead of widening it.
+
+Simulator-only tip: Meta Spatial Simulator in the Live channel has Look and Pinch but not the Meta VR Glasses window size (`metavr ssim start --profile` can't apply it there: metavr 1.12.0 stops with an error, and later versions start without it and warn). On the simulator, `adb shell wm density 256` lays a 1024x640dp panel out at about 800x500dp; `adb shell wm density reset` undoes it. It changes density only, not field of view, and is not for a headset.
+
 ### Step 5: Gradle and Manifest Updates
 
 Update your build configuration to target Horizon OS:
@@ -81,7 +95,7 @@ Update your build configuration to target Horizon OS:
 android {
     defaultConfig {
         minSdk = 29       // the docs ask for 29-34
-        targetSdk = 34    // minimum for apps created on or after Jan 15, 2027
+        targetSdk = 36    // 2D-only apps: 34-37; apps that add Meta Spatial SDK: 34
     }
 }
 ```
@@ -108,6 +122,16 @@ Before submitting to the Horizon Store:
 - Confirm the app works in both passthrough and immersive home environments
 - Review Meta's content policies and technical requirements
 
+## Definition of Done
+
+A port is done when:
+
+- The phone build behaves as it did before the port (Step 0).
+- The main task is usable at 1024x640dp and at 800x500dp, the size Meta VR Glasses open a 1024x640dp declaration at.
+- Every control has a hit target of at least 48dp.
+- With Look and Pinch on in Meta Spatial Simulator, **Show Interactive Elements** highlights every control and no static content.
+- Resizing the panel keeps state: scroll position, form input, and playback.
+
 ## Quick Compatibility Check
 
 ### Works on Horizon OS
@@ -121,11 +145,10 @@ Before submitting to the Horizon Store:
 | Media playback (ExoPlayer) | Supported | Video and audio |
 | Networking (HTTP, WebSocket) | Supported | Wi-Fi connectivity |
 | Room / SQLite | Supported | Local database |
-| WorkManager | Supported | Background tasks |
-| Notifications | Supported | Horizon OS notification panel |
+| WorkManager | Supported | Background tasks. Merges `WAKE_LOCK`, which is review-required for Store upload |
 | Bluetooth (peripherals) | Supported | Keyboard, mouse, gamepad |
 | Android Accessibility APIs | Supported | TalkBack equivalent available |
-| Multiple panels | Supported | Meta VR Layout SDK (`hz-metavrx-layout-sdk`) to anchor and place windows, or launch activities with `FLAG_ACTIVITY_LAUNCH_ADJACENT`, `FLAG_ACTIVITY_NEW_TASK`, and `FLAG_ACTIVITY_MULTIPLE_TASK` ([panel-layout.md](references/panel-layout.md)) |
+| Multiple panels | Supported | Check the Meta VR Layout SDK (`hz-metavrx-layout-sdk`) before building multi-pane UI into one panel; it anchors and places windows. Or launch activities with `FLAG_ACTIVITY_LAUNCH_ADJACENT`, `FLAG_ACTIVITY_NEW_TASK`, and `FLAG_ACTIVITY_MULTIPLE_TASK` ([panel-layout.md](references/panel-layout.md)) |
 
 ### Restricted or Unavailable
 
@@ -141,6 +164,7 @@ Before submitting to the Horizon Store:
 | Google Cast | Not available | Hide Cast controls |
 | Android TV (Leanback) UI | No input | Ship the phone or tablet UI |
 | Dolby AC-4 audio | Not supported | Use AC-3, E-AC-3, or Dolby Atmos |
+| Local notifications | Not documented for Horizon OS | `POST_NOTIFICATIONS` is review-required. Server-sent notifications use Platform SDK User Notifications. Device behavior untested on hardware |
 
 ### Common Issues and Fixes
 
@@ -164,7 +188,7 @@ More symptoms and fixes: [Common Port Failures](references/common-port-failures.
 - **Meta Horizon OS Android Studio plugin**: Device connection, deployment, and Horizon OS development support
 - **Meta Spatial Simulator**: Desktop simulation for 2D Android apps on Horizon OS
 - **Android Studio, Gradle, and ADB**: Standard Android build, install, launch, and logcat workflows
-- **metavr**: Optional command-line convenience for device and app operations
+- **metavr**: Optional command-line convenience for device and app operations. If `metavr` isn't on PATH (for example, only the plugin's MCP server is installed), run `npx -y metavr <command>`
 
 ## Performance Considerations
 

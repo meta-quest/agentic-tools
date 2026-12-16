@@ -31,6 +31,10 @@ actually means.
 | Frontend | `runtime list`, `env set`/`list` | the frontend app, which the `meta-xr-simulator` package for Linux does not have |
 | Runtime | `runtime ping`/`status`/`info`/`fps`, `device *`, `input *`, `layer *` | a connected XR app, and the frontend except on Linux |
 
+On newer metavr versions `runtime ping`/`status`/`info` and `runtime list` still answer, with exit
+0, when what they need is missing; see the first bullet of
+[What the output means](#what-the-output-means).
+
 Two sit higher than they look. `device list` and `device refresh-rates` read like static
 catalogs but the accepted values come from the live runtime. `input sources` prints a
 fixed list yet still needs a connection, because the `input` group opens one before it
@@ -57,6 +61,12 @@ Validation errors list the legal values (`unsupported refresh rate 77 Hz; valid 
 
 ## What the output means
 
+- **`runtime ping`, `status` and `info` may succeed without a runtime.** Newer metavr versions
+  exit 0 with `state` (`not_running` or `no_app_connected`), `simulator_running`, `app_connected`
+  and `start_command` instead of failing; older versions fail with `XR Simulator is not running…`
+  or `…no app is connected…`. A runtime is attached only when the command exits 0 and reports it:
+  `"message": "pong"` from `ping`, `"runtime_connected": true` from `info`, or
+  `"state": "connected"` from `status` (older versions print no `state` field there). Newer versions also print `[]` from `runtime list` when the frontend is down.
 - **`runtime status` is partially fault-tolerant.** It queries device, input and FPS
   independently and can exit 0 having failed one or two of them, reporting `device_error` /
   `input_error` / `fps_error` alongside whatever succeeded. It exits non-zero only when all three

@@ -125,7 +125,8 @@ or `set_transform` on a controller in a playtest) holds until the head moves nex
 ## 6. Two games at once
 
 A multiplayer test runs a second game next to the first and drives each through its own XR
-Operator connection on its own port (`AGENTICXR_MCP_PORT`, below). The launcher and `~/.xrsim/env.sh` set up one game, and a second game left on the
+Operator connection on its own port (`AGENTICXR_MCP_PORT`, below), as the Multiplayer section of
+**hz-meta-xr-operator** describes. The launcher and `~/.xrsim/env.sh` set up one game, and a second game left on the
 defaults takes over the first one's Web XRSim page and socket. Run every command for the second
 game (`start`, `restart`, `ensure`, `stop`, `status`, `logs`, playtests) in a shell with its own
 settings: the launcher saves only its command-line options, not these variables.

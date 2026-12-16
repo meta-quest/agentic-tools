@@ -44,8 +44,7 @@ window `key` stays the same.
   maps to `VwmError`.
 - A **fresh** `WindowState` resets a terminal latch — that's how you retry after
   `Failure.Rejected` or `ExternallyRemoved`. The logical window key may be reused;
-  replace the remembered/hoisted state and re-emit the window (see the
-  `lifecycle_toast_queue` sample).
+  replace the remembered/hoisted state and re-emit the window.
 - Terminal latches survive composition exit. A state already in `Failure.Rejected`
   or `ExternallyRemoved` does not subsequently emit `Removing` or `Removed` when
   its declaration leaves composition.

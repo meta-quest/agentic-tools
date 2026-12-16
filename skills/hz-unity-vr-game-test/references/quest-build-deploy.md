@@ -15,7 +15,7 @@
 - GDD must define FPS target, memory budget, draw call limit, texture memory limit
 
 ## Unity Editor / CLI Process
-- Unity doesn't auto-recompile during play mode — stop/restart for code changes
+- Stop Play Mode before editing scripts and restart after compilation and domain reload. Unity can recompile while playing depending on Editor preferences; the stop/restart is a workflow rule.
 - Never import multiple FBX files in parallel through the Editor command pipeline — IO deadlock. Sequential only
 - Unity CLI/Pipeline commands are sequential — never overlap scene mutations or lifecycle transitions
 - After a play-mode transition, poll `editor_status` and `recompile_status` before the next Editor command

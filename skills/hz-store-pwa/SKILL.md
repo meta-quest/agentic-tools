@@ -79,7 +79,7 @@ See [`references/app-modes.md`](references/app-modes.md) for the full decision g
 Scaffold with `@iwsdk/create` (the only supported scaffolder):
 
 ```bash
-npx @iwsdk/create@latest <app-name> --yes --mode vr --no-metaspatial \
+npx @iwsdk/create@latest <app-name> --yes --mode vr \
   --no-physics --no-locomotion --grabbing
 ```
 
@@ -162,7 +162,9 @@ before `bubblewrap update` runs. Place `public/manifest.webmanifest`:
 
 Link it in `index.html` `<head>` (`<link rel="manifest">` + `<meta name="theme-color">`
 + `<link rel="icon">`). For multi-origin 2D apps, add `additional_trusted_origins`
-and host asset links on each origin.
+to the web manifest **and** map it into `additionalTrustedOrigins` in the scripted
+`twa-manifest.json` (Step 4). Host asset links on each origin; changing native
+trusted-origin or scope fields requires regenerating and rebuilding the APK.
 
 There's no ImageMagick/PIL here — generate icons with `sharp` (`npm i -D sharp`) from
 an SVG. The maskable icon must be full-bleed and opaque (no transparency or rounded
@@ -208,6 +210,13 @@ to bypass it — **use the scripted path** below.
    work). Horizon Billing is only for WebXR PWAs that use IAP. Follow the
    packaging reference for the immersive WebXR settings and purchase-test
    prerequisites; changing the app ID alone does not enable billing.
+
+   For multi-origin or subpath apps, follow the
+   [native-field mapper](references/bubblewrap-packaging.md#multi-origin-and-subpath-apps)
+   before `update`. Bubblewrap 1.24.1 expects host names in native
+   `additionalTrustedOrigins`, not HTTPS URLs. Its interactive `init --manifest`
+   copies the web field as-is, so check and correct the native entries before
+   rebuilding rather than assuming `init` converted them.
 
 3. **Build** — `update` regenerates gradle and bumps version; passwords go via env
    vars (no password CLI flags exist):
@@ -274,7 +283,7 @@ and the DDA blocker.
   Failed verification blocks immersive launch; a 2D PWA shows custom-tab UI.
 - **Web-only fixes need only a Vercel redeploy** — the installed TWA picks them up on
   the next launch. Rebuild and re-upload the APK only for native changes (id, name,
-  icon, version, **app mode**, packaging).
+  icon, version, **app mode**, trusted origins, native scope, packaging).
 
 ## Gotchas
 

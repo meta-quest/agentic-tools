@@ -112,8 +112,9 @@ override fun onConfigurationChanged(newConfig: Configuration) {
 
 ## Optional Multiple Panels
 
-Use the Meta VR Layout SDK (`hz-metavrx-layout-sdk`) to anchor and place extra
-windows relative to the main panel. To open another activity in its own panel
+Check the Meta VR Layout SDK (`hz-metavrx-layout-sdk`) before building a
+multi-pane UI into one panel: it anchors and places extra windows relative to the
+main panel, so secondary panes don't have to widen it. To open another activity in its own panel
 without an SDK, start it with `FLAG_ACTIVITY_LAUNCH_ADJACENT`,
 `FLAG_ACTIVITY_NEW_TASK`, and `FLAG_ACTIVITY_MULTIPLE_TASK`. The Meta Spatial SDK is for immersive apps that need full
 scene control, and opting into it adds lifecycle and rendering complexity that

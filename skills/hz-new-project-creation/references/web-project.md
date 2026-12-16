@@ -23,7 +23,9 @@ cd my-vr-app
 ```
 
 The official `create-iwsdk` flow can also install dependencies, initialize git,
-and scaffold XR feature choices for you.
+and scaffold XR feature choices for you. The IWSDK 1.2.0 generator creates
+`public/scenes/main.iwsdk.scene.json` and selects it in `iwsdk.config.json` for
+use with the managed native scene editor.
 
 ### Option B: Manual Setup
 
@@ -58,12 +60,9 @@ that would conflict with the exact override. Construct meshes with the runtime
 classes re-exported by `@iwsdk/core`, or import `three` only when it resolves
 to that same module graph.
 
-Optional plugins you will often add next:
-
-```bash
-npm install --save-dev \
-  @iwsdk/vite-plugin-metaspatial
-```
+This manual setup creates the scene in `src/index.ts`; it does not create a
+native scene file or `iwsdk.config.json`. The former Meta Spatial Editor
+integration was removed; do not add its Vite plugin or create new GLXF levels.
 
 ## Step 2: Add TypeScript Configuration
 

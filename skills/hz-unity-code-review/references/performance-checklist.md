@@ -185,13 +185,12 @@ renderer.SetPropertyBlock(props);
 
 ## Memory Budget
 
-| Resource | Quest 2 | Quest Pro | Quest 3 | Quest 3S | Meta VR Glasses |
-|----------|---------|-----------|---------|----------|-----------------|
-| Total available RAM | ~1.5 GB | ~1.5 GB | ~2 GB | ~2 GB | ~2 GB |
-| Texture memory | ~300-500 MB | ~300-500 MB | ~500-700 MB | ~500-700 MB | ~500-700 MB |
-| Mesh memory | ~100-200 MB | ~100-200 MB | ~150-300 MB | ~150-300 MB | ~150-300 MB |
-| Audio memory | ~50-100 MB | ~50-100 MB | ~50-100 MB | ~50-100 MB | ~50-100 MB |
-| Mono/IL2CPP heap | ~100-200 MB | ~100-200 MB | ~100-200 MB | ~100-200 MB | ~100-200 MB |
+| Device | Immersive app PSS limit |
+|--------|-------------------------|
+| Quest 2 / Quest Pro | 4.4 GiB |
+| Quest 3 / Quest 3S | 5.75 GiB |
+
+These limits apply to the app's proportional set size (PSS), not the device's total RAM or the memory Unity reports as allocated. Set your own texture, mesh, audio, and scripting heap budgets based on measurements and leave headroom for peaks. Do not assume these limits apply to Meta VR Glasses.
 
 ### Monitoring Memory
 
@@ -202,7 +201,7 @@ long textureMemory = Profiler.GetAllocatedMemoryForGraphicsDriver();
 Debug.Log($"Total: {totalMemory / 1024 / 1024} MB, GPU: {textureMemory / 1024 / 1024} MB");
 ```
 
-Use OVR Metrics Tool or `adb shell dumpsys meminfo <package>` to monitor device-side memory consumption.
+Use `adb shell dumpsys meminfo <package>` and check **TOTAL PSS** against the device limit. Use the Unity Profiler to track project allocations, not as a substitute for device PSS.
 
 ## Audio
 

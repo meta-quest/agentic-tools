@@ -87,9 +87,8 @@ does not show that the app handled the input.
 
 ### Video Capture
 
-Use `metavr xrsim record` for compositor video where supported. See
-`hz-xr-simulator-control` for the workflow. A compositor recording shows what
-happened; it does not replay head, controller, or hand inputs.
+Ask the user to record the simulator window with a screen recorder. A recording
+shows what happened; it does not replay head, controller, or hand inputs.
 
 ### CI/CD Integration
 

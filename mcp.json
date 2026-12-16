@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "metavr": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "metavr", "mcp", "server", "--referrer", "meta_vr_plugin"]
+    }
+  }
+}

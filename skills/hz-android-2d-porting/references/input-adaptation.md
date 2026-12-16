@@ -183,7 +183,7 @@ When standard semantics can't express what you need (excluding an element, group
 ## Best Practices
 
 1. **Tap targets**: Minimum 48dp x 48dp for all interactive elements. Controller pointer is less precise than a finger.
-2. **Hover states**: Implement visual hover feedback on all interactive elements (buttons, list items, links), as decoration only.
+2. **Hover states**: Hover feedback is decoration for controller and hand-ray hover, never required. Under Look and Pinch the system draws the highlight and the app gets no hover events, so nothing may depend on hover.
 3. **Keyboard navigation**: Support `Tab` key navigation and visible focus indicators. Meta VR users with keyboards expect this.
 4. **Avoid multi-touch**: Pinch-to-zoom and two-finger gestures do not work. Provide alternative controls (zoom buttons, sliders).
 5. **Avoid long press**: Long press is unreliable with controller input. Use explicit secondary actions (menu buttons, swipe actions) instead.

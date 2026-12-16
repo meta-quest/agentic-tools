@@ -21,8 +21,14 @@ Notes:
 
 - `theme_color` / `theme_color_dark` color the custom tab bar on a 2D panel.
 - **Multi-origin 2D apps:** add
-  `"additional_trusted_origins": ["https://other.example"]` and host
-  `/.well-known/assetlinks.json` on **each** such origin to keep them in scope.
+  `"additional_trusted_origins": ["https://other.example"]` to the web manifest and
+  map it into the native `additionalTrustedOrigins` field in `twa-manifest.json`
+  (use the native-field mapper linked in Step 4 of `SKILL.md`). In Bubblewrap
+  1.24.1, native entries are
+  host names such as `other.example`, not URLs; its templates add `https://`.
+  Host `/.well-known/assetlinks.json` on **each** origin. A web-only manifest
+  redeploy does not update native trusted-origin metadata; regenerate and rebuild
+  the APK when trusted origins or the native scope change.
 
 Link it in `index.html` `<head>`:
 

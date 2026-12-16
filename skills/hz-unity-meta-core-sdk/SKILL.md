@@ -125,7 +125,7 @@ When working with a scene that needs XR support:
 **OVRManager** (`OVRManager.cs`) is the main interface to VR hardware. It is a **singleton** attached to the OVRCameraRig prefab that exposes the Meta XR SDK to Unity. It controls:
 
 - **Target Devices** - Which Meta VR devices to target
-- **Performance & Quality** - MSAA, adaptive resolution, dynamic resolution
+- **Performance & Quality** - MSAA, dynamic resolution
 - **Tracking** - Tracking origin type (Eye Level, Floor Level, Stage, Stationary)
 - **Display** - Color gamut settings
 - **Quest Features** - Hand tracking, passthrough, keyboard, focus awareness, security, experimental features

@@ -208,14 +208,25 @@ metavr mcp server
 | Skill | Description |
 |-------|-------------|
 | `metavr-cli` | Installs and uses metavr, the Meta VR CLI and MCP server for Meta VR and Horizon OS: device setup, app install, logs, screenshots, UI dumps/taps, perf capture, and docs search. Use when looking up a metavr command, flag, or capability, when scripting taps on a device, or when a device is not found, unauthorized, offline, or USB permissions fail. |
-| `hz-android-2d-porting` | Ports existing Android 2D phone or tablet apps to Meta VR and Horizon OS: input adaptation (including Look and Pinch), panel layout, and store design requirements. |
+| `hz-meta-xr-operator` | Drives Meta VR and Horizon OS XR apps from an agent via the Meta XR Operator OpenXR layer and openxr_* MCP tools: setup, head pose, controller input, runtime checks, and multiplayer runs with one connection per player. Use when an agent must play, test, or verify a running XR app, including a host and a client at once. Start here before the other hz-meta-xr-operator-* skills. |
+| `hz-meta-xr-operator-coordinates` | Converts between Unity, OpenXR, and tracking-origin coordinates for Meta XR Operator on Meta VR and Horizon OS. Use when positioning the head or controllers at a Unity object, matching tracking origins, or aiming a controller ray at a UI element. |
+| `hz-meta-xr-operator-grabbed-objects` | Aims and positions objects held by Meta XR Operator's simulated controllers or hands in Meta VR and Horizon OS apps, with grip and aim pose-offset calibration and quaternion math. Use when a grabbed object must point at, touch, or land on a target. |
+| `hz-meta-xr-operator-hand-tracking` | Drives the Meta XR Operator synthetic hand in Meta VR and Horizon OS apps via openxr_* MCP tools, in Unity/ISDK scenes or apps that read the OpenXR hand interaction profile (Godot, Unreal, native): poke, pinch, grab, fist, aim, gaze+pinch, microgestures, and custom gestures. Use when a test needs hand gestures instead of controllers, a hand shape that is not built in, or when switching between hands and controllers. |
+| `hz-meta-xr-operator-interaction-grab` | Grabs and manipulates Interaction SDK grabbables in Unity with Meta XR Operator on Meta VR and Horizon OS: hand grab, distance grab, and hinged lids, doors, and drawers. Use when a test must pick up, move, open, or pull an interactable. |
+| `hz-meta-xr-operator-interaction-poke` | Presses Interaction SDK poke interactables in Unity with Meta XR Operator on Meta VR and Horizon OS: 3D buttons, tilted keypads, and canvas UI buttons. Use when a test must press a button or PokeInteractable and verify the press registered. |
+| `hz-meta-xr-operator-unity-meta-quest` | Fixes Meta Quest device-only failures when testing Meta VR and Horizon OS Unity apps with Meta XR Operator: OpenXR controller profile, Development build, OVRRaycaster aim offset, capture consent, and sysprops. Use when Operator input works in the simulator but not on a Meta Quest device. |
+| `hz-meta-xr-operator-unity-test-mechanics` | Runs AI-driven test attempts in Unity Meta VR and Horizon OS projects with a bounded 3-attempt retry loop: understand, set up, execute, evaluate, report. Use when asked to test a game mechanic or interaction in a Unity XR app with Meta XR Operator, including multiplayer behavior across a host and a client. |
+| `hz-meta-xr-operator-unity-cli-workflow` | Runs a develop-test loop for Unity XR on Meta VR and Horizon OS in the XR Simulator: edits the live Editor with the `unity` CLI (scene edits, C# eval, compile, Play Mode) and verifies at runtime with Meta XR Operator. Use when iterating on a Unity XR scene without a physical device. |
+| `hz-android-2d-porting` | Ports existing Android 2D phone or tablet apps to Meta VR and Horizon OS: input adaptation (including Look and Pinch), panel layout, and store design requirements. For panel UI design, use hz-panel-designer. |
+| `hz-android-2d-readiness` | Audits an Android 2D app's Meta VR and Horizon OS readiness before Store submission against the public 2D VRCs and Look and Pinch requirements. Use when asked whether a phone, tablet, or ported Android app is ready for Meta Quest or Meta VR Glasses. For fixes, use hz-android-2d-porting. |
 | `hz-api-upgrade` | Upgrades Meta VR apps to newer Horizon OS SDK versions on any build path: migration guides, deprecated API replacements, and changelogs. Use when bumping SDK versions or fixing deprecation warnings. For Unity Meta XR SDK upgrades, use hz-unity-sdk-upgrade. |
 | `hz-unity-sdk-upgrade` | Upgrades Unity projects between Meta XR SDK versions for Meta VR and Horizon OS, including from Oculus Integration, grounded in current metavr docs. Use when moving to newer com.meta.xr packages or fixing post-upgrade compile or runtime errors. Unity only. |
-| `hz-immersive-designer` | Reviews immersive VR/MR designs for Meta VR and Horizon OS: comfort, interaction patterns, spatial layout, and accessibility. Use during UX design or comfort review of Spatial SDK, Unity, Unreal, OpenXR, or WebXR apps. For 2D panel apps, use hz-android-2d-porting. |
+| `hz-immersive-designer` | Reviews immersive VR/MR designs for Meta VR and Horizon OS: comfort, interaction patterns, spatial layout, and accessibility. Use during UX design or comfort review of Spatial SDK, Unity, Unreal, OpenXR, or WebXR apps. For 2D panel apps, use hz-panel-designer. |
 | `hz-iwsdk-webxr` | Builds WebXR experiences for Meta VR and Horizon OS with the Immersive Web SDK (IWSDK): ECS, Three.js, and spatial UI. Use for web-based VR/MR apps in the Quest Browser, or when IWSDK MCP tools report readiness failures, runtime errors, or invalid input. |
 | `hz-metavrx-layout-sdk` | Builds multi-window Meta VR and Horizon OS apps with the MetaVrx Layout SDK in Jetpack Compose or React Native: anchoring, offsets, window promotion, and lifecycle. Use when an Android app needs several app-owned panels. Not for immersive Spatial SDK scenes. |
 | `hz-metavrx-ui-set` | Builds Jetpack Compose app UI for Meta VR and Horizon OS with the MetaVrx UI Set: UiSetTheme, buttons, cards, dialogs, inputs, navigation, and icons, plus Gradle setup and migration from the Spatial SDK UI Set. Use when building or restyling Android panel UI. |
 | `hz-new-project-creation` | Scaffolds new Meta VR and Horizon OS apps from scratch for Standard Android, Meta Spatial SDK, Unity, Unreal, or WebXR. Use once a build path is chosen; to choose, use hz-quest-verify-first. |
+| `hz-panel-designer` | Guides UI design for 2D panel apps on Meta VR and Horizon OS: panel sizing, readability, contrast, hit targets, hover and focus states, and navigation. Use when designing or reviewing an Android, React Native, or PWA panel interface. For immersive apps, use hz-immersive-designer. |
 | `hz-perfetto-debug` | Analyzes Meta VR and Horizon OS performance from Perfetto traces: frame timing, CPU/GPU bottlenecks, and render passes. Use when profiling frame drops, jank, or thermal issues on any build path. |
 | `hz-platform-sdk` | Provides the Horizon Platform SDK API reference for Meta VR and Horizon OS Android/Kotlin apps: achievements, IAP, users, leaderboards, presence, and more. Use when calling a platform API or debugging its errors. Guided integration: hz-psdk-integration. Unity: hz-unity-platform-sdk. |
 | `hz-psdk-integration` | Guides an interactive Horizon Platform SDK integration for Meta VR and Horizon OS Android/Kotlin apps. Use when adding IAP, achievements, or other platform features end to end. API details: hz-platform-sdk. |
@@ -243,6 +254,7 @@ metavr mcp server
 | `hz-xr-simulator-linux-vm` | Runs OpenXR apps for Meta VR and Horizon OS on Meta XR Simulator on Linux without a GPU or display. Installs with metavr, sets up lavapipe and Xvfb, and enables Meta XR Operator and the Web XRSim browser viewer. Use when running XR Simulator on a Linux host or VM. For Godot games, also use hz-godot-vr-on-xr-simulator. |
 | `hz-godot-vr-on-xr-simulator` | Builds Godot 4 OpenXR games for Meta VR and Horizon OS on Meta XR Simulator on Linux with software rendering. Installs Godot, starts from a VR template, playtests through Meta XR Operator, and shows the session in a browser. Use when building, running, testing, or showing a Godot VR game on XR Simulator. Requires hz-xr-simulator-linux-vm. |
 | `hz-xr-simulator-install-and-configure` | Installs the Meta XR Simulator and configures it into Unity, Unreal, or native OpenXR projects to test Meta VR and Horizon OS apps without a physical device. To control a running simulator, use hz-xr-simulator-control. |
+| `hz-quest-link` | Sets up and troubleshoots Meta Horizon Link on Meta VR and Horizon OS, which streams Unity and Unreal editor sessions over USB or Wi-Fi. Use when connecting a Meta Quest device to a PC, or when Link shows a black screen, disconnects, or conflicts with the OpenXR runtime. |
 | `portal` | Builds and sideloads Android apps for Meta Portal devices with metavr, the Meta VR and Horizon OS development CLI: ADB enablement, no-GMS constraints, launcher manifest, PNG mipmap icons, camera capture, and the Gradle deployment loop. Use when targeting Portal, Portal+, Mini, Go, or Portal TV, or the com.facebook.portal package. |
 | `hz-unity-device-readiness` | Audits Unity projects for Meta VR Glasses readiness on Horizon OS: controller-only input (OVRInput, XR Interaction Toolkit) needing hand tracking, eye gaze opportunities, and head-locked UI a narrower FoV clips. Use when adding hand tracking, pinch gestures, or gaze to a Unity app, or porting a Meta Quest app to Meta VR Glasses. |
 | `hz-react-native-expo` | Builds and iterates on React Native apps for Meta VR and Horizon OS with Expo: Expo Go and Metro with Fast Refresh on the device, or development builds with expo-horizon-core and its `quest` product flavor. Use when building or running a React Native/Expo app on a device or setting up live reload. |
@@ -297,7 +309,7 @@ Run `metavr --help` or `metavr <group> --help` for full usage details.
 
 ```
 .
-├── .plugin/                 # Vendor-neutral Open Plugins manifest + marketplace
+├── .plugin/                 # Older Open Plugins manifest + marketplace
 ├── .agents/plugins/         # Codex / Open Plugins repo marketplace
 ├── .claude-plugin/          # Claude Code plugin configuration
 │   ├── plugin.json          # Plugin metadata (name, version, keywords)
@@ -310,9 +322,12 @@ Run `metavr --help` or `metavr <group> --help` for full usage details.
 │   ├── plugin.json          # Plugin metadata with skills paths
 │   └── marketplace.json     # Marketplace listing
 ├── .mcp.json                # Shared MCP server config used by supported clients
+├── plugin.json              # Agent Plugins manifest (agent-plugins.org)
+├── mcp.json                 # Agent Plugins MCP server configuration
 ├── docs/
 │   └── metavr-cli.md        # Full metavr CLI reference
 ├── gemini-extension.json    # Gemini-compatible MCP configuration
+├── server.json              # MCP Registry entry for metavr
 ├── skills/                  # One directory per skill
 │   └── ...
 ├── skills.sh.json           # skills.sh catalog groupings

@@ -80,7 +80,7 @@ fun MyScreen() {
 - **Networking**: OkHttp, Retrofit, Ktor, WebSocket
 - **Media**: ExoPlayer, MediaPlayer, AudioManager
 - **Web**: WebView (Chromium-based), Custom Tabs
-- **Background**: WorkManager, Foreground Services, AlarmManager
+- **Background**: WorkManager (its manifest merges `WAKE_LOCK`, which is review-required for Store upload), Foreground Services, AlarmManager
 - **Image**: Glide, Coil, Picasso
 - **Cross-platform**: React Native and other frameworks that produce a standard Android app
 

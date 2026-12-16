@@ -25,14 +25,13 @@ bar. Fix the value and rebuild the APK.
 Scaffold with `@iwsdk/create` (the only supported scaffolder):
 
 ```bash
-npx @iwsdk/create@latest <app-name> --yes --mode vr --no-metaspatial \
+npx @iwsdk/create@latest <app-name> --yes --mode vr \
   --no-physics --no-locomotion --grabbing
 ```
 
 Flags:
 
 - `--mode vr|ar` — choose the session type.
-- `--no-metaspatial` — keep unless you are using the macOS/Windows Spatial Editor.
 - `--physics` — gravity/collisions via Havok.
 - `--locomotion` — roam a large space.
 - `--grabbing` — hands/controllers pick objects up.
