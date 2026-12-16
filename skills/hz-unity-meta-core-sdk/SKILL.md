@@ -1,7 +1,7 @@
 ---
 name: hz-unity-meta-core-sdk
 license: Apache-2.0
-description: "Sets up and uses the Meta XR Core SDK (com.meta.xr.sdk.core) in Unity projects for Meta VR and Horizon OS via unity-cli: OVRManager, OVRCameraRig, passthrough, hand tracking, anchors, controller input, Scene API, and manifest generation."
+description: "Sets up and uses the Meta XR Core SDK (com.meta.xr.sdk.core) in Unity projects for Meta VR and Horizon OS via unity-cli: OVRManager, OVRCameraRig, passthrough, hand tracking, anchors, controller input, Scene API, and manifest generation. Use when the project already depends on com.meta.xr.sdk.core or the user asks to adopt it. Not for projects built on another XR rig, such as Unity OpenXR with an XR Interaction Toolkit XR Origin."
 ---
 
 # Meta XR Core SDK (com.meta.xr.sdk.core)
@@ -9,6 +9,28 @@ description: "Sets up and uses the Meta XR Core SDK (com.meta.xr.sdk.core) in Un
 The Meta XR Core SDK is the foundational Unity package for developing VR and MR applications targeting Meta VR devices. It provides the core XR rig, device management, input handling, and access to platform features like passthrough, hand tracking, spatial anchors, and scene understanding.
 
 Package: `com.meta.xr.sdk.core`
+
+## First: Confirm the Project Uses the Core SDK
+
+Not every Unity project that targets Meta VR devices uses this SDK. Before applying anything
+below, check the project's XR stack:
+
+1. Read `Packages/manifest.json` and `Packages/packages-lock.json` for `com.meta.xr.sdk.core`,
+   and note other XR packages such as `com.unity.xr.openxr`, `com.unity.xr.interaction.toolkit`,
+   and `com.unity.xr.oculus`.
+2. Inspect the target scenes for the rig in use: `OVRCameraRig`, an XR Interaction Toolkit
+   `XR Origin`, or a project-specific rig.
+
+Then:
+
+- **Core SDK present, or the user asked to adopt it (including in a new project), and no other
+  rig in use:** follow this skill.
+- **Core SDK absent and not requested, or the scenes use another rig:** this skill does not
+  apply. Do not install the package, add `OVRCameraRig` or `OVRManager`, or run Project Setup
+  Tool fixes. Work with the project's existing XR stack. Adopting the Core SDK is a migration
+  only the user can request.
+- **User or project instructions** (for example `AGENTS.md` or `CLAUDE.md`) override this skill's
+  defaults. When they conflict, follow them and say which step of this skill you skipped.
 
 ## Running SDK setup code — drive a live Editor with the `unity` CLI
 
@@ -84,7 +106,7 @@ the resolved parent path for all subsequent source lookups.
 
 | Component | Purpose |
 |---|---|
-| **OVRCameraRig** | Primary XR rig prefab replacing Unity's Main Camera |
+| **OVRCameraRig** | Core SDK XR rig prefab replacing Unity's Main Camera |
 | **OVRManager** | Singleton managing device state, features, and configuration |
 | **OVRInput** | Unified API for controller input and tracking |
 | **OVROverlay** | Compositor layers for sharper text, UI, and video |
@@ -95,7 +117,7 @@ the resolved parent path for all subsequent source lookups.
 
 ## OVRCameraRig: The Primary XR Rig
 
-The **OVRCameraRig** prefab is the primary GameObject to add to create a VR/MR scene. It replaces Unity's conventional Main Camera and provides:
+In a Core SDK project, the **OVRCameraRig** prefab is the XR rig. It replaces Unity's conventional Main Camera and provides:
 
 - Stereo rendering for left/right eyes
 - Head and positional tracking via the TrackingSpace hierarchy
@@ -115,7 +137,8 @@ When working with a scene that needs XR support:
 3. If the rig lives in another project scene the task targets, open that scene instead of
    adding one. If the target scene is ambiguous and the task does not determine it, report that
    as a blocker rather than guessing. If the requested XR setup needs a rig and none exists,
-   add it to the intended scene.
+   add it to the intended scene. If the scene already uses another rig, such as an XR
+   Interaction Toolkit `XR Origin`, do not add `OVRCameraRig`; see the scope check above.
    For ISDK use `OVRQuickActionsAPI.AddOVRInteractionRig()`; it creates a camera rig when needed.
 4. For Core-only setup, load the camera prefab as a **`GameObject`**, never a nonexistent
    `Prefab` type, instantiate, configure, and save. See [ovr-camera-rig.md](references/ovr-camera-rig.md).
