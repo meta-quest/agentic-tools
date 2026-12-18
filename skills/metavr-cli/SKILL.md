@@ -153,6 +153,23 @@ metavr mcp install project
 This is the best default when a coding agent already has repository access on the
 host machine and should be able to call metavr tools from that project.
 
+### MCP tool validation errors
+
+If VS Code Copilot reports `Failed to validate tool mcp_metavr_ui_swipe: Error:
+tool parameters array type must have items`, the client is running an old
+metavr. Older builds (reported on 1.8.0) advertise an array parameter without
+`items`; metavr 1.10.0 and later pass the check. Copilot drops every tool from
+the server when one tool fails ([microsoft/vscode#325618](https://github.com/microsoft/vscode/issues/325618)),
+so all metavr tools disappear, not only `ui_swipe`.
+
+1. Update metavr: `metavr update` (standalone) or `npm update -g metavr`. For
+   `npx`, use `npx -y metavr@latest` so a cached old version is not reused.
+2. Check the command in the client's MCP config. An entry that still runs
+   `hzdb mcp server` starts the pre-rename binary; reinstall it with
+   `metavr mcp install vscode`.
+3. Restart the MCP server in the client and confirm `metavr --version` reports
+   1.10.0 or later.
+
 ## Common Agent Workflow
 
 If you are building a Meta VR-native developer tool or pairing a UI on a Meta VR device
